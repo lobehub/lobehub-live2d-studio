@@ -5,7 +5,7 @@ import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
-import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
+import { fetchGeneratedBlob, type SplitRecord } from '../../lib/lobehub.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
@@ -61,6 +61,23 @@ export function LeftPanel() {
       setSession(next);
       setTab('split');
       void next.init();
+    });
+
+  /** Opens a split made earlier: its layers come back from the history, so nothing is drawn or paid for again. */
+  const restore = (rec: SplitRecord) =>
+    studio.confirmReplace(async () => {
+      try {
+        const source = await fetchGeneratedBlob(rec.reference!);
+        const next = new SplitSession(source, 'restored', { onAssemble: (split, first) => studio.applySplit(split, first), onAuthError: wb.expire });
+        setSession(next);
+        setTab('split');
+        await next.init();
+        const files = new Map<string, File>();
+        await Promise.all(rec.layers.map(async (l) => { files.set(l.id, new File([await fetchGeneratedBlob(l.url)], `${l.id}.png`, { type: 'image/png' })); }));
+        await next.restore(files);
+      } catch (e) {
+        studio.say(`${t('failed')}: ${(e as Error).message}`);
+      }
     });
 
   return (
@@ -183,7 +200,7 @@ export function LeftPanel() {
         </>
       )}
       {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
-      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickArtwork={(url) => void openAi(url)} session={session} wb={wb} />}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickArtwork={(url) => void openAi(url)} onRestore={(r) => void restore(r)} session={session} wb={wb} />}
       {tab === 'works' && <CreationsPane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 

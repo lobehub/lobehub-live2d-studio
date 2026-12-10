@@ -4,6 +4,10 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sp.recent': '最近的拆件',
+  'sp.recentLoading': '正在查找最近的拆件…',
+  'sp.recentLayers': '已画 {n} 层',
+  'sp.restore': '恢复',
   'art.more': '更多',
   'art.deleteAsk': '删除这张图？',
   'art.cancel': '取消',
@@ -265,6 +269,10 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sp.recent': '最近の分割',
+  'sp.recentLoading': '最近の分割を探しています…',
+  'sp.recentLayers': '{n} 層描画済み',
+  'sp.restore': '復元',
   'art.more': 'その他',
   'art.deleteAsk': 'この画像を削除しますか？',
   'art.cancel': 'キャンセル',
@@ -502,6 +510,10 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sp.recent': 'Recent splits',
+  'sp.recentLoading': 'Looking for recent splits…',
+  'sp.recentLayers': '{n} layers drawn',
+  'sp.restore': 'Restore',
   'art.more': 'More',
   'art.deleteAsk': 'Delete this picture?',
   'art.cancel': 'Cancel',

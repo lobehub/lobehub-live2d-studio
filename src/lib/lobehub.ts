@@ -1,4 +1,5 @@
 import type { ModelPricing } from './imageCost.ts';
+import { layerIdOfPrompt } from './splitPlan.ts';
 import { getWorkspaceHeaders, type Workspace } from './workspace.ts';
 import superjson from 'superjson';
 
@@ -198,7 +199,9 @@ export interface Creation {
 }
 
 interface RecentBatch {
+  config?: { imageUrls?: string[] } | null;
   createdAt: Date | string;
+  generationTopicId?: string;
   generations: { asset?: GenerationAsset | null; id: string; task?: { status?: string } }[];
   id: string;
   model: string;
@@ -271,3 +274,40 @@ export async function fetchImagePricing(): Promise<ModelPricing | null> {
 
 /** The workspaces this account belongs to, from LobeHub itself. */
 export const fetchWorkspaces = (): Promise<Workspace[]> => trpc<Workspace[]>('workspace.list', undefined, 'query', { personal: true });
+
+export interface SplitRecord {
+  createdAt: number;
+  /** the layers that were drawn, each with the picture the model returned */
+  layers: { id: string; url: string }[];
+  /** the picture the layers were drawn from (the one that was uploaded as the reference), when it can be found */
+  reference: string | null;
+  topicId: string;
+}
+
+/**
+ * Splits that were made here, read back from the account's own generation history: every layer is one generation in a shared topic
+ * whose prompt names the layer. This is how a split is found again after the page was closed. Newest first.
+ */
+export async function listSplitRecords(): Promise<SplitRecord[]> {
+  const byTopic = new Map<string, SplitRecord & { seen: Set<string> }>();
+  let cursor: { createdAt: Date; id: string } | undefined;
+  for (let page = 0; page < 4; page++) {
+    const res = await trpc<{ items: RecentBatch[]; nextCursor: { createdAt: Date; id: string } | null }>('generationBatch.listRecentBatches', { cursor, limit: 50, type: 'image' }, 'query');
+    for (const b of res.items) {
+      const layer = b.model === DEFAULT_MODEL.model ? layerIdOfPrompt(b.prompt) : null;
+      const url = b.generations?.[0]?.asset?.url;
+      if (!layer || !url || !b.generationTopicId) continue;
+      const rec = byTopic.get(b.generationTopicId) ?? { createdAt: 0, layers: [], reference: null, seen: new Set<string>(), topicId: b.generationTopicId };
+      byTopic.set(b.generationTopicId, rec);
+      const at = new Date(b.createdAt).getTime();
+      rec.createdAt = Math.max(rec.createdAt, at);
+      // the newest drawing of a layer wins (a layer redrawn later replaces the earlier one)
+      if (!rec.seen.has(layer)) { rec.seen.add(layer); rec.layers.push({ id: layer, url }); }
+      // the full picture is the reference of the full-canvas layers; close-ups have their own crops
+      if (!rec.reference && b.config?.imageUrls?.[0] && ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'].includes(layer)) rec.reference = b.config.imageUrls[0];
+    }
+    if (!res.nextCursor) break;
+    cursor = res.nextCursor;
+  }
+  return [...byTopic.values()].map(({ seen: _seen, ...r }) => r).sort((a, b) => b.createdAt - a.createdAt);
+}

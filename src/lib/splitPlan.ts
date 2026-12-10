@@ -201,3 +201,18 @@ export const opaqueShare = (rgba: Uint8ClampedArray, width: number, height: numb
 
 /** A front-hair layer that paints this much of the face has swallowed it, and the face would not show. */
 export const FACE_COVER_LIMIT = 0.45;
+
+/** Which layer a generation prompt drew, when it is one of the standard layer prompts (an edited prompt is not recognised). */
+export const layerIdOfPrompt = (prompt: string): string | null => {
+  if (!prompt.startsWith(LAYER_PREFIX)) return null;
+  const rest = prompt.slice(LAYER_PREFIX.length);
+  for (const [id, text] of Object.entries(LAYERS)) if (text === rest) return id;
+  for (const [id, spec] of Object.entries(CLOSEUPS)) if (spec.prompt === rest) return id;
+  return null;
+};
+
+/** The smallest tier that holds every one of these layers (a layer of the fine tier only needs the fine tier). */
+export const tierForLayers = (ids: string[]): Tier['id'] => {
+  const std = new Set(TIERS.find((t) => t.id === 'standard')!.closeups as readonly string[]);
+  return ids.some((id) => id in CLOSEUPS && !std.has(id)) ? 'fine' : ids.some((id) => id in CLOSEUPS) ? 'standard' : 'basic';
+};
