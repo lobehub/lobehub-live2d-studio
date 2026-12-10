@@ -159,6 +159,12 @@ export function LeftPanel() {
           {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')}
         </Text>
       )}
+      {s.unsaved && (
+        <Flexbox align={'center'} data-testid="unsaved-note" gap={6} horizontal style={{ paddingInline: 4 }}>
+          <Tag color={'warning'}>{t('unsaved.tag')}</Tag>
+          <Text fontSize={12} type={'secondary'}>{t('unsaved.note')}</Text>
+        </Flexbox>
+      )}
     </Flexbox>
   );
 }
