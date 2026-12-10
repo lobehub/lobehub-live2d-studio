@@ -104,10 +104,10 @@ export type CloseupId = keyof typeof CLOSEUPS;
 export type CropId = 'eyes' | 'face';
 
 /**
- * The resolution a layer is drawn at. Full-canvas layers (hair, body, arms) are big pictures and keep 2K; a close-up (face,
- * eyes, mouth) is a small part that ends up a few hundred pixels wide, so 1K is plenty and costs and waits much less.
+ * The resolution a layer is drawn at. The model is shown at a few hundred to a thousand pixels tall, so 1K (the lowest the
+ * image model offers) is enough for every part; 2K only multiplied the wait and the cost. One place to raise it again.
  */
-export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS ? '1K' : '2K');
+export const layerResolution = (_id: string): '1K' | '2K' => '1K';
 
 export interface Tier {
   /** false while a tier is not built */
