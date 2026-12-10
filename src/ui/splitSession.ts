@@ -1,5 +1,5 @@
 import { NotSignedInError } from '../lib/lobehub.ts';
-import { TIERS, type Tier } from '../lib/splitPlan.ts';
+import { TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
 import { type Assembled, assembleSplit, type DoneLayer, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
 
 export type LayerStatus = 'idle' | 'running' | 'done' | 'error';
@@ -79,6 +79,18 @@ export class SplitSession {
       this.snap = { ...this.snap, error: (e as Error).message, phase: 'error' };
       this.refresh();
     }
+  }
+
+  /** Puts layers that were drawn earlier (read back from the history) in place, so nothing is drawn or paid for again. */
+  async restore(layers: Map<SplitLayerId, File>): Promise<void> {
+    if (!this.ctx) return;
+    this.setTier(tierForLayers([...layers.keys()]));
+    for (const [id, file] of layers) {
+      if (!this.ids().includes(id)) continue;
+      this.done.set(id, { file, version: 1 });
+      this.patch(id, { status: 'done', thumb: URL.createObjectURL(file), version: 1 });
+    }
+    await this.assemble();
   }
 
   dispose(): void {

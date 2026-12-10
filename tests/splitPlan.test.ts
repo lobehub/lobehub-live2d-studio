@@ -90,3 +90,19 @@ describe('split plan', () => {
     expect(LAYERS.body).toMatch(/no hat/);
   });
 });
+
+import { LAYER_PREFIX, layerIdOfPrompt, tierForLayers } from '../src/lib/splitPlan.ts';
+
+describe('finding a split again', () => {
+  it('recognises the standard layer prompts and nothing else', () => {
+    expect(layerIdOfPrompt(LAYER_PREFIX + LAYERS.front_hair)).toBe('front_hair');
+    expect(layerIdOfPrompt(LAYER_PREFIX + CLOSEUPS.eye_iris.prompt)).toBe('eye_iris');
+    expect(layerIdOfPrompt(LAYER_PREFIX + 'my edited prompt')).toBeNull();
+    expect(layerIdOfPrompt('A single anime character, full body')).toBeNull();
+  });
+  it('picks the smallest tier that holds the drawn layers', () => {
+    expect(tierForLayers(['back_hair', 'body'])).toBe('basic');
+    expect(tierForLayers(['back_hair', 'face', 'eye_l'])).toBe('standard');
+    expect(tierForLayers(['back_hair', 'face', 'eyes_closed'])).toBe('fine');
+  });
+});
