@@ -1,0 +1,7 @@
+[agent-browser] launched browser
+shot 1-rest
+shot 2-turn
+shot 3-blink
+shot 4-mouth
+shot 5-wind
+done -> docs/benchmark/shots/baseline
