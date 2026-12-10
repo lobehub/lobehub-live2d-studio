@@ -5,7 +5,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
 import type { GalleryItem } from '../../../lib/gallery.ts';
 import { listSplitRecords, type SplitRecord } from '../../../lib/lobehub.ts';
-import { TIERS, tierImages } from '../../../lib/splitPlan.ts';
+import { layerResolution, TIERS, tierImages } from '../../../lib/splitPlan.ts';
 import { t } from '../../i18n.ts';
 import type { SplitLayerState, SplitSession } from '../../splitSession.ts';
 import { PanelBlock } from '../PanelBlock.tsx';
@@ -85,13 +85,15 @@ export function SplitPane({ onPick, onPickArtwork, onRestore, onClose, session, 
 function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSession; wb: Workbench }) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
   const readOnly = !!wb.readOnly;
-  const perImage = imageCredits(wb.pricing, { inputImages: 1, resolution: '2K' });
+  const priceOf = (id: string) => imageCredits(wb.pricing, { inputImages: 1, resolution: layerResolution(id) });
   const pending = snap.layers.filter((l) => l.status === 'idle' || l.status === 'error').length;
   const todo = snap.layers.filter((l) => l.status !== 'done').length;
   const running = snap.layers.filter((l) => l.status === 'running').length;
   const doneCount = snap.layers.filter((l) => l.status === 'done').length;
   const tier = TIERS.find((x) => x.id === snap.tierId)!;
-  const cost = perImage === undefined ? undefined : perImage * todo;
+  const todoIds = snap.layers.filter((l) => l.status !== 'done').map((l) => l.id);
+  const prices = todoIds.map(priceOf);
+  const cost = prices.some((x) => x === undefined) ? undefined : prices.reduce<number>((a, b) => a + (b ?? 0), 0);
 
   return (
     <Flexbox data-testid="split-session" gap={12}>
@@ -144,7 +146,7 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
             return (
               <Flexbox gap={8} key={g.id}>
                 <Text fontSize={12} type={'secondary'} weight={600}>{t(`sp.group.${g.id}`)}</Text>
-                {layers.map((l) => <Row key={l.id} layer={l} perImage={perImage} readOnly={readOnly} session={session} />)}
+                {layers.map((l) => <Row key={l.id} layer={l} perImage={priceOf(l.id)} readOnly={readOnly} session={session} />)}
               </Flexbox>
             );
           })}

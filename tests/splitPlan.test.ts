@@ -118,3 +118,14 @@ describe('layout of a split in progress', () => {
     expect(l).toEqual({ axisX: 20, bounds: r(2), eyeL: r(4), eyeR: r(6), face: r(8), mouth: r(10), neckY: 12 });
   });
 });
+
+describe('layerResolution', () => {
+  it('draws full-canvas layers at 2K and close-ups at 1K', async () => {
+    const { layerResolution } = await import('../src/lib/splitPlan.ts');
+    expect(layerResolution('back_hair')).toBe('2K');
+    expect(layerResolution('body')).toBe('2K');
+    expect(layerResolution('face')).toBe('1K');
+    expect(layerResolution('mouth_a')).toBe('1K');
+    expect(layerResolution('eye_iris')).toBe('1K');
+  });
+});

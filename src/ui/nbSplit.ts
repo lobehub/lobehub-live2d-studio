@@ -14,6 +14,7 @@ import {
   LAYERS,
   nearestRatio,
   opaqueShare,
+  layerResolution,
   paddedSize,
   scaleLayout,
   type Ratio,
@@ -117,7 +118,7 @@ export async function drawLayer(ctx: SplitCtx, id: SplitLayerId, prompt: string,
   const reference = await referenceUrl(ctx, crop ?? 'full');
   ctx.topic ??= createImageTopic();
   const topicId = await ctx.topic;
-  const img = await generateImage({ aspectRatio: crop ? CROP_RATIO[crop] : ctx.ref.ratio, imageUrls: [reference], prompt: LAYER_PREFIX + prompt, resolution: '2K', topicId }, { signal });
+  const img = await generateImage({ aspectRatio: crop ? CROP_RATIO[crop] : ctx.ref.ratio, imageUrls: [reference], prompt: LAYER_PREFIX + prompt, resolution: layerResolution(id), topicId }, { signal });
   return new File([await fetchGeneratedBlob(img.url)], `${id}.png`, { type: 'image/png' });
 }
 

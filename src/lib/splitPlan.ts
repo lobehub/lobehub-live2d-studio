@@ -103,6 +103,12 @@ export const CLOSEUPS = {
 export type CloseupId = keyof typeof CLOSEUPS;
 export type CropId = 'eyes' | 'face';
 
+/**
+ * The resolution a layer is drawn at. Full-canvas layers (hair, body, arms) are big pictures and keep 2K; a close-up (face,
+ * eyes, mouth) is a small part that ends up a few hundred pixels wide, so 1K is plenty and costs and waits much less.
+ */
+export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS ? '1K' : '2K');
+
 export interface Tier {
   /** false while a tier is not built */
   available: boolean;
@@ -182,9 +188,14 @@ export const unionRect = (a: Rect, b: Rect): Rect => {
 };
 
 /** Credits for a whole split, from the model's live price; undefined while the price is unknown. */
-export const tierCredits = (tier: Tier, pricing: ModelPricing | null | undefined, resolution = '2K'): number | undefined => {
-  const each = imageCredits(pricing, { inputImages: 1, resolution });
-  return each === undefined ? undefined : each * tierImages(tier);
+export const tierCredits = (tier: Tier, pricing: ModelPricing | null | undefined): number | undefined => {
+  let total = 0;
+  for (const id of [...tier.layers, ...tier.closeups]) {
+    const each = imageCredits(pricing, { inputImages: 1, resolution: layerResolution(id) });
+    if (each === undefined) return undefined;
+    total += each;
+  }
+  return total;
 };
 
 /** The share of a rectangle (in the layer's own pixels) that the layer paints over: how much of it is mostly opaque. */
