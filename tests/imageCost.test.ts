@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatCredits, imageCredits, imagePriceUsd } from '../src/lib/imageCost.ts';
+import { formatCredits, formatUsd, imageCredits, imagePriceUsd } from '../src/lib/imageCost.ts';
 
 describe('image price', () => {
   it('uses a fixed per-image price', () => {
@@ -26,5 +26,11 @@ describe('image price', () => {
   it('converts dollars to credits at one millionth of a dollar and rounds up', () => {
     expect(imageCredits({ units: [{ name: 'imageGeneration', rate: 0.0336, strategy: 'fixed', unit: 'image' }] })).toBe(33_600);
     expect(formatCredits(33_600)).toBe('33,600');
+  });
+  it('shows credits as dollars with at least two decimals', () => {
+    expect(formatUsd(44_000)).toBe('$0.044');
+    expect(formatUsd(100_000)).toBe('$0.10');
+    expect(formatUsd(33_600)).toBe('$0.0336');
+    expect(formatUsd(1_500_000)).toBe('$1.50');
   });
 });
