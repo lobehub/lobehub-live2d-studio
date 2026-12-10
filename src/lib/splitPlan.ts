@@ -2,7 +2,7 @@ import type { ModelPricing } from './imageCost.ts';
 import { imageCredits } from './imageCost.ts';
 
 /** Aspect ratios the image model takes, as width / height. */
-export const RATIOS = { '1:1': 1, '2:3': 2 / 3, '3:4': 3 / 4 } as const;
+export const RATIOS = { '1:1': 1, '16:9': 16 / 9, '2:3': 2 / 3, '3:4': 3 / 4 } as const;
 export type Ratio = keyof typeof RATIOS;
 
 /** The supported ratio closest to a picture's own, so padding it to that ratio adds as little white as possible. */
@@ -38,23 +38,97 @@ export const LAYERS = {
 } as const;
 export type LayerId = keyof typeof LAYERS;
 
+/** Face parts drawn from a close-up of the picture, because the model draws small parts poorly on a full-body canvas. */
+export const CLOSEUPS = {
+  eye_l: {
+    crop: 'eyes',
+    prompt: 'only the eye on the LEFT side of the image, complete: eyeball, iris, pupil, highlights, eyelid line and upper and lower lashes. No eyebrow, no skin. Nothing else.',
+  },
+  eye_r: {
+    crop: 'eyes',
+    prompt: 'only the eye on the RIGHT side of the image, complete: eyeball, iris, pupil, highlights, eyelid line and upper and lower lashes. No eyebrow, no skin. Nothing else.',
+  },
+  face: {
+    crop: 'face',
+    prompt: 'the bare face only as a complete smooth oval: skin, blush, nose, chin and ears. No hair, no eyes, no eyebrows, no mouth, no neck accessories, no clothes; paint smooth skin where they were and complete the forehead and temples.',
+  },
+  mouth: { crop: 'face', prompt: 'only the closed mouth line. Nothing else.' },
+} as const;
+export type CloseupId = keyof typeof CLOSEUPS;
+export type CropId = 'eyes' | 'face';
+
 export interface Tier {
+  /** false while a tier is not built */
+  available: boolean;
+  /** layers cut from a close-up (one generation each) */
+  closeups: CloseupId[];
   /** what the picture can do with it */
   id: 'basic' | 'standard' | 'fine';
-  /** layers the image model draws (one generation each) */
+  /** layers the image model draws on the full canvas (one generation each) */
   layers: LayerId[];
-  /** false while the face close-up steps are not built */
-  available: boolean;
 }
 
+const BASE_LAYERS: LayerId[] = ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'];
+
 export const TIERS: Tier[] = [
-  { available: true, id: 'basic', layers: ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'] },
-  { available: false, id: 'standard', layers: ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'] },
-  { available: false, id: 'fine', layers: ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'] },
+  { available: true, closeups: [], id: 'basic', layers: BASE_LAYERS },
+  { available: true, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'standard', layers: BASE_LAYERS },
+  { available: false, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'fine', layers: BASE_LAYERS },
 ];
 
 /** The image generations a tier costs: one per layer drawn by the model. */
-export const tierImages = (tier: Tier): number => tier.layers.length;
+export const tierImages = (tier: Tier): number => tier.layers.length + tier.closeups.length;
+
+export interface Rect { h: number; w: number; x: number; y: number }
+
+/** Where a close-up was cut from and how it sits on the canvas sent to the model (the picture scaled by `u`, centred). */
+export interface CloseupGeom {
+  canvasH: number;
+  canvasW: number;
+  ch: number;
+  cw: number;
+  cx: number;
+  cy: number;
+  ox: number;
+  oy: number;
+  ratio: Ratio;
+  u: number;
+}
+
+/** Plans a close-up of `rect` on a canvas of `ratio` whose longer side is `longSide`: the crop is enlarged to fit and centred. */
+export const closeupGeom = (rect: Rect, ratio: Ratio, longSide = 1536): CloseupGeom => {
+  const target = RATIOS[ratio];
+  const canvasW = target <= 1 ? Math.round(longSide * target) : longSide;
+  const canvasH = target <= 1 ? longSide : Math.round(longSide / target);
+  const u = Math.min(canvasW / rect.w, canvasH / rect.h);
+  return { canvasH, canvasW, ch: rect.h, cw: rect.w, cx: rect.x, cy: rect.y, ox: (canvasW - rect.w * u) / 2, oy: (canvasH - rect.h * u) / 2, ratio, u };
+};
+
+/**
+ * A box on the layer the model returned (its canvas may be a different size than the one sent: `q` = returned width / sent width)
+ * → the same box on the model canvas, where `k` is model canvas width / source picture width.
+ */
+export const closeupToModel = (geom: CloseupGeom, k: number, box: Rect, q: number): Rect => ({
+  h: (box.h * k) / (q * geom.u),
+  w: (box.w * k) / (q * geom.u),
+  x: k * (geom.cx + (box.x / q - geom.ox) / geom.u),
+  y: k * (geom.cy + (box.y / q - geom.oy) / geom.u),
+});
+
+/** A rectangle grown by a share of its own size on every side, kept inside the picture. */
+export const expandRect = (r: Rect, mx: number, my: number, width: number, height: number): Rect => {
+  const x0 = Math.max(0, r.x - r.w * mx);
+  const y0 = Math.max(0, r.y - r.h * my);
+  const x1 = Math.min(width, r.x + r.w * (1 + mx));
+  const y1 = Math.min(height, r.y + r.h * (1 + my));
+  return { h: y1 - y0, w: x1 - x0, x: x0, y: y0 };
+};
+
+export const unionRect = (a: Rect, b: Rect): Rect => {
+  const x0 = Math.min(a.x, b.x);
+  const y0 = Math.min(a.y, b.y);
+  return { h: Math.max(a.y + a.h, b.y + b.h) - y0, w: Math.max(a.x + a.w, b.x + b.w) - x0, x: x0, y: y0 };
+};
 
 /** Credits for a whole split, from the model's live price; undefined while the price is unknown. */
 export const tierCredits = (tier: Tier, pricing: ModelPricing | null | undefined, resolution = '2K'): number | undefined => {

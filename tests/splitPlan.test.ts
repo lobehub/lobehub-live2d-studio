@@ -1,13 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { LAYERS, nearestRatio, paddedSize, TIERS, tierCredits, tierImages } from '../src/lib/splitPlan.ts';
+import { CLOSEUPS, closeupGeom, closeupToModel, expandRect, LAYERS, nearestRatio, paddedSize, TIERS, tierCredits, tierImages, unionRect } from '../src/lib/splitPlan.ts';
 
 describe('split plan', () => {
   it('picks the supported ratio closest to the picture', () => {
     expect(nearestRatio(1752, 2336)).toBe('3:4');
     expect(nearestRatio(1000, 1500)).toBe('2:3');
     expect(nearestRatio(2000, 2000)).toBe('1:1');
-    expect(nearestRatio(1920, 1080)).toBe('1:1');
+    expect(nearestRatio(1920, 1080)).toBe('16:9');
   });
   it('pads to the ratio without cropping or upscaling, within the size cap', () => {
     const a = paddedSize(1000, 1500, '3:4');
@@ -30,5 +30,38 @@ describe('split plan', () => {
     const pricing = { units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }, { name: 'imageInput', rate: 0.004, strategy: 'fixed', unit: 'image' }] };
     expect(tierCredits(TIERS[0], pricing)).toBe(5 * 44_000);
     expect(tierCredits(TIERS[0], null)).toBeUndefined();
+  });
+  it('the standard tier adds the four face close-ups and prices them', () => {
+    const standard = TIERS.find((t) => t.id === 'standard')!;
+    expect(standard.available).toBe(true);
+    expect(tierImages(standard)).toBe(9);
+    for (const id of standard.closeups) expect(CLOSEUPS[id].prompt.length).toBeGreaterThan(20);
+    const pricing = { units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }, { name: 'imageInput', rate: 0.004, strategy: 'fixed', unit: 'image' }] };
+    expect(tierCredits(standard, pricing)).toBe(9 * 44_000);
+  });
+  it('lays a close-up out centred and enlarged on a canvas of the ratio', () => {
+    const g = closeupGeom({ h: 200, w: 300, x: 100, y: 50 }, '16:9', 1600);
+    expect(g.canvasW).toBe(1600);
+    expect(g.canvasH).toBe(900);
+    expect(g.u).toBeCloseTo(4.5, 5);
+    expect(g.oy).toBeCloseTo(0, 5);
+    expect(g.ox).toBeCloseTo((1600 - 300 * 4.5) / 2, 5);
+  });
+  it('maps a box drawn on the close-up canvas back onto the model canvas, even when the model returns another size', () => {
+    const rect = { h: 400, w: 300, x: 120, y: 80 };
+    const g = closeupGeom(rect, '3:4', 1536);
+    const k = 1.7;
+    // a box at the crop's top-left quarter, as it sits on the sent canvas, returned at 1.5x the sent size
+    const q = 1.5;
+    const onCanvas = { h: (rect.h / 4) * g.u, w: (rect.w / 4) * g.u, x: g.ox, y: g.oy };
+    const back = closeupToModel(g, k, { h: onCanvas.h * q, w: onCanvas.w * q, x: onCanvas.x * q, y: onCanvas.y * q }, q);
+    expect(back.x).toBeCloseTo(k * rect.x, 5);
+    expect(back.y).toBeCloseTo(k * rect.y, 5);
+    expect(back.w).toBeCloseTo((k * rect.w) / 4, 5);
+    expect(back.h).toBeCloseTo((k * rect.h) / 4, 5);
+  });
+  it('grows and joins rectangles inside the picture', () => {
+    expect(expandRect({ h: 10, w: 10, x: 2, y: 2 }, 1, 1, 100, 100)).toEqual({ h: 22, w: 22, x: 0, y: 0 });
+    expect(unionRect({ h: 5, w: 5, x: 10, y: 10 }, { h: 5, w: 5, x: 30, y: 12 })).toEqual({ h: 7, w: 25, x: 10, y: 10 });
   });
 });

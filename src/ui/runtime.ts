@@ -1,13 +1,14 @@
 import { Controller, type ExpressionId, type MotionId } from '../core/controller.ts';
 import { PhysicsSimulator } from '../core/physics.ts';
 import { detectLayout } from '../core/segmentation.ts';
-import type { Layout } from '../core/types.ts';
+import type { Layout, RawImage } from '../core/types.ts';
+import type { PartManifest } from '../core/zip.ts';
 import { GLRenderer } from '../render/gl.ts';
 import { Renderer } from '../render/renderer.ts';
 import type { MeshRenderer, View } from '../render/types.ts';
 import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';
-import { exportPartsZip, exportRigJson, importLayered, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
+import { exportPartsZip, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
 export type Theme = 'dark' | 'light';
 
@@ -261,6 +262,9 @@ export class Studio {
   loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false, true));
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
   loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
+  /** Loads layers that are already pixels in memory (the Nano Banana 3 split). */
+  loadSplit = (split: { entries: { image: RawImage; name: string }[]; manifest: PartManifest }): Promise<void> =>
+    this.ask(() => this.guard(split.manifest.name ?? 'split', () => layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest), true));
   loadFiles = async (files: File[]): Promise<void> => {
     if (!files.length) return;
     const layered = files.length > 1 || /\.zip$/i.test(files[0].name) || /^(.*[_-])?(face|body|front_hair|back_hair|eye_[lr]|mouth)\.png$/i.test(files[0].name);
