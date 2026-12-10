@@ -10,6 +10,9 @@ export const HASH = /^[a-f0-9]{64}$/;
 export const FILE_NAME = /^[A-Za-z0-9_.-]{1,80}\.png$/;
 export const PROJECT_ID = /^prj_[A-Za-z0-9]{10,32}$/;
 export const MAX_FILE_BYTES = 4 * 1024 * 1024;
+export const GALLERY_ID = /^gal_[A-Za-z0-9]{10,32}$/;
+
+export { type ImageType, sniffImageType } from '../../lib/imageType.js';
 
 export const sha256Hex = async (bytes: ArrayBuffer): Promise<string> =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -17,7 +20,7 @@ export const sha256Hex = async (bytes: ArrayBuffer): Promise<string> =>
 export interface ObjectStore {
   get(owner: string, hash: string): Promise<{ body: ReadableStream<Uint8Array>; type: string } | null>;
   has(owner: string, hash: string): Promise<boolean>;
-  put(owner: string, hash: string, bytes: ArrayBuffer): Promise<void>;
+  put(owner: string, hash: string, bytes: ArrayBuffer, contentType?: string): Promise<void>;
   remove(owner: string, hashes: string[]): Promise<void>;
 }
 
@@ -39,8 +42,8 @@ export const blobObjectStore: ObjectStore = {
       return false;
     }
   },
-  async put(owner, hash, bytes) {
-    await put(blobPath(owner, hash), bytes, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType: 'image/png' });
+  async put(owner, hash, bytes, contentType = 'image/png') {
+    await put(blobPath(owner, hash), bytes, { access: 'private', addRandomSuffix: false, allowOverwrite: true, contentType });
   },
   async remove(owner, hashes) {
     if (hashes.length) await del(hashes.map((h) => blobPath(owner, h)));
@@ -67,8 +70,8 @@ export const r2ObjectStore = (cfg: R2Config): ObjectStore => {
       if (!res.ok) throw new Error(`R2 head failed (${res.status})`);
       return true;
     },
-    async put(owner, hash, bytes) {
-      const res = await client.fetch(url(owner, hash), { body: bytes, headers: { 'content-type': 'image/png' }, method: 'PUT' });
+    async put(owner, hash, bytes, contentType = 'image/png') {
+      const res = await client.fetch(url(owner, hash), { body: bytes, headers: { 'content-type': contentType }, method: 'PUT' });
       if (!res.ok) throw new Error(`R2 put failed (${res.status})`);
     },
     async remove(owner, hashes) {

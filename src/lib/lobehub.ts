@@ -186,18 +186,6 @@ export const descriptionFromPrompt = (prompt: string): string | null => {
   return (end >= 0 ? rest.slice(0, end) : rest).trim();
 };
 
-export interface Creation {
-  createdAt: number;
-  /** batch id (generated) or file id (uploaded), used to delete it */
-  batchId: string;
-  /** made here with Nano Banana 3, or uploaded by the person */
-  origin: 'generated' | 'uploaded';
-  description: string;
-  generationId: string;
-  thumbnailUrl: string;
-  url: string;
-}
-
 interface RecentBatch {
   config?: { imageUrls?: string[] } | null;
   createdAt: Date | string;
@@ -207,63 +195,6 @@ interface RecentBatch {
   model: string;
   prompt: string;
 }
-
-/** The prototypes this studio generated for the signed-in account, newest first (from LobeHub's own generation history). */
-export async function listCreations(limit = 60): Promise<Creation[]> {
-  const out: Creation[] = [];
-  let cursor: { createdAt: Date; id: string } | undefined;
-  for (let page = 0; page < 3 && out.length < limit; page++) {
-    const res = await trpc<{ items: RecentBatch[]; nextCursor: { createdAt: Date; id: string } | null }>(
-      'generationBatch.listRecentBatches',
-      { cursor, limit: 50, type: 'image' },
-      'query',
-    );
-    for (const b of res.items) {
-      const description = descriptionFromPrompt(b.prompt);
-      const gen = b.generations?.[0];
-      if (description === null || b.model !== DEFAULT_MODEL.model || !gen?.asset?.url) continue;
-      out.push({ batchId: b.id, origin: 'generated', createdAt: new Date(b.createdAt).getTime(), description, generationId: gen.id, thumbnailUrl: gen.asset.thumbnailUrl ?? gen.asset.url, url: gen.asset.url });
-    }
-    if (!res.nextCursor) break;
-    cursor = res.nextCursor;
-  }
-  return out.slice(0, limit);
-}
-
-export async function deleteCreation(c: Pick<Creation, 'batchId' | 'origin'>): Promise<void> {
-  if (c.origin === 'uploaded') await trpc('file.removeFile', { id: c.batchId }, 'mutation');
-  else await trpc('generationBatch.deleteGenerationBatch', { batchId: c.batchId }, 'mutation');
-}
-
-/** Uploaded artwork is told apart from other files by its name. */
-export const UPLOAD_PREFIX = 'l2d-upload-';
-
-/** The display name of an uploaded picture: what the person's file was called. */
-export const uploadDisplayName = (stored: string): string => stored.replace(new RegExp(`^${UPLOAD_PREFIX}`), '').replace(/\.(png|jpe?g|webp)$/i, '');
-
-interface UploadedFileRow { createdAt: Date | string; fileType?: string; id: string; name: string; url?: string | null }
-
-/** Pictures the person uploaded here as artwork, newest first. */
-export async function listUploads(limit = 60): Promise<Creation[]> {
-  const rows = await trpc<UploadedFileRow[]>('file.getFiles', { filesOnly: true, limit, offset: 0, q: UPLOAD_PREFIX, showFilesInKnowledgeBase: false, sortType: 'desc', sorter: 'createdAt' }, 'query');
-  return rows
-    .filter((r) => r.name.startsWith(UPLOAD_PREFIX) && r.url && (r.fileType ?? 'image/').startsWith('image/'))
-    .map((r) => ({ batchId: r.id, createdAt: new Date(r.createdAt).getTime(), description: uploadDisplayName(r.name), generationId: '', origin: 'uploaded' as const, thumbnailUrl: r.url!, url: r.url! }));
-}
-
-/** Generated and uploaded artwork together, newest first; one list failing does not hide the other. */
-export async function listArtwork(): Promise<{ error: string; items: Creation[] }> {
-  const [gen, up] = await Promise.allSettled([listCreations(), listUploads()]);
-  const items = [...(gen.status === 'fulfilled' ? gen.value : []), ...(up.status === 'fulfilled' ? up.value : [])].sort((a, b) => b.createdAt - a.createdAt);
-  const failure = [gen, up].find((r) => r.status === 'rejected') as PromiseRejectedResult | undefined;
-  return { error: failure ? (failure.reason as Error).message : '', items };
-}
-
-/** Stores a picture the person chose as artwork in their account and returns its link. */
-export const uploadArtwork = (blob: Blob, fileName: string): Promise<string> => {
-  const clean = fileName.replace(/\.[^.]+$/, '').replace(/[^\w\u4e00-\u9fff-]+/g, '_').slice(0, 60) || 'image';
-  return uploadReference(blob, `${UPLOAD_PREFIX}${clean}.${blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg'}`);
-};
 
 /** The live price of the default image model on this account, from LobeHub's own model list. Null when it cannot be read. */
 export async function fetchImagePricing(): Promise<ModelPricing | null> {

@@ -14,8 +14,6 @@ export const ALLOWED_PROCEDURES = new Set([
   'generationBatch.deleteGenerationBatch',
   'aiProvider.getAiProviderRuntimeState',
   'workspace.list',
-  'file.getFiles',
-  'file.removeFile',
 ]);
 
 /** LobeHub workspace ids; LobeHub itself checks that the account is a member. */

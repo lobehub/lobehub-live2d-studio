@@ -1,6 +1,6 @@
 import { isSameOriginRequest, json } from '../lobehub/cookies.js';
-import { FILE_NAME, HASH, MAX_FILE_BYTES, type ObjectStore, PROJECT_ID, sha256Hex } from './files.js';
-import { type Actor, ConflictError, ForbiddenError, NotFoundError, type ProjectStore } from './store.js';
+import { FILE_NAME, GALLERY_ID, HASH, MAX_FILE_BYTES, type ObjectStore, PROJECT_ID, sha256Hex, sniffImageType } from './files.js';
+import { type Actor, ConflictError, ForbiddenError, type GalleryRow, NotFoundError, type ProjectStore } from './store.js';
 
 export interface Deps {
   objects: ObjectStore;
@@ -195,12 +195,15 @@ export const handleProjectFile = async (request: Request, deps: Deps): Promise<R
   if (request.method === 'PUT') {
     const hash = url.searchParams.get('hash') ?? '';
     if (!HASH.test(hash)) return json({ error: 'Invalid picture hash' }, 400);
-    if ((request.headers.get('content-type') ?? '').split(';')[0].trim() !== 'image/png') return json({ error: 'Only PNG pictures can be stored' }, 415);
+    const declared = (request.headers.get('content-type') ?? '').split(';')[0].trim();
+    if (declared !== 'image/png' && declared !== 'image/jpeg' && declared !== 'image/webp') return json({ error: 'Only PNG, JPEG or WebP pictures can be stored' }, 415);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength === 0) return json({ error: 'Empty file' }, 400);
     if (bytes.byteLength > MAX_FILE_BYTES) return json({ error: 'The picture is larger than 4 MB' }, 413);
+    // what is stored must really be the picture it claims to be, whatever the sender says
+    if (sniffImageType(bytes) !== declared) return json({ error: 'The file is not the kind of picture it says it is' }, 415);
     if ((await sha256Hex(bytes)) !== hash) return json({ error: 'The picture does not match its hash' }, 400);
-    await deps.objects.put(me.userId, hash, bytes);
+    await deps.objects.put(me.userId, hash, bytes, declared);
     return json({ ok: true });
   }
 
@@ -270,4 +273,89 @@ export const handleProjectDrafts = async (request: Request, deps: Deps): Promise
   } catch (e) {
     return errorResponse(e);
   }
+};
+
+const NAME_MAX = 80;
+const DESCRIPTION_MAX = 2000;
+const newGalleryId = (): string => {
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return `gal_${[...bytes].map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('')}`;
+};
+const dimension = (v: unknown): number => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 20_000 ? v : 0);
+
+/**
+ * The person's picture library, kept here and not in LobeHub: `GET` lists (`?origin=generated|uploaded`), `POST` adds a picture whose
+ * bytes were uploaded first (a picture from the same generation is stored once), `DELETE ?id=` removes one and frees its files.
+ */
+export const handleGallery = async (request: Request, deps: Deps): Promise<Response> => {
+  const g = await guard(request, deps, request.method !== 'GET');
+  if ('response' in g) return g.response;
+  const me = g.actor;
+  const url = new URL(request.url);
+  try {
+    if (request.method === 'GET') {
+      const origin = url.searchParams.get('origin');
+      if (origin !== null && origin !== 'generated' && origin !== 'uploaded') return json({ error: 'Invalid origin' }, 400);
+      return json({ items: await deps.store.galleryList(me, (origin as GalleryRow['origin'] | null) ?? undefined) });
+    }
+    if (request.method === 'POST') {
+      let body: Record<string, unknown>;
+      try {
+        body = (await request.json()) as Record<string, unknown>;
+      } catch {
+        return json({ error: 'Invalid JSON' }, 400);
+      }
+      const origin = body.origin === 'generated' || body.origin === 'uploaded' ? body.origin : null;
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, NAME_MAX) : '';
+      const hash = typeof body.hash === 'string' && HASH.test(body.hash) ? body.hash : null;
+      const thumb = typeof body.thumb === 'string' && HASH.test(body.thumb) ? body.thumb : null;
+      const sourceId = typeof body.sourceId === 'string' && /^[\w-]{1,80}$/.test(body.sourceId) ? body.sourceId : null;
+      if (!origin || !name || !hash) return json({ error: 'An origin, a name and the hash of an uploaded picture are required' }, 400);
+      const wanted = [hash, ...(thumb ? [thumb] : [])];
+      const present = await Promise.all(wanted.map((h) => deps.objects.has(me.userId, h)));
+      const missing = wanted.filter((_, i) => !present[i]);
+      if (missing.length) return json({ error: 'Some pictures are not stored yet', missing }, 400);
+      const { created, item } = await deps.store.galleryAdd(me, {
+        bytes: dimension(body.bytes),
+        description: typeof body.description === 'string' ? body.description.trim().slice(0, DESCRIPTION_MAX) : '',
+        hash,
+        height: dimension(body.height),
+        id: newGalleryId(),
+        name,
+        origin,
+        sourceId,
+        thumb,
+        width: dimension(body.width),
+      });
+      return json({ created, item });
+    }
+    if (request.method === 'DELETE') {
+      const id = url.searchParams.get('id') ?? '';
+      if (!GALLERY_ID.test(id)) return json({ error: 'Invalid picture id' }, 400);
+      const { released, removed } = await deps.store.galleryRemove(me, id);
+      if (!removed) return json({ error: 'Not found' }, 404);
+      await release(deps, me, released);
+      return json({ ok: true });
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  } catch (e) {
+    return errorResponse(e);
+  }
+};
+
+/** `GET ?id=&kind=full|thumb` serves a gallery picture to its owner (in the space the page works in). */
+export const handleGalleryFile = async (request: Request, deps: Deps): Promise<Response> => {
+  const g = await guard(request, deps, false);
+  if ('response' in g) return g.response;
+  const me = g.actor;
+  if (request.method !== 'GET') return json({ error: 'Method not allowed' }, 405);
+  const url = new URL(request.url);
+  const id = url.searchParams.get('id') ?? '';
+  const kind = url.searchParams.get('kind') === 'thumb' ? 'thumb' : 'full';
+  if (!GALLERY_ID.test(id)) return json({ error: 'Invalid picture id' }, 400);
+  const item = await deps.store.galleryGet(me, id);
+  if (!item) return json({ error: 'Not found' }, 404);
+  const file = await deps.objects.get(me.userId, kind === 'thumb' ? (item.thumb ?? item.hash) : item.hash);
+  if (!file) return json({ error: 'Not found' }, 404);
+  return new Response(file.body, { headers: { 'cache-control': 'private, max-age=300', 'content-type': file.type, 'x-content-type-options': 'nosniff' } });
 };

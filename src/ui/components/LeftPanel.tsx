@@ -5,6 +5,7 @@ import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
+import { fetchGalleryBlob } from '../../lib/gallery.ts';
 import { fetchGeneratedBlob, type SplitRecord } from '../../lib/lobehub.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
@@ -206,9 +207,9 @@ export function LeftPanel() {
         </>
       )}
       {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
-      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickArtwork={(url) => void openAi(url)} onRestore={(r) => void restore(r)} session={session} wb={wb} />}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickArtwork={(item) => void fetchGalleryBlob(item.id).then((b) => openAi(b, item.name), (e: Error) => studio.say(`${t('failed')}: ${e.message}`))} onRestore={(r) => void restore(r)} session={session} wb={wb} />}
       {tab === 'projects' && <ProjectsPane wb={wb} />}
-      {tab === 'works' && <CreationsPane onAiSplit={(url) => void openAi(url)} wb={wb} />}
+      {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 
       {s.model && (

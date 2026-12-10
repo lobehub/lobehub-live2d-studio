@@ -45,6 +45,32 @@ export interface SaveInput {
 
 /** How many versions a project keeps; pinned ones are never dropped. */
 export const MAX_VERSIONS = 20;
+export interface GalleryRow {
+  bytes: number;
+  createdAt: string;
+  description: string;
+  hash: string;
+  height: number;
+  id: string;
+  name: string;
+  /** `generated` with Nano Banana 3 here, or `uploaded` by the person */
+  origin: 'generated' | 'uploaded';
+  thumb: string | null;
+  width: number;
+}
+export interface GalleryInput {
+  bytes: number;
+  description: string;
+  hash: string;
+  height: number;
+  id: string;
+  name: string;
+  origin: 'generated' | 'uploaded';
+  /** the id of what produced the picture (a generation), so adding it twice stores it once */
+  sourceId: string | null;
+  thumb: string | null;
+  width: number;
+}
 /** How many unsaved drafts one person keeps in one space; the oldest are dropped. */
 export const MAX_DRAFTS = 20;
 
@@ -89,6 +115,7 @@ const toRow = (r: Record<string, unknown>): ProjectRow => ({
   updatedAt: iso(r.updated_at),
   version: Number(r.current_version),
 });
+const toGallery = (r: Record<string, unknown>): GalleryRow => ({ bytes: Number(r.bytes), createdAt: iso(r.created_at), description: (r.description as string) ?? '', hash: r.hash as string, height: Number(r.height), id: r.id as string, name: r.name as string, origin: r.origin as GalleryRow['origin'], thumb: (r.thumb as string | null) ?? null, width: Number(r.width) });
 const toVersion = (r: Record<string, unknown>): VersionRow => ({ createdAt: iso(r.created_at), note: (r.note as string) ?? '', parts: Number(r.parts), pinned: Boolean(r.pinned), thumb: (r.thumb as string | null) ?? null, version: Number(r.version) });
 
 /**
@@ -110,7 +137,9 @@ export const createProjectStore = (sql: Sql) => {
   const unreferenced = async (actor: Actor, hashes: string[]): Promise<string[]> => {
     if (!hashes.length) return [];
     const used = (await sql`SELECT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})
-      UNION SELECT h AS hash FROM live2d_drafts, unnest(hashes) AS h WHERE owner_id = ${actor.userId} AND h = ANY(${hashes})`) as { hash: string }[];
+      UNION SELECT h AS hash FROM live2d_drafts, unnest(hashes) AS h WHERE owner_id = ${actor.userId} AND h = ANY(${hashes})
+      UNION SELECT hash FROM live2d_gallery WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})
+      UNION SELECT thumb AS hash FROM live2d_gallery WHERE owner_id = ${actor.userId} AND thumb = ANY(${hashes})`) as { hash: string }[];
     const keep = new Set(used.map((r) => r.hash));
     return [...new Set(hashes)].filter((h) => !keep.has(h));
   };
@@ -231,6 +260,37 @@ export const createProjectStore = (sql: Sql) => {
       const rows = (await sql`DELETE FROM live2d_drafts WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} RETURNING hashes`) as { hashes: string[] }[];
       if (!rows[0]) return { released: [], removed: false };
       return { released: await unreferenced(actor, rows[0].hashes), removed: true };
+    },
+
+    async galleryList(actor: Actor, origin?: GalleryRow['origin']): Promise<GalleryRow[]> {
+      const rows = (await sql`SELECT id, origin, name, description, hash, thumb, width, height, bytes, created_at FROM live2d_gallery
+        WHERE owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} AND (${origin ?? null}::text IS NULL OR origin = ${origin ?? null})
+        ORDER BY created_at DESC LIMIT 200`) as Record<string, unknown>[];
+      return rows.map(toGallery);
+    },
+
+    async galleryGet(actor: Actor, id: string): Promise<GalleryRow | null> {
+      const rows = (await sql`SELECT id, origin, name, description, hash, thumb, width, height, bytes, created_at FROM live2d_gallery
+        WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}`) as Record<string, unknown>[];
+      return rows[0] ? toGallery(rows[0]) : null;
+    },
+
+    /** Adds a picture; one that came from the same generation is returned as it already is instead of being stored twice. */
+    async galleryAdd(actor: Actor, input: GalleryInput): Promise<{ created: boolean; item: GalleryRow }> {
+      const rows = (await sql`INSERT INTO live2d_gallery (id, owner_id, workspace_id, origin, name, description, hash, thumb, width, height, bytes, source_id)
+        VALUES (${input.id}, ${actor.userId}, ${actor.workspaceId}, ${input.origin}, ${input.name}, ${input.description}, ${input.hash}, ${input.thumb}, ${input.width}, ${input.height}, ${input.bytes}, ${input.sourceId})
+        ON CONFLICT DO NOTHING RETURNING id, origin, name, description, hash, thumb, width, height, bytes, created_at`) as Record<string, unknown>[];
+      if (rows[0]) return { created: true, item: toGallery(rows[0]) };
+      // nothing inserted: the same generation was added before (or the id is taken by somebody else)
+      const same = (await sql`SELECT id, origin, name, description, hash, thumb, width, height, bytes, created_at, workspace_id FROM live2d_gallery WHERE owner_id = ${actor.userId} AND source_id = ${input.sourceId}`) as Record<string, unknown>[];
+      if (same[0] && (same[0].workspace_id ?? null) === actor.workspaceId) return { created: false, item: toGallery(same[0]) };
+      throw new ForbiddenError();
+    },
+
+    async galleryRemove(actor: Actor, id: string): Promise<{ released: string[]; removed: boolean }> {
+      const rows = (await sql`DELETE FROM live2d_gallery WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} RETURNING hash, thumb`) as { hash: string; thumb: string | null }[];
+      if (!rows[0]) return { released: [], removed: false };
+      return { released: await unreferenced(actor, [rows[0].hash, ...(rows[0].thumb ? [rows[0].thumb] : [])]), removed: true };
     },
 
     /** Removes the project with every version; returns the pictures nothing uses any more. */

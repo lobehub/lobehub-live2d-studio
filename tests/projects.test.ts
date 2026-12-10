@@ -2,9 +2,9 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import superjson from 'superjson';
 
 import { resolveActorFromLobehub } from '../src/server/projects/actor.ts';
-import { getObjectStore, type ObjectStore, r2ObjectStore, sha256Hex } from '../src/server/projects/files.ts';
-import { handleProjectDrafts, handleProjectFile, handleProjects, handleProjectVersions } from '../src/server/projects/handlers.ts';
-import { type Actor, ConflictError, type DraftDetail, type DraftInput, ForbiddenError, MAX_DRAFTS, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
+import { getObjectStore, type ObjectStore, r2ObjectStore, sha256Hex, sniffImageType } from '../src/server/projects/files.ts';
+import { handleGallery, handleGalleryFile, handleProjectDrafts, handleProjectFile, handleProjects, handleProjectVersions } from '../src/server/projects/handlers.ts';
+import { type Actor, ConflictError, type DraftDetail, type DraftInput, ForbiddenError, type GalleryInput, type GalleryRow, MAX_DRAFTS, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
 
 const A: Actor = { userId: 'user_a', workspaceId: null };
 const png = (n: number) => new Uint8Array([137, 80, 78, 71, n, n, n]).buffer;
@@ -16,7 +16,9 @@ const fakes = () => {
   const projects = new Map<string, { current: number; name: string; owner: string; versions: V[]; ws: string | null }>();
   const refs = new Map<string, Set<string>>(); // owner -> hashes still referenced
   const objects = new Map<string, ArrayBuffer>();
+  const types = new Map<string, string>();
   const drafts = new Map<string, DraftDetail & { owner: string; seq: number; ws: string | null }>();
+  const gallery = new Map<string, GalleryRow & { owner: string; source: string | null; ws: string | null }>();
   let seq = 0;
   const same = (a: Actor, p: { owner: string; ws: string | null }) => p.owner === a.userId && p.ws === a.workspaceId;
   const detail = (id: string, p: { current: number; name: string; versions: V[] }, v?: number): ProjectDetail | null => {
@@ -28,9 +30,21 @@ const fakes = () => {
     for (const p of projects.values()) for (const v of p.versions) { const set = refs.get(p.owner) ?? new Set<string>(); refs.set(p.owner, set); for (const part of (v.manifest as { parts: { hash: string }[] }).parts) set.add(part.hash); if (v.thumb) set.add(v.thumb); }
   };
   const draftHashes = (d: { manifest: unknown; thumb: string | null }) => [...(d.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(d.thumb ? [d.thumb] : [])];
-  const unref = (owner: string, hashes: string[]) => hashes.filter((h) => !refs.get(owner)?.has(h) && ![...drafts.values()].some((d) => d.owner === owner && draftHashes(d).includes(h)));
+  const inGallery = (owner: string, h: string) => [...gallery.values()].some((g) => g.owner === owner && (g.hash === h || g.thumb === h));
+  const unref = (owner: string, hashes: string[]) => hashes.filter((h) => !refs.get(owner)?.has(h) && !inGallery(owner, h) && ![...drafts.values()].some((d) => d.owner === owner && draftHashes(d).includes(h)));
   const used = (p: { versions: V[] }) => p.versions.flatMap((v) => [...(v.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(v.thumb ? [v.thumb] : [])]);
   const store: ProjectStore = {
+    async galleryList(a, origin) { return [...gallery.values()].filter((g) => same(a, { owner: g.owner, ws: g.ws }) && (!origin || g.origin === origin)).sort((x, y) => y.createdAt.localeCompare(x.createdAt)); },
+    async galleryGet(a, id) { const g = gallery.get(id); return g && same(a, { owner: g.owner, ws: g.ws }) ? g : null; },
+    async galleryAdd(a, i: GalleryInput) {
+      const dup = i.sourceId ? [...gallery.values()].find((g) => g.owner === a.userId && g.source === i.sourceId) : undefined;
+      if (dup) { if (dup.ws !== a.workspaceId) throw new ForbiddenError(); return { created: false, item: dup }; }
+      if (gallery.has(i.id)) throw new ForbiddenError();
+      const item = { bytes: i.bytes, createdAt: `t${String(++seq).padStart(6, '0')}`, description: i.description, hash: i.hash, height: i.height, id: i.id, name: i.name, origin: i.origin, owner: a.userId, source: i.sourceId, thumb: i.thumb, width: i.width, ws: a.workspaceId };
+      gallery.set(i.id, item);
+      return { created: true, item };
+    },
+    async galleryRemove(a, id) { const g = gallery.get(id); if (!g || !same(a, { owner: g.owner, ws: g.ws })) return { released: [], removed: false }; gallery.delete(id); return { released: unref(a.userId, [g.hash, ...(g.thumb ? [g.thumb] : [])]), removed: true }; },
     async draftGet(a, id) { const d = drafts.get(id); return d && same(a, { owner: d.owner, ws: d.ws }) ? d : null; },
     async draftList(a) { return [...drafts.values()].filter((d) => same(a, { owner: d.owner, ws: d.ws })).sort((x, y) => y.seq - x.seq); },
     async draftRemove(a, id) { const d = drafts.get(id); if (!d || !same(a, { owner: d.owner, ws: d.ws })) return { released: [], removed: false }; drafts.delete(id); return { released: unref(a.userId, draftHashes(d)), removed: true }; },
@@ -79,12 +93,12 @@ const fakes = () => {
   };
   const owned = (owner: string, hash: string) => `${owner}/${hash}`;
   const objectStore: ObjectStore = {
-    async get(o, h) { const b = objects.get(owned(o, h)); return b ? { body: new Blob([b]).stream(), type: 'image/png' } : null; },
+    async get(o, h) { const b = objects.get(owned(o, h)); return b ? { body: new Blob([b]).stream(), type: types.get(owned(o, h)) ?? 'image/png' } : null; },
     async has(o, h) { return objects.has(owned(o, h)); },
-    async put(o, h, b) { objects.set(owned(o, h), b); },
+    async put(o, h, b, type) { objects.set(owned(o, h), b); types.set(owned(o, h), type ?? 'image/png'); },
     async remove(o, hs) { for (const h of hs) objects.delete(owned(o, h)); },
   };
-  return { drafts, objectStore, objects, projects, store };
+  return { drafts, gallery, objectStore, objects, projects, store };
 };
 type F = ReturnType<typeof fakes>;
 const as = (actor: Actor | null) => async () => actor;
@@ -305,6 +319,127 @@ describe('drafts (automatic saves of unsaved work)', () => {
   });
 });
 
+const jpeg = (n: number) => new Uint8Array([0xff, 0xd8, 0xff, 0xe0, n, n, n, n, n, n, n, n]).buffer;
+const webp = (n: number) => new Uint8Array([0x52, 0x49, 0x46, 0x46, 1, 2, 3, 4, 0x57, 0x45, 0x42, 0x50, n]).buffer;
+
+describe('picture kinds', () => {
+  it('tells PNG, JPEG and WebP by their first bytes and nothing else', () => {
+    expect(sniffImageType(png(1))).toBe('image/png');
+    expect(sniffImageType(jpeg(1))).toBe('image/jpeg');
+    expect(sniffImageType(webp(1))).toBe('image/webp');
+    expect(sniffImageType(new TextEncoder().encode('<svg xmlns="http://www.w3.org/2000/svg"/>').buffer as ArrayBuffer)).toBeNull();
+    expect(sniffImageType(new TextEncoder().encode('<html><script>alert(1)</script></html>').buffer as ArrayBuffer)).toBeNull();
+    expect(sniffImageType(new ArrayBuffer(0))).toBeNull();
+  });
+
+  it('stores a picture only when its bytes are the kind it claims, and keeps that kind', async () => {
+    const f = fakes();
+    const put = async (bytes: ArrayBuffer, type: string) => handleProjectFile(req(`/api/project-file?hash=${await sha256Hex(bytes)}`, { body: bytes, headers: { 'content-type': type }, method: 'PUT' }), deps(f));
+    expect((await put(jpeg(1), 'image/jpeg')).status).toBe(200);
+    expect((await put(webp(1), 'image/webp')).status).toBe(200);
+    expect((await put(jpeg(2), 'image/png')).status).toBe(415); // claims PNG, is JPEG
+    const html = new TextEncoder().encode('<html><script>alert(1)</script></html>').buffer as ArrayBuffer;
+    expect((await put(html, 'image/png')).status).toBe(415); // claims PNG, is a web page
+    expect((await put(html, 'text/html')).status).toBe(415);
+    expect((await put(png(1), 'image/svg+xml')).status).toBe(415);
+  });
+});
+
+describe('gallery (the person’s own pictures, kept here)', () => {
+  const add = (f: F, body: Record<string, unknown>, actor: Actor = A) => handleGallery(req('/api/gallery', json(body)), deps(f, actor));
+  const list = async (f: F, query = '', actor: Actor = A) => ((await (await handleGallery(req(`/api/gallery${query}`), deps(f, actor))).json()) as { items: GalleryRow[] }).items;
+  const up = async (f: F, bytes: ArrayBuffer, type: string, actor: Actor = A) => {
+    const hash = await sha256Hex(bytes);
+    expect((await handleProjectFile(req(`/api/project-file?hash=${hash}`, { body: bytes, headers: { 'content-type': type }, method: 'PUT' }), deps(f, actor))).status).toBe(200);
+    return hash;
+  };
+  const del = (f: F, id: string, actor: Actor = A) => handleGallery(req(`/api/gallery?id=${id}`, { method: 'DELETE' }), deps(f, actor));
+  const has = (f: F, hash: string) => f.objects.has(`user_a/${hash}`);
+
+  it('adds, lists, filters and serves a picture with its own kind and thumbnail', async () => {
+    const f = fakes();
+    const full = await up(f, jpeg(1), 'image/jpeg'); const thumb = await up(f, webp(1), 'image/webp');
+    const made = await (await add(f, { description: ' a witch ', hash: full, height: 1024, name: ' Witch ', origin: 'uploaded', thumb, width: 768 })).json() as { created: boolean; item: GalleryRow };
+    expect(made.created).toBe(true);
+    expect(made.item).toMatchObject({ description: 'a witch', hash: full, height: 1024, name: 'Witch', origin: 'uploaded', thumb, width: 768 });
+    expect(made.item.id).toMatch(/^gal_[a-z0-9]{12}$/);
+    await add(f, { hash: await up(f, png(5), 'image/png'), name: 'gen', origin: 'generated' });
+    expect((await list(f)).length).toBe(2);
+    expect((await list(f, '?origin=uploaded')).map((g) => g.name)).toEqual(['Witch']);
+    expect((await handleGallery(req('/api/gallery?origin=nope'), deps(f))).status).toBe(400);
+    const file = (kind: string) => handleGalleryFile(req(`/api/gallery-file?id=${made.item.id}&kind=${kind}`), deps(f));
+    const thumbRes = await file('thumb');
+    expect(thumbRes.headers.get('content-type')).toBe('image/webp');
+    expect(thumbRes.headers.get('x-content-type-options')).toBe('nosniff');
+    expect((await file('full')).headers.get('content-type')).toBe('image/jpeg');
+  });
+
+  it('stores one picture once per generation, and refuses an add that is not complete', async () => {
+    const f = fakes();
+    const h = await up(f, png(1), 'image/png');
+    const one = await (await add(f, { hash: h, name: 'g', origin: 'generated', sourceId: 'gen_abc' })).json() as { created: boolean; item: GalleryRow };
+    const two = await (await add(f, { hash: h, name: 'g again', origin: 'generated', sourceId: 'gen_abc' })).json() as { created: boolean; item: GalleryRow };
+    expect([one.created, two.created]).toEqual([true, false]);
+    expect(two.item.id).toBe(one.item.id);
+    expect((await list(f)).length).toBe(1);
+    const ghost = await sha256Hex(png(9));
+    for (const bad of [{ name: 'x', origin: 'uploaded' }, { hash: h, origin: 'uploaded' }, { hash: h, name: 'x' }, { hash: h, name: 'x', origin: 'other' }, { hash: 'short', name: 'x', origin: 'uploaded' }, { hash: ghost, name: 'x', origin: 'uploaded' }, { hash: h, name: 'x', origin: 'uploaded', thumb: ghost }]) {
+      expect((await add(f, bad)).status).toBe(400);
+    }
+  });
+
+  it('removes a picture and frees its files only when no project, draft or other picture still uses them', async () => {
+    const f = fakes();
+    const shared = await up(f, png(1), 'image/png'); const only = await up(f, png(2), 'image/png'); const thumb = await up(f, webp(2), 'image/webp');
+    await save(f, { manifest: manifestOf({ face: shared }), name: 'p' }); // a project version uses `shared`
+    const a = await (await add(f, { hash: shared, name: 'a', origin: 'uploaded' })).json() as { item: GalleryRow };
+    const b = await (await add(f, { hash: only, name: 'b', origin: 'uploaded', thumb })).json() as { item: GalleryRow };
+    const c = await (await add(f, { hash: only, name: 'c', origin: 'uploaded' })).json() as { item: GalleryRow };
+    expect((await del(f, a.item.id)).status).toBe(200);
+    expect(has(f, shared)).toBe(true); // the project still uses it
+    expect((await del(f, b.item.id)).status).toBe(200);
+    expect(has(f, only)).toBe(true); // `c` still uses it
+    expect(has(f, thumb)).toBe(false); // nothing else used the thumbnail
+    expect((await del(f, c.item.id)).status).toBe(200);
+    expect(has(f, only)).toBe(false);
+    expect((await del(f, c.item.id)).status).toBe(404);
+    expect((await handleGallery(req('/api/gallery?id=nope', { method: 'DELETE' }), deps(f))).status).toBe(400);
+  });
+
+  it('a gallery picture keeps a draft’s or version’s file from being deleted, and the other way round', async () => {
+    const f = fakes();
+    const h = await up(f, png(1), 'image/png');
+    const g = await (await add(f, { hash: h, name: 'g', origin: 'uploaded' })).json() as { item: GalleryRow };
+    const p = await (await save(f, { manifest: manifestOf({ face: h }), name: 'p' })).json() as { id: string };
+    await handleProjects(req(`/api/projects?id=${p.id}`, { method: 'DELETE' }), deps(f));
+    expect(has(f, h)).toBe(true); // the gallery still has it
+    await del(f, g.item.id);
+    expect(has(f, h)).toBe(false);
+  });
+
+  it('keeps accounts and spaces apart, needs a sign-in and a same-origin write', async () => {
+    const f = fakes();
+    const h = await up(f, png(1), 'image/png');
+    const g = await (await add(f, { hash: h, name: 'mine', origin: 'uploaded' })).json() as { item: GalleryRow };
+    const B: Actor = { userId: 'user_b', workspaceId: null };
+    const W: Actor = { userId: 'user_a', workspaceId: 'ws_1' };
+    for (const actor of [B, W]) {
+      expect(await list(f, '', actor)).toEqual([]);
+      expect((await del(f, g.item.id, actor)).status).toBe(404);
+      expect((await handleGalleryFile(req(`/api/gallery-file?id=${g.item.id}`), deps(f, actor))).status).toBe(404);
+    }
+    expect((await handleGallery(req('/api/gallery'), deps(f, null))).status).toBe(401);
+    expect((await handleGalleryFile(req(`/api/gallery-file?id=${g.item.id}`), deps(f, null))).status).toBe(401);
+    const cross = new Request('https://live2d.lobehub.com/api/gallery', { body: '{}', headers: { origin: 'https://evil.test' }, method: 'POST' });
+    expect((await handleGallery(cross, deps(f))).status).toBe(403);
+    expect((await handleGalleryFile(req('/api/gallery-file?id=nope'), deps(f))).status).toBe(400);
+    // the same generation id in another account is its own picture
+    const hb = await up(f, png(1), 'image/png', B);
+    await add(f, { hash: h, name: 'a', origin: 'generated', sourceId: 'gen_same' });
+    expect(((await (await add(f, { hash: hb, name: 'b', origin: 'generated', sourceId: 'gen_same' }, B)).json()) as { created: boolean }).created).toBe(true);
+  });
+});
+
 describe('R2', () => {
   afterEach(() => vi.unstubAllGlobals());
   const cfg = { accessKeyId: 'AKID', bucket: 'live2d', endpoint: 'https://acct.r2.cloudflarestorage.com/', secretAccessKey: 'secret' };
@@ -392,5 +527,18 @@ describe('a database without the tables', () => {
     expect(created).toBe(0);
     await expect(withSchema(async () => { throw missing(); }, create)).rejects.toThrow('relation does not exist');
     expect(created).toBe(1);
+  });
+});
+
+import { withRealType } from '../src/lib/imageType.ts';
+
+describe('a picture labelled with the wrong type', () => {
+  it('is relabelled with the type its bytes really are, and anything that is not a picture is refused', async () => {
+    const jpegAsPng = new Blob([jpeg(1)], { type: 'image/png' });
+    expect((await withRealType(jpegAsPng)).type).toBe('image/jpeg');
+    const already = new Blob([png(1)], { type: 'image/png' });
+    expect(await withRealType(already)).toBe(already);
+    expect((await withRealType(new Blob([webp(1)], { type: '' }))).type).toBe('image/webp');
+    await expect(withRealType(new Blob(['<html></html>'], { type: 'image/png' }))).rejects.toThrow(/PNG, JPEG or WebP/);
   });
 });
