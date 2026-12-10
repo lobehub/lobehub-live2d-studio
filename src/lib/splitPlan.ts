@@ -26,6 +26,11 @@ export const paddedSize = (width: number, height: number, ratio: Ratio, maxSide 
 export const LAYER_PREFIX =
   'Output ONE transparent PNG layer of this illustration for a Live2D rig, same canvas, same position and scale as the input, fully transparent everywhere except the layer, no background. The layer is: ';
 
+const HAIR_SIDE_PROMPT = (side: 'LEFT' | 'RIGHT') =>
+  `only the side hair locks on the ${side} side of the image: the long locks that frame the face and fall past the cheek and jaw down to the shoulder, down to where the tip piece begins. Complete the outline that the bangs, the face and the shoulder covered, so each lock is a whole shape with its own rounded root. No bangs, no crown, no tip hair below the shoulder, no face, no skin, no clothes.`;
+const HAIR_TIP_PROMPT = (side: 'LEFT' | 'RIGHT') =>
+  `only the loose hair ends on the ${side} side of the image: everything that hangs below the shoulder line (the tips of the side locks and of the back hair on that side). Complete the outline that the body, arm and other hair covered, so each tip is a whole pointed shape with a clean root edge at the top. No bangs, no crown, no face, no skin, no clothes.`;
+
 /** What each layer is. Written for any character: no hair style or outfit is assumed. */
 export const LAYERS = {
   arm_l: 'only the arm on the LEFT side of the image, complete as one piece: the whole sleeve from the shoulder to the cuff and the hand. Nothing else.',
@@ -33,6 +38,10 @@ export const LAYERS = {
   back_hair:
     'the back hair only: all of the hair mass behind the head and body, including any twin tails or long strands falling behind, WITHOUT the front bangs; where the face and neck were, draw the hair mass as a solid shape. No face, no skin, no clothes.',
   body: 'the body and clothes below the head only, WITHOUT the arms and sleeves: collar, upper body, any bow or tie, belt, skirt or trousers, neck, legs, stockings and shoes. No head, no hair, no hat, no arms or sleeves; paint naturally and completely what the sleeves and hair covered.',
+  hair_side_l: HAIR_SIDE_PROMPT('LEFT'),
+  hair_side_r: HAIR_SIDE_PROMPT('RIGHT'),
+  hair_tip_l: HAIR_TIP_PROMPT('LEFT'),
+  hair_tip_r: HAIR_TIP_PROMPT('RIGHT'),
   front_hair:
     'the front hair together with any hat, hairband or other headwear worn on the head: the crown with its parting, the bangs and the locks of hair that frame the face. No ribbons or tails below the head, no hair below the shoulders, no face, no skin, no clothes.',
 } as const;
@@ -43,13 +52,15 @@ export interface CloseupSpec {
   crop: 'eyes' | 'face';
   prompt: string;
   /** the model draws both eyes in one picture; it becomes `eye_l_<role>` and `eye_r_<role>` */
-  split?: { role: string; z: number };
+  split?: { role: string; z: number; /** what the pieces are called: `eye_l_<role>` (default) or `brow_l` */ part?: 'brow' | 'eye' };
 }
 
 const same = (what: string) => `${what} Draw it at exactly the same position and size as in the input. Nothing else.`;
 
 /** Face parts drawn from a close-up, because the model draws small parts poorly on a full-body canvas. */
 export const CLOSEUPS = {
+  blush: { crop: 'face', prompt: same('only the blush on the cheeks: the soft pink blush patches on both cheeks (and any sweat or cheek marks), fading out softly at the edges. No skin outside the blush, no eyes, no nose, no mouth.') },
+  brow: { crop: 'face', prompt: same('only the eyebrows: both eyebrows, complete, each as one separate shape. No eyes, no eyelashes, no hair, no skin.'), split: { part: 'brow', role: 'brow', z: 9.6 } },
   eye_highlight: { crop: 'eyes', prompt: 'only the small bright white highlight sparkles inside the irises of BOTH eyes. Nothing else.', split: { role: 'highlight', z: 9.2 } },
   eye_iris: {
     crop: 'eyes',
@@ -91,14 +102,17 @@ export const CLOSEUPS = {
   },
   face: {
     crop: 'face',
-    prompt: 'the bare face only, keeping the exact face outline, width and proportions of the picture: skin, blush, nose, chin and ears. Do NOT widen or fatten the cheeks, do NOT round it into a bun or circle; where hair covered the cheeks or jaw, continue the visible jawline and a slim tapered chin naturally. No hair, no eyes, no eyebrows, no mouth, no neck accessories, no clothes; paint smooth skin where they were and complete the forehead and temples.',
+    prompt: 'the bare face as one complete round head shape, keeping the exact face outline, width and proportions of the picture: plain skin, chin and ears. Do NOT widen or fatten the cheeks; where hair covered the cheeks, jaw, forehead or temples, continue the visible head outline and a slim tapered chin so the head is whole. No hair, no eyes, no eyebrows, no blush, no nose shadow, no mouth, no neck accessories, no clothes; paint plain smooth skin where those were (the face must be a clean base that blush, nose shadow, brows, eyes and mouth are laid over).',
   },
   mouth: { crop: 'face', prompt: 'only the closed mouth line. Nothing else.' },
+  mouth_cavity: { crop: 'face', prompt: same("only the inside of the open mouth, as a flat shape of dark red (deep crimson) filling the whole mouth opening when the mouth is opened wide as if saying 'ahh'. Just the plain dark red fill: NO teeth, NO tongue, NO lips, NO skin.") },
+  mouth_lip: { crop: 'face', prompt: same("only the lips: the lip line or lips of the closed mouth, drawn so that they can lie on top of a mouth interior (the area between the lips stays empty and transparent). No teeth, no tongue, no skin.") },
   mouth_a: { crop: 'face', prompt: same("only the mouth, opened WIDE as if shouting 'ahh': a large open mouth with a visible pink tongue and upper teeth.") },
   mouth_i: { crop: 'face', prompt: same("only the mouth, wide and stretched sideways as if saying 'eee': lips pulled wide showing clenched upper and lower teeth.") },
   mouth_o: { crop: 'face', prompt: same("only the mouth, a small round 'o' shape, as if saying 'oh'.") },
   mouth_open: { crop: 'face', prompt: same("only the mouth, open as if saying 'eh': a small open mouth with a pink tongue and a hint of upper teeth.") },
   mouth_smile: { crop: 'face', prompt: same('only the mouth, a gentle closed-lip smile, corners turned up.') },
+  nose_shadow: { crop: 'face', prompt: same('only the small nose: the nose shadow, nostril marks or highlight of the nose. No skin outside the nose marks, no eyes, no mouth, no blush.') },
 } as const satisfies Record<string, CloseupSpec>;
 export type CloseupId = keyof typeof CLOSEUPS;
 export type CropId = 'eyes' | 'face';
@@ -109,28 +123,69 @@ export type CropId = 'eyes' | 'face';
  */
 export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS ? '1K' : '2K');
 
+/**
+ * The hair is drawn as six independent blocks so each can swing on its own spring (see SWAY in core/rig.ts): a commercial rig
+ * moves hair in many small chains, a single hair sheet can only move as one.
+ * `completion` says how the block's hidden outline is painted back in; it is part of the prompt the model gets.
+ */
+export interface HairBlock {
+  /** how the part hidden under other hair, the face or the body is completed */
+  completion: string;
+  id: LayerId;
+  /** the spring chain (physics id in SWAY, core/rig.ts) that moves this block */
+  chain: string;
+  name: string;
+  prompt: string;
+}
+
+export const HAIR_BLOCKS: HairBlock[] = [
+  {
+    chain: 'hair_back',
+    completion: 'paint the hair behind the head, face and shoulders as one solid, complete mass, so nothing is hollow when the blocks in front of it move',
+    id: 'back_hair',
+    name: 'Back hair (whole)',
+    prompt: `${LAYERS.back_hair} Draw it WITHOUT the side locks and WITHOUT the loose tips below the shoulder; paint the hair behind the head, face and shoulders as one solid complete mass.`,
+  },
+  {
+    chain: 'hair_front',
+    completion: 'close the bangs outline along the forehead and at the parting, with each bang lock ending in its own whole tip',
+    id: 'front_hair',
+    name: 'Front hair (bangs)',
+    prompt: `${LAYERS.front_hair} ONLY the crown and the bangs across the forehead, WITHOUT the long side locks that fall past the cheeks; close the outline of the bangs so each lock is a whole shape.`,
+  },
+  { chain: 'hair_side_l', completion: 'complete the root and the part under the bangs and shoulder', id: 'hair_side_l', name: 'Left side hair', prompt: LAYERS.hair_side_l },
+  { chain: 'hair_side_r', completion: 'complete the root and the part under the bangs and shoulder', id: 'hair_side_r', name: 'Right side hair', prompt: LAYERS.hair_side_r },
+  { chain: 'hair_tip_l', completion: 'complete the part under the body, arm and other hair, with a clean root edge', id: 'hair_tip_l', name: 'Left hair tips', prompt: LAYERS.hair_tip_l },
+  { chain: 'hair_tip_r', completion: 'complete the part under the body, arm and other hair, with a clean root edge', id: 'hair_tip_r', name: 'Right hair tips', prompt: LAYERS.hair_tip_r },
+];
+export const HAIR_LAYER_IDS: LayerId[] = HAIR_BLOCKS.map((b) => b.id);
+
 export interface Tier {
   /** false while a tier is not built */
   available: boolean;
   /** layers cut from a close-up (one generation each) */
   closeups: CloseupId[];
   /** what the picture can do with it */
-  id: 'basic' | 'standard' | 'fine';
+  id: 'basic' | 'standard' | 'fine' | 'hair';
   /** layers the image model draws on the full canvas (one generation each) */
   layers: LayerId[];
 }
 
 const BASE_LAYERS: LayerId[] = ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'];
 
+/** The base layers with the hair redrawn as six blocks (the hair-only layers replace back_hair / front_hair of the base set). */
+const HAIR_TIER_LAYERS: LayerId[] = [...HAIR_LAYER_IDS, 'body', 'arm_l', 'arm_r'];
+
 export const TIERS: Tier[] = [
   { available: true, closeups: [], id: 'basic', layers: BASE_LAYERS },
   { available: true, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'standard', layers: BASE_LAYERS },
   {
     available: true,
-    closeups: ['face', 'mouth', 'eye_sclera', 'eye_iris', 'eye_highlight', 'eye_lashes', 'eyes_closed', 'eyes_smile', 'eyes_starry', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile'],
+    closeups: ['face', 'brow', 'nose_shadow', 'blush', 'mouth_cavity', 'mouth_lip', 'eye_sclera', 'eye_iris', 'eye_highlight', 'eye_lashes', 'eyes_closed', 'eyes_smile', 'eyes_starry', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile'],
     id: 'fine',
     layers: BASE_LAYERS,
   },
+  { available: true, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'hair', layers: HAIR_TIER_LAYERS },
 ];
 
 /** The image generations a tier costs: one per layer drawn by the model. */
@@ -224,6 +279,7 @@ export const layerIdOfPrompt = (prompt: string): string | null => {
 
 /** The smallest tier that holds every one of these layers (a layer of the fine tier only needs the fine tier). */
 export const tierForLayers = (ids: string[]): Tier['id'] => {
+  if (ids.some((id) => (HAIR_LAYER_IDS as string[]).includes(id) && id !== 'back_hair' && id !== 'front_hair')) return 'hair';
   const std = new Set(TIERS.find((t) => t.id === 'standard')!.closeups as readonly string[]);
   return ids.some((id) => id in CLOSEUPS && !std.has(id)) ? 'fine' : ids.some((id) => id in CLOSEUPS) ? 'standard' : 'basic';
 };

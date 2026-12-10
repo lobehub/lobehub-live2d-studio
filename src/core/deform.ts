@@ -121,7 +121,8 @@ function applyDeformer(ctx: FrameCtx, d: Deformer, part: RigPart, x: number, y: 
     case 'mouthVariant': {
       const m = clamp01(v[d.param] ?? 0);
       const pivotY = b.y + b.h * 0.15;
-      const sy = d.kind === 'open' ? 0.7 + 0.4 * m : d.kind === 'o' ? 0.9 + 0.15 * m : 1;
+      // the cavity opens with the mouth from a thin slit (almost fully behind the lips) to full height
+      const sy = d.kind === 'cavity' ? 0.35 + 0.75 * m : d.kind === 'open' ? 0.7 + 0.4 * m : d.kind === 'o' ? 0.9 + 0.15 * m : 1;
       out[1] = pivotY + (y - pivotY) * sy;
       return;
     }

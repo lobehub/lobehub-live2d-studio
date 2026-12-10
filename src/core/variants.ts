@@ -22,6 +22,7 @@ export type FaceRole =
   | { kind: 'eyeCrease'; side: Side }
   | { kind: 'mouthBase' }
   | { kind: 'mouthOpen' }
+  | { kind: 'mouthCavity' }
   | { kind: 'mouthA' }
   | { kind: 'mouthI' }
   | { kind: 'mouthTeeth' }
@@ -42,11 +43,12 @@ export function faceRole(id: string): FaceRole | null {
   }
   switch (id.toLowerCase()) {
     case 'mouth':
-    case 'mouth_closed': return { kind: 'mouthBase' };
+    case 'mouth_closed':
+    case 'mouth_lip': return { kind: 'mouthBase' }; // the lips lie over the cavity and stay while the cavity fills in
     case 'mouth_open':
     case 'mouth_lip_open':
-    case 'mouth_cavity':
     case 'mouth_tongue': return { kind: 'mouthOpen' };
+    case 'mouth_cavity': return { kind: 'mouthCavity' };
     case 'mouth_teeth': return { kind: 'mouthTeeth' };
     case 'mouth_a': return { kind: 'mouthA' };
     case 'mouth_i': return { kind: 'mouthI' };
@@ -69,6 +71,8 @@ export interface Visibility {
   starry: number;
   /** open-mouth layers (shown when the mouth opens without a rounded shape) */
   mouthOpen: number;
+  /** the dark mouth interior: follows how far the mouth is open, whichever mouth shape is shown on top */
+  cavity: number;
   /** wide-open 'ah' and teeth 'ee' mouths */
   mouthA: number;
   mouthI: number;
@@ -121,6 +125,7 @@ export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
     smile: { L: L.smile, R: R.smile },
     starry: c01(v.ParamEyeStarry ?? 0),
     mouthOpen: openAmt,
+    cavity: da,
     mouthA: aAmt,
     mouthI: iAmt,
     mouthPout: pout,
@@ -144,6 +149,7 @@ export function partAlpha(id: string, v: Values, vis: Visibility = visibility(v)
     case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side] * 1.15, vis.smile[r.side]));
     case 'mouthBase': return vis.mouthBase;
     case 'mouthOpen': return vis.mouthOpen;
+    case 'mouthCavity': return vis.cavity;
     case 'mouthA': return vis.mouthA;
     case 'mouthI': return vis.mouthI;
     case 'mouthTeeth': return vis.mouthOpen * vis.teeth;
