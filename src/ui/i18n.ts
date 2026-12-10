@@ -4,6 +4,12 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'meshBtn': '三角网格',
+  'stageBg': '舞台背景',
+  'stageBg.grid': '格线',
+  'stageBg.alpha': '透明',
+  'stageBg.green': '绿幕',
+  'stageBg.dark': '纯黑',
   'sp.stop': '停止生成（已发出的图仍可能计费）',
   'behaviors': '动态效果',
   'proj.saveShort': '保存',
@@ -303,6 +309,12 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'meshBtn': 'メッシュ',
+  'stageBg': 'ステージ背景',
+  'stageBg.grid': 'グリッド',
+  'stageBg.alpha': '透過',
+  'stageBg.green': 'グリーン',
+  'stageBg.dark': 'ダーク',
   'sp.stop': '生成を停止（送信済みの画像は課金される場合があります）',
   'behaviors': '動きの設定',
   'proj.saveShort': '保存',
@@ -578,6 +590,12 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'meshBtn': 'Mesh',
+  'stageBg': 'Stage background',
+  'stageBg.grid': 'Grid',
+  'stageBg.alpha': 'Alpha',
+  'stageBg.green': 'Green',
+  'stageBg.dark': 'Dark',
   'sp.stop': 'Stop (images already requested may still be billed)',
   'behaviors': 'Motion',
   'proj.saveShort': 'Save',

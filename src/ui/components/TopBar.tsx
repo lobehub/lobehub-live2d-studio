@@ -34,10 +34,10 @@ export function TopBar() {
         </Button>
       </DropdownMenu>
       <ToggleButton data-toggle="mesh" onClick={() => studio.setMesh(!s.mesh)} pressed={s.mesh} shape={'round'} size={'small'}>
-        Mesh
+        {t('meshBtn')}
       </ToggleButton>
-      <Button data-testid="stage-bg" icon={Layers} onClick={studio.cycleStageBg} shape={'round'} size={'small'} title="Background" variant={'outline'}>
-        {{ alpha: 'Alpha', dark: 'Dark', green: 'Green', grid: 'Grid' }[s.stageBg]}
+      <Button data-testid="stage-bg" icon={Layers} onClick={studio.cycleStageBg} shape={'round'} size={'small'} title={t('stageBg')} variant={'outline'}>
+        {t(`stageBg.${s.stageBg}`)}
       </Button>
       <Button data-toggle="bg" icon={ICON[s.themeMode]} onClick={() => studio.setThemeMode(NEXT[s.themeMode])} shape={'round'} size={'small'} title={t('theme')} variant={'outline'}>
         {t('theme')}: {t(`theme.${s.themeMode}`)}
@@ -45,6 +45,7 @@ export function TopBar() {
       {canSave && (
         <>
           <Button
+            data-primary={s.unsaved ? '' : undefined}
             data-testid="save-project"
             disabled={!!s.saving}
             icon={Save}
