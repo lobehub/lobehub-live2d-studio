@@ -300,6 +300,10 @@ const BASE_META: Record<string, Meta> = {
   eye_r: { group: 'face', name: 'Right Eye', nameZh: '右眼', z: 9 },
   face: { group: 'head', name: 'Face Base', nameZh: '脸底', z: 7 },
   front_hair: { group: 'hair', name: 'Front Hair', nameZh: '前发', z: 11 },
+  hair_side_l: { group: 'hair', name: 'Left Side Hair', nameZh: '左侧发', z: 10.5 },
+  hair_side_r: { group: 'hair', name: 'Right Side Hair', nameZh: '右侧发', z: 10.5 },
+  hair_tip_l: { group: 'hair', name: 'Left Hair Tips', nameZh: '左发梢', z: 10.4 },
+  hair_tip_r: { group: 'hair', name: 'Right Hair Tips', nameZh: '右发梢', z: 10.4 },
   mouth: { group: 'face', name: 'Mouth', nameZh: '嘴', z: 9 },
 };
 const ROLE_ZH: Record<string, string> = { closed: '闭眼', highlight: '高光', iris: '虹膜', lashes: '睫毛', sclera: '眼白', smile: '笑眼', starry: '星星眼' };

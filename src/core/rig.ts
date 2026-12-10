@@ -18,7 +18,7 @@ export function depthOf(id: string): number {
   if (k.startsWith('brow_')) return 1.0;
   if (k.startsWith('mouth')) return 0.9;
   if (k === 'ahoge') return 1.0;
-  if (k.startsWith('hair_side')) return 1.1;
+  if (k.startsWith('hair_side') || k.startsWith('hair_tip')) return 1.1;
   if (k === 'front_hair' || k === 'hair_bangs') return 1.2;
   return 0;
 }
@@ -41,17 +41,25 @@ interface SwayRule {
   idle: number;
   weightPower: number;
   manual: string;
+  /** physics chain this one rides on (simulated first) when the name alone does not say */
+  parent?: string;
 }
 
 /** which parts hang loose and swing, and with which spring */
 const SWAY: SwayRule[] = [
   { re: /^(front_hair|hair_bangs)$/i, physics: 'hair_front', name: 'Front hair', gain: 'ParamPhysicsGain', stiffness: 70, damping: 5.5, inertia: 16, idle: 0.5, weightPower: 1.4, manual: 'ParamHairFront' },
   { re: /^back_hair$/i, physics: 'hair_back', name: 'Back hair', gain: 'ParamPhysicsGain', stiffness: 45, damping: 4, inertia: 20, idle: 0.7, weightPower: 1.2, manual: 'ParamHairBack' },
-  { re: /^(twintail_l|hair_side_l)$/i, physics: 'tail_l', name: 'Twintail L', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailL' },
-  { re: /^(twintail_r|hair_side_r)$/i, physics: 'tail_r', name: 'Twintail R', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailR' },
+  { re: /^twintail_l$/i, physics: 'tail_l', name: 'Twintail L', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailL' },
+  { re: /^twintail_r$/i, physics: 'tail_r', name: 'Twintail R', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailR' },
   { re: /^back_hair_low$/i, physics: 'hair_back_low', name: 'Back hair (tips)', gain: 'ParamPhysicsGain', stiffness: 30, damping: 2.8, inertia: 24, idle: 1.1, weightPower: 1.0, manual: '' },
   { re: /^twintail_l_low$/i, physics: 'tail_l_low', name: 'Twintail L (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
   { re: /^twintail_r_low$/i, physics: 'tail_r_low', name: 'Twintail R (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
+  // the hair blocks of the hair tier (HAIR_BLOCKS in lib/splitPlan.ts): each block has its own spring, softer and slower from the
+  // bangs to the side locks to the tips, and a tip rides on the side lock above it so it swings more than its root
+  { re: /^hair_side_l$/i, physics: 'hair_side_l', name: 'Side hair L', gain: 'ParamPhysicsGain', stiffness: 40, damping: 3.2, inertia: 24, idle: 1.0, weightPower: 1.1, manual: 'ParamHairTailL' },
+  { re: /^hair_side_r$/i, physics: 'hair_side_r', name: 'Side hair R', gain: 'ParamPhysicsGain', stiffness: 40, damping: 3.2, inertia: 24, idle: 1.0, weightPower: 1.1, manual: 'ParamHairTailR' },
+  { re: /^hair_tip_l$/i, physics: 'hair_tip_l', name: 'Hair tips L', gain: 'ParamPhysicsGain', stiffness: 24, damping: 2.2, inertia: 30, idle: 1.4, weightPower: 1.0, manual: '', parent: 'hair_side_l' },
+  { re: /^hair_tip_r$/i, physics: 'hair_tip_r', name: 'Hair tips R', gain: 'ParamPhysicsGain', stiffness: 24, damping: 2.2, inertia: 30, idle: 1.4, weightPower: 1.0, manual: '', parent: 'hair_side_r' },
   { re: /^ahoge$/i, physics: 'ahoge', name: 'Ahoge', gain: 'ParamPhysicsGain', stiffness: 120, damping: 5, inertia: 22, idle: 0.9, weightPower: 1.0, manual: '' },
   { re: /^skirt/i, physics: 'skirt', name: 'Skirt', gain: 'ParamSkirtSway', stiffness: 60, damping: 4, inertia: 7, idle: 0.25, weightPower: 1.0, manual: '' },
   { re: /^(hip_pouch_ribbon_[lr]|ribbon_[lr]|ribbon_bow|strap_[lr])$/i, physics: 'ribbon', name: 'Ribbon / pouch', gain: 'ParamSkirtSway', stiffness: 55, damping: 3, inertia: 12, idle: 0.5, weightPower: 1.2, manual: '' },
@@ -105,7 +113,7 @@ export function buildPhysics(ids: Iterable<string>): PhysicsDef[] {
   for (const id of ids) {
     for (const r of SWAY) {
       if (r.re.test(id) && !defs.has(r.physics)) {
-        const parent = r.physics.endsWith('_low') ? r.physics.replace(/_low$/, '') : undefined;
+        const parent = r.parent ?? (r.physics.endsWith('_low') ? r.physics.replace(/_low$/, '') : undefined);
         defs.set(r.physics, { id: r.physics, name: r.name, gainParam: r.gain, stiffness: r.stiffness, damping: r.damping, inertia: r.inertia, idle: r.idle, ...(parent ? { parent } : {}) });
       }
     }
@@ -193,6 +201,8 @@ export function buildRig(parts: Part[], layout: Layout, canvas: { width: number;
     // a tip segment rides on its parent: its own swing first, then the parent's (so the tip swings more than the root)
     const low = /^(.+)_low$/i.exec(id);
     if (low && idSet.has(low[1].toLowerCase())) (own[id] ??= []).push(`sway_${ids.find((i) => i.toLowerCase() === low[1].toLowerCase())}`);
+    const tip = /^hair_tip_([lr])$/i.exec(id);
+    if (tip && idSet.has(`hair_side_${tip[1].toLowerCase()}`)) (own[id] ??= []).push(`sway_${ids.find((i) => i.toLowerCase() === `hair_side_${tip[1].toLowerCase()}`)}`);
     if (/^(body|jacket_torso)$/i.test(id) && !(k === 'body' && idSet.has('jacket_torso'))) add(id, { id: `bust_${id}`, type: 'bust', physics: 'bust', part: id });
   }
 

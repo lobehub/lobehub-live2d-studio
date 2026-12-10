@@ -129,3 +129,27 @@ describe('layerResolution', () => {
     expect(layerResolution('eye_iris')).toBe('1K');
   });
 });
+
+import { HAIR_BLOCKS, HAIR_LAYER_IDS } from '../src/lib/splitPlan.ts';
+
+describe('the hair tier', () => {
+  it('draws the hair as six blocks: back, bangs, left/right side locks, left/right tips', () => {
+    expect(HAIR_LAYER_IDS).toEqual(['back_hair', 'front_hair', 'hair_side_l', 'hair_side_r', 'hair_tip_l', 'hair_tip_r']);
+    const tier = TIERS.find((t) => t.id === 'hair')!;
+    expect(tier.available).toBe(true);
+    for (const id of HAIR_LAYER_IDS) expect(tier.layers).toContain(id);
+  });
+  it('asks every block to complete the outline that other parts cover, and gives each its own spring chain', () => {
+    for (const b of HAIR_BLOCKS) {
+      expect(b.completion.length).toBeGreaterThan(15);
+      expect(b.prompt.length).toBeGreaterThan(60);
+    }
+    for (const id of ['hair_side_l', 'hair_side_r', 'hair_tip_l', 'hair_tip_r'] as const) expect(LAYERS[id]).toMatch(/Complete the outline/);
+    expect(new Set(HAIR_BLOCKS.map((b) => b.chain)).size).toBe(6);
+  });
+  it('keeps the other tiers as they were and tells a hair split from the layers it holds', () => {
+    expect(tierImages(TIERS.find((t) => t.id === 'basic')!)).toBe(5);
+    expect(tierForLayers(['back_hair', 'front_hair', 'hair_side_l', 'hair_tip_r'])).toBe('hair');
+    expect(tierForLayers(['back_hair', 'body'])).toBe('basic');
+  });
+});

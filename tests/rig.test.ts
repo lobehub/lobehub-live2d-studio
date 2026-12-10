@@ -208,3 +208,21 @@ describe('controller (auto animation + sliders)', () => {
     expect(c.activeMotions()).toHaveLength(0);
   });
 });
+
+describe('hair blocks', () => {
+  const part = (id: string, z: number) => ({ id, name: id, image: { width: 40, height: 80, data: new Uint8ClampedArray(40 * 80 * 4).fill(255) }, x: 0, y: 0, z });
+  it('gives each of the six hair blocks its own spring, and a tip rides on the side lock above it', () => {
+    const ids = ['back_hair', 'front_hair', 'hair_side_l', 'hair_side_r', 'hair_tip_l', 'hair_tip_r'];
+    const layout = { axisX: 20, bounds: { h: 80, w: 40, x: 0, y: 0 }, eyeL: { h: 1, w: 1, x: 0, y: 0 }, eyeR: { h: 1, w: 1, x: 0, y: 0 }, face: { h: 10, w: 10, x: 10, y: 10 }, mouth: { h: 1, w: 1, x: 0, y: 0 }, neckY: 20 };
+    const r = buildRig(ids.map((id, i) => part(id, i)), layout, { height: 80, width: 40 });
+    const own = (id: string) => r.parts.find((p) => p.id === id)!.deformers.filter((d) => d.startsWith('sway_'));
+    const physicsOf = (dId: string) => (r.deformers.find((d) => d.id === dId) as { physics: string }).physics;
+    expect(new Set(ids.map((id) => physicsOf(own(id)[0]))).size).toBe(6);
+    expect(r.physics.map((p) => p.id)).toEqual(expect.arrayContaining(['hair_back', 'hair_front', 'hair_side_l', 'hair_side_r', 'hair_tip_l', 'hair_tip_r']));
+    const tip = r.physics.find((p) => p.id === 'hair_tip_l')!;
+    expect(tip.parent).toBe('hair_side_l');
+    expect(tip.stiffness).toBeLessThan(r.physics.find((p) => p.id === 'hair_side_l')!.stiffness);
+    expect(own('hair_tip_l')).toEqual(['sway_hair_tip_l', 'sway_hair_side_l']);
+    expect(own('hair_tip_r')).toEqual(['sway_hair_tip_r', 'sway_hair_side_r']);
+  });
+});

@@ -42,7 +42,7 @@ describe('fine-grained layer sets are driven from part names alone', () => {
   });
 
   it('gives hair, ahoge, skirt, ribbons, cat ears, arms and bust their own physics', () => {
-    expect(rig.physics.map((p) => p.id)).toEqual(expect.arrayContaining(['hair_front', 'hair_back', 'tail_l', 'tail_r', 'ahoge', 'skirt', 'ribbon', 'cat_ear', 'arm', 'bust']));
+    expect(rig.physics.map((p) => p.id)).toEqual(expect.arrayContaining(['hair_front', 'hair_back', 'hair_side_l', 'hair_side_r', 'ahoge', 'skirt', 'ribbon', 'cat_ear', 'arm', 'bust']));
   });
 
   it('head parts turn with the head, body parts do not', () => {

@@ -9,6 +9,9 @@
  *   config.json     { canvas:[W,H], crop:[x,y,w,h] (where the close-up sits on the canvas), skip:[ids] }
  * Green is keyed to alpha with despill, parts are trimmed, eye/mouth positions are detected from the keyed parts,
  * expression variants are cut around them with feathered edges, and manifest.json (with layout) is written.
+ * Hair tier: part_hair_side_l/r.png and part_hair_tip_l/r.png next to back_hair/front_hair give six hair blocks; set `"skip": ["twintail_l","twintail_r"]`
+ * when the blocks replace the twin tails (`splitTails`/`splitY` then are not needed). Each block is emitted as its own part, and the
+ * manifest lists which spring chain moves it (HAIR_CHAINS below mirrors SWAY in src/core/rig.ts).
  * Needs ImageMagick (`convert`).
  */
 import { execFileSync } from 'node:child_process';
@@ -21,7 +24,9 @@ const out = process.argv[3] ?? 'public/sample/nanobanana';
 const cfg = JSON.parse(readFileSync(join(inDir, 'config.json'), 'utf8'));
 const [W, H] = cfg.canvas;
 const [cx0, cy0, cw, ch] = cfg.crop;
-const Z = { back_hair: 1, twintail_l: 11, twintail_r: 11, body: 3, skirt: 4, arm_l: 4.5, arm_r: 4.5, ribbon_bow: 5, face: 7, eye_l: 9, eye_r: 9, mouth: 9, front_hair: 11 };
+const Z = { back_hair: 1, twintail_l: 11, twintail_r: 11, body: 3, skirt: 4, arm_l: 4.5, arm_r: 4.5, ribbon_bow: 5, face: 7, eye_l: 9, eye_r: 9, mouth: 9, front_hair: 11,
+  // hair tier: side locks over the face edge, tips hanging over the shoulders (each block gets its own spring in core/rig.ts SWAY)
+  hair_side_l: 10.5, hair_side_r: 10.5, hair_tip_l: 10.4, hair_tip_r: 10.4 };
 Object.assign(Z, cfg.z ?? {});
 const native = !!cfg.native; // layers come with a real alpha channel (Nano Banana 3): no chroma keying
 const skip = new Set(cfg.skip ?? []);
@@ -60,6 +65,7 @@ function dropNoise(data, mode, minSize = 400) {
 // display names / categories for the layers panel
 const META = [
   [/^back_hair$/, 'Back Hair', '后发', 'hair'], [/^back_hair_low$/, 'Back Hair Tips', '后发发梢', 'hair'], [/^twintail_([lr])_low$/, 'Twin Tail Tip', '双马尾发梢', 'hair'], [/^front_hair$/, 'Front Hair & Crown', '前发与头顶', 'hair'],
+  [/^hair_side_([lr])$/, 'Side Hair', '侧发', 'hair'], [/^hair_tip_([lr])$/, 'Hair Tips', '发梢', 'hair'],
   [/^twintail_l$/, 'Left Twin Tail', '左双马尾', 'hair'], [/^twintail_r$/, 'Right Twin Tail', '右双马尾', 'hair'],
   [/^body$/, 'Torso & Legs', '躯干与双腿', 'body'], [/^skirt$/, 'Skirt', '裙子', 'body'], [/^arm_l$/, 'Left Arm', '左臂', 'body'], [/^arm_r$/, 'Right Arm', '右臂', 'body'], [/^ribbon_bow$/, 'Bow & Heart Brooch', '领结与爱心胸针', 'accessory'],
   [/^face$/, 'Face Base', '脸底', 'head'],
@@ -100,7 +106,7 @@ function emitSplit(id, data, row, feather, kind) {
 
 /** trim a keyed part to its alpha bounds, write it and register it in the manifest */
 function emit(id, data, kind, z) {
-  dropNoise(data, kind === 'front_hair' || kind === 'tail' || kind === 'eyepart' || id === 'back_hair' || id === 'body' ? 'small' : 'largest', kind === 'eyepart' ? 3 : 400);
+  dropNoise(data, kind === 'front_hair' || kind === 'hair_block' || kind === 'tail' || kind === 'eyepart' || id === 'back_hair' || id === 'body' ? 'small' : 'largest', kind === 'eyepart' ? 3 : 400);
   let x0 = W, y0 = H, x1 = -1, y1 = -1;
   for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (data[(y * W + x) * 4 + 3] > 8) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   if (x1 < 0) return;
@@ -255,7 +261,7 @@ for (const id of Object.keys(Z)) {
   if (id === 'mouth' && cfg.mouthColor) for (let i = 0; i < data.length; i += 4) if (data[i + 3] > 8) { data[i] = cfg.mouthColor[0]; data[i + 1] = cfg.mouthColor[1]; data[i + 2] = cfg.mouthColor[2]; }
   const sy = cfg.splitY?.[id];
   if (sy) emitSplit(id, data, sy[0], sy[1], id);
-  else emit(id, data, id === 'front_hair' ? 'front_hair' : id);
+  else emit(id, data, id === 'front_hair' ? 'front_hair' : /^hair_(side|tip)_[lr]$/.test(id) ? 'hair_block' : id);
   if (tails) for (const [tid, td] of Object.entries(tails)) { const sy2 = cfg.splitY?.[tid]; if (sy2) emitSplit(tid, td, sy2[0], sy2[1], 'tail'); else emit(tid, td, 'tail'); }
 }
 
@@ -373,6 +379,14 @@ for (const [id, src, cx, cy, rw, rh, geo] of regions) {
   ]);
   matchSkin(join(out, `${id}.png`), x, y);
   manifest.parts.push({ id, file: `${id}.png`, x, y, z: 10, ...metaFor(id) });
+}
+
+// hair block -> spring chain (physics id of SWAY in src/core/rig.ts); a tip rides on the side lock above it
+const HAIR_CHAINS = { back_hair: 'hair_back', front_hair: 'hair_front', hair_side_l: 'hair_side_l', hair_side_r: 'hair_side_r', hair_tip_l: 'hair_tip_l', hair_tip_r: 'hair_tip_r' };
+const hairParts = manifest.parts.filter((p) => p.id in HAIR_CHAINS);
+if (hairParts.some((p) => /^hair_(side|tip)_/.test(p.id))) {
+  manifest.hairChains = Object.fromEntries(hairParts.map((p) => [p.id, HAIR_CHAINS[p.id]]));
+  console.error(`hair blocks: ${hairParts.map((p) => `${p.id}->${HAIR_CHAINS[p.id]}`).join(', ')}`);
 }
 
 const all = Object.values(boxes);
