@@ -112,13 +112,13 @@ const referenceUrl = (ctx: SplitCtx, which: 'full' | CropId): Promise<string> =>
 };
 
 /** Draws one layer with Nano Banana 3 (one billed generation) and returns it as a PNG file. */
-export async function drawLayer(ctx: SplitCtx, id: SplitLayerId, prompt: string, signal: AbortSignal): Promise<File> {
+export async function drawLayer(ctx: SplitCtx, id: SplitLayerId, prompt: string, signal: AbortSignal, onStatus?: (s: string) => void): Promise<File> {
   const full = id in LAYERS;
   const crop = full ? null : CLOSEUPS[id as CloseupId].crop;
   const reference = await referenceUrl(ctx, crop ?? 'full');
   ctx.topic ??= createImageTopic();
   const topicId = await ctx.topic;
-  const img = await generateImage({ aspectRatio: crop ? CROP_RATIO[crop] : ctx.ref.ratio, imageUrls: [reference], prompt: LAYER_PREFIX + prompt, resolution: layerResolution(id), topicId }, { signal });
+  const img = await generateImage({ aspectRatio: crop ? CROP_RATIO[crop] : ctx.ref.ratio, imageUrls: [reference], prompt: LAYER_PREFIX + prompt, resolution: layerResolution(id), topicId }, { onStatus, signal });
   return new File([await fetchGeneratedBlob(img.url)], `${id}.png`, { type: 'image/png' });
 }
 

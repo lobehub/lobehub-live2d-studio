@@ -1,5 +1,5 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { AlertTriangle, Check, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
@@ -23,7 +23,8 @@ const checker = 'repeating-conic-gradient(rgba(128,128,128,.25) 0% 25%, transpar
 
 function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; perImage: number | undefined; readOnly: boolean; session: SplitSession }) {
   const [editing, setEditing] = useState(false);
-  const running = layer.status === 'running';
+  const queued = layer.status === 'queued';
+  const running = layer.status === 'running' || queued;
   return (
     <Flexbox data-layer={layer.id} data-status={layer.status} gap={6}>
       <Flexbox align={'center'} gap={8} horizontal>
@@ -33,7 +34,7 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
         <Flexbox flex={1} style={{ minWidth: 0 }}>
           <Text ellipsis fontSize={13} weight={500}>{t(`layer.${layer.id}`)}</Text>
           <Flexbox align={'center'} gap={4} horizontal>
-            {running ? <Loader2 className="spin" size={12} /> : layer.status === 'done' ? <Check size={12} /> : layer.status === 'error' ? <AlertTriangle size={12} /> : null}
+            {queued ? <Clock size={12} /> : running ? <Loader2 className="spin" size={12} /> : layer.status === 'done' ? <Check size={12} /> : layer.status === 'error' ? <AlertTriangle size={12} /> : null}
             <Text fontSize={12} type={layer.status === 'error' ? 'danger' : 'secondary'}>{t(`sp.status.${layer.status}`)}</Text>
             {layer.edited && <Tag size={'small'}>{t('sp.edited')}</Tag>}
           </Flexbox>
@@ -50,7 +51,7 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
         />
       </Flexbox>
       {layer.warn && <Text data-testid={`warn-${layer.id}`} fontSize={12} type={'warning'}>{t(`sp.warn.${layer.warn}`)}</Text>}
-      {layer.error && layer.status !== 'running' && <Text fontSize={12} type={'danger'}>{layer.error}</Text>}
+      {layer.error && !running && <Text fontSize={12} type={'danger'}>{layer.error}</Text>}
       {editing && (
         <Flexbox gap={6}>
           <TextArea autoSize={{ maxRows: 8, minRows: 3 }} onChange={(e) => session.setPrompt(layer.id, e.target.value)} value={layer.prompt} />
@@ -88,7 +89,7 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
   const priceOf = (id: string) => imageCredits(wb.pricing, { inputImages: 1, resolution: layerResolution(id) });
   const pending = snap.layers.filter((l) => l.status === 'idle' || l.status === 'error').length;
   const todo = snap.layers.filter((l) => l.status !== 'done').length;
-  const running = snap.layers.filter((l) => l.status === 'running').length;
+  const running = snap.layers.filter((l) => l.status === 'running' || l.status === 'queued').length;
   const doneCount = snap.layers.filter((l) => l.status === 'done').length;
   const tier = TIERS.find((x) => x.id === snap.tierId)!;
   const todoIds = snap.layers.filter((l) => l.status !== 'done').map((l) => l.id);

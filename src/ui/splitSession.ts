@@ -2,7 +2,7 @@ import { NotSignedInError } from '../lib/lobehub.ts';
 import { TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
 import { type Assembled, assembleSplit, type DoneLayer, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
 
-export type LayerStatus = 'idle' | 'running' | 'done' | 'error';
+export type LayerStatus = 'idle' | 'queued' | 'running' | 'done' | 'error';
 
 export interface SplitLayerState {
   edited: boolean;
@@ -130,12 +130,13 @@ export class SplitSession {
     });
   }
 
-  /** Draws the layers (the missing ones by default). A layer already running is left alone. */
+  /** Draws the layers (the missing ones by default). A layer already queued or running is left alone. */
   run(ids: SplitLayerId[] = this.pending()): void {
     if (!this.ctx) return;
     for (const id of ids) {
-      if (this.state(id).status === 'running') continue;
-      this.patch(id, { error: '', status: 'running' });
+      const cur = this.state(id).status;
+      if (cur === 'running' || cur === 'queued') continue;
+      this.patch(id, { error: '', status: 'queued' });
       this.queue.push(() => this.draw(id));
     }
     this.pump();
@@ -147,7 +148,7 @@ export class SplitSession {
     this.abort = new AbortController();
     this.queue.length = 0;
     for (const [id, st] of [...this.states]) {
-      if (st.status === 'running') this.patch(id, { status: this.done.has(id) ? 'done' : 'idle' });
+      if (st.status === 'running' || st.status === 'queued') this.patch(id, { status: this.done.has(id) ? 'done' : 'idle' });
     }
   }
 
@@ -188,10 +189,18 @@ export class SplitSession {
   private async draw(id: SplitLayerId): Promise<void> {
     try {
       const signal = this.abort.signal;
+      // our own slot is free: from here on LobeHub may still hold the image in its queue (pending) before it starts drawing
+      this.patch(id, { status: 'running' });
+      const onStatus = (s: string) => {
+        const cur = this.state(id).status;
+        if (signal.aborted || (cur !== 'running' && cur !== 'queued')) return;
+        const next = s === 'pending' ? 'queued' : 'running';
+        if (next !== cur) this.patch(id, { status: next });
+      };
       let file: File;
       for (let attempt = 0; ; attempt++) {
         try {
-          file = await drawLayer(this.ctx!, id, this.state(id).prompt, signal);
+          file = await drawLayer(this.ctx!, id, this.state(id).prompt, signal, onStatus);
           break;
         } catch (e) {
           if (attempt >= RETRIES || signal.aborted || (e as Error).name === 'AbortError' || e instanceof NotSignedInError) throw e;
