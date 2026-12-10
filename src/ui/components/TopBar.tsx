@@ -1,6 +1,6 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Check, ChevronDown, Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
+import { Check, ChevronDown, Layers, Moon, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -8,8 +8,8 @@ import { NameModal } from './NameModal.tsx';
 
 import type { ThemeMode } from '../themeMode.ts';
 
-const NEXT: Record<ThemeMode, ThemeMode> = { dark: 'system', light: 'dark', system: 'light' };
-const ICON = { dark: Moon, light: Sun, system: Monitor } as const;
+const NEXT: Record<ThemeMode, ThemeMode> = { dark: 'light', light: 'dark' };
+const ICON = { dark: Moon, light: Sun } as const;
 
 import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
@@ -34,8 +34,11 @@ export function TopBar() {
         </Button>
       </DropdownMenu>
       <ToggleButton data-toggle="mesh" onClick={() => studio.setMesh(!s.mesh)} pressed={s.mesh} shape={'round'} size={'small'}>
-        {t('mesh')}
+        Mesh
       </ToggleButton>
+      <Button data-testid="stage-bg" icon={Layers} onClick={studio.cycleStageBg} shape={'round'} size={'small'} title="Background" variant={'outline'}>
+        {{ alpha: 'Alpha', dark: 'Dark', green: 'Green', grid: 'Grid' }[s.stageBg]}
+      </Button>
       <Button data-toggle="bg" icon={ICON[s.themeMode]} onClick={() => studio.setThemeMode(NEXT[s.themeMode])} shape={'round'} size={'small'} title={t('theme')} variant={'outline'}>
         {t('theme')}: {t(`theme.${s.themeMode}`)}
       </Button>

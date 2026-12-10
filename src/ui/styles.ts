@@ -20,6 +20,24 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
         linear-gradient(90deg, ${cssVar.colorFillSecondary} 1px, transparent 1px);
       background-size: 40px 40px;
     }
+
+    /* the stage background the Grid button picks: transparency checkerboard, a green screen, or plain dark */
+    &[data-stage='alpha'] {
+      background-color: #fff;
+      background-image: repeating-conic-gradient(#d4d4d8 0% 25%, #fff 0% 50%);
+      background-size: 20px 20px;
+    }
+    &[data-stage='green'] {
+      background: #00b140;
+    }
+    &[data-stage='dark'] {
+      background: #0b0b0e;
+    }
+    &[data-stage='alpha']::before,
+    &[data-stage='green']::before,
+    &[data-stage='dark']::before {
+      display: none;
+    }
   `,
   stage: css`
     position: absolute;
