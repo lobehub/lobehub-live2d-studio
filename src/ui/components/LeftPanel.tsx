@@ -148,9 +148,11 @@ export function LeftPanel() {
         </Flexbox>
       </Section>
 
-      <Text fontSize={12} style={{ lineHeight: 1.67, paddingInline: 4 }} type={'secondary'}>
-        {t('hint')}
-      </Text>
+      <PanelBlock padding={'8px 12px'}>
+        <Text fontSize={12} style={{ lineHeight: 1.67 }} type={'secondary'}>
+          {t('hint')}
+        </Text>
+      </PanelBlock>
 
       <Section title={t('source')}>
         <Button block icon={Wand2} id="btn-ai-upload" onClick={() => aiRef.current?.click()} variant={'primary'}>
