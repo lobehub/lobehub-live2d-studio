@@ -1,0 +1,48 @@
+/** One LobeHub credit is one millionth of a US dollar (the same unit the account's balance and spend logs use). */
+export const CREDITS_PER_DOLLAR = 1_000_000;
+
+interface PricingUnit {
+  lookup?: { prices?: Record<string, number>; pricingParams?: string[] };
+  name: string;
+  rate?: number;
+  strategy: string;
+  unit?: string;
+}
+
+export interface ModelPricing {
+  approximatePricePerImage?: number;
+  units: PricingUnit[];
+}
+
+/**
+ * What one generated image costs in US dollars, read the way LobeHub's own billing reads it: a fixed per-image price,
+ * a lookup keyed by generation parameters (for example the resolution), or the model's approximate price when it is
+ * billed by tokens. Reference images sent with the request can add an input fee. Undefined when the model has no usable price.
+ */
+export function imagePriceUsd(pricing: ModelPricing | null | undefined, params: { inputImages?: number; resolution?: string } = {}): number | undefined {
+  if (!pricing) return undefined;
+  const gen = pricing.units.find((u) => u.name === 'imageGeneration');
+  let price: number | undefined;
+  if (gen?.strategy === 'fixed' && gen.unit === 'image' && typeof gen.rate === 'number') price = gen.rate;
+  else if (gen?.strategy === 'lookup') {
+    const keys = gen.lookup?.pricingParams ?? [];
+    const values = keys.map((k) => (k === 'resolution' ? params.resolution : undefined));
+    if (keys.length && values.every((v) => v !== undefined)) {
+      const found = gen.lookup?.prices?.[values.join('_')];
+      if (typeof found === 'number') price = found;
+    }
+  }
+  price ??= typeof pricing.approximatePricePerImage === 'number' ? pricing.approximatePricePerImage : undefined;
+  if (price === undefined) return undefined;
+  const input = pricing.units.find((u) => u.name === 'imageInput' && u.strategy === 'fixed' && u.unit === 'image');
+  if (input && typeof input.rate === 'number' && params.inputImages) price += input.rate * params.inputImages;
+  return price;
+}
+
+export const imageCredits = (pricing: ModelPricing | null | undefined, params: { inputImages?: number; resolution?: string } = {}): number | undefined => {
+  const usd = imagePriceUsd(pricing, params);
+  return usd === undefined ? undefined : Math.ceil(usd * CREDITS_PER_DOLLAR);
+};
+
+/** `134000` → "134,000" (the unit LobeHub shows for balances). */
+export const formatCredits = (credits: number): string => credits.toLocaleString('en-US');

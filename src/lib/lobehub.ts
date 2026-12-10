@@ -1,3 +1,4 @@
+import type { ModelPricing } from './imageCost.ts';
 import superjson from 'superjson';
 
 export interface LobehubUser {
@@ -200,4 +201,11 @@ export async function listCreations(limit = 60): Promise<Creation[]> {
 
 export async function deleteCreation(batchId: string): Promise<void> {
   await trpc('generationBatch.deleteGenerationBatch', { batchId }, 'mutation');
+}
+
+/** The live price of the default image model on this account, from LobeHub's own model list. Null when it cannot be read. */
+export async function fetchImagePricing(): Promise<ModelPricing | null> {
+  const state = await trpc<{ enabledAiModels?: { id: string; pricing?: ModelPricing; providerId: string }[] }>('aiProvider.getAiProviderRuntimeState', {}, 'query');
+  const found = state.enabledAiModels?.find((m) => m.id === DEFAULT_MODEL.model && m.providerId === DEFAULT_MODEL.provider);
+  return found?.pricing ?? null;
 }

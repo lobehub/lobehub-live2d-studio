@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest';
+
+import { formatCredits, imageCredits, imagePriceUsd } from '../src/lib/imageCost.ts';
+
+describe('image price', () => {
+  it('uses a fixed per-image price', () => {
+    expect(imagePriceUsd({ units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }] })).toBe(0.04);
+  });
+  it('looks the price up by resolution', () => {
+    const pricing = { units: [{ lookup: { prices: { '1K': 0.07, '2K': 0.1 }, pricingParams: ['resolution'] }, name: 'imageGeneration', strategy: 'lookup' }] };
+    expect(imagePriceUsd(pricing, { resolution: '2K' })).toBe(0.1);
+    expect(imagePriceUsd(pricing, { resolution: '1K' })).toBe(0.07);
+  });
+  it('falls back to the approximate price for token-billed models', () => {
+    expect(imagePriceUsd({ approximatePricePerImage: 0.0336, units: [{ name: 'imageOutput', rate: 30, strategy: 'fixed', unit: 'millionTokens' }] })).toBe(0.0336);
+  });
+  it('adds the reference-image fee once per generated image', () => {
+    const pricing = { units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }, { name: 'imageInput', rate: 0.01, strategy: 'fixed', unit: 'image' }] };
+    expect(imagePriceUsd(pricing, { inputImages: 2 })).toBeCloseTo(0.06);
+  });
+  it('has no price when the model carries none', () => {
+    expect(imagePriceUsd(null)).toBeUndefined();
+    expect(imagePriceUsd({ units: [] })).toBeUndefined();
+    expect(imageCredits({ units: [] })).toBeUndefined();
+  });
+  it('converts dollars to credits at one millionth of a dollar and rounds up', () => {
+    expect(imageCredits({ units: [{ name: 'imageGeneration', rate: 0.0336, strategy: 'fixed', unit: 'image' }] })).toBe(33_600);
+    expect(formatCredits(33_600)).toBe('33,600');
+  });
+});
