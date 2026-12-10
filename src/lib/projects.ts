@@ -30,7 +30,7 @@ export class ProjectError extends Error {
   }
 }
 
-const request = async <T>(url: string, init: RequestInit = {}): Promise<T> => {
+export const apiRequest = async <T>(url: string, init: RequestInit = {}): Promise<T> => {
   const res = await fetch(url, { ...init, credentials: 'same-origin', headers: { ...getWorkspaceHeaders(), ...(init.headers as Record<string, string>) } });
   if (!res.ok) {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -38,7 +38,10 @@ const request = async <T>(url: string, init: RequestInit = {}): Promise<T> => {
   }
   return (await res.json()) as T;
 };
-const send = <T>(url: string, body: unknown, method = 'POST'): Promise<T> => request<T>(url, { body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, method });
+export const apiSend = <T>(url: string, body: unknown, method = 'POST'): Promise<T> => apiRequest<T>(url, { body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, method });
+
+/** The workspace id to put in a picture link (a picture tag cannot send the workspace header). */
+export const getActiveWorkspaceIdForLinks = (): string | null => getActiveWorkspaceId();
 
 export const newProjectId = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
@@ -48,15 +51,15 @@ export const newProjectId = (): string => {
 export const sha256Hex = async (bytes: ArrayBuffer): Promise<string> =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
-export const listProjects = async (): Promise<ProjectRow[]> => (await request<{ projects: ProjectRow[] }>('/api/projects')).projects;
-export const getProject = (id: string, version?: number): Promise<ProjectDetail> => request<ProjectDetail>(`/api/projects?${new URLSearchParams({ id, ...(version ? { version: String(version) } : {}) })}`);
-export const deleteProject = (id: string): Promise<void> => request(`/api/projects?${new URLSearchParams({ id })}`, { method: 'DELETE' });
+export const listProjects = async (): Promise<ProjectRow[]> => (await apiRequest<{ projects: ProjectRow[] }>('/api/projects')).projects;
+export const getProject = (id: string, version?: number): Promise<ProjectDetail> => apiRequest<ProjectDetail>(`/api/projects?${new URLSearchParams({ id, ...(version ? { version: String(version) } : {}) })}`);
+export const deleteProject = (id: string): Promise<void> => apiRequest(`/api/projects?${new URLSearchParams({ id })}`, { method: 'DELETE' });
 
-export const listVersions = async (id: string): Promise<VersionRow[]> => (await request<{ versions: VersionRow[] }>(`/api/project-versions?${new URLSearchParams({ id })}`)).versions;
-export const restoreVersion = (id: string, version: number): Promise<ProjectRow> => send('/api/project-versions', { action: 'restore', id, version });
-export const pinVersion = (id: string, version: number, pinned: boolean): Promise<void> => send('/api/project-versions', { action: pinned ? 'pin' : 'unpin', id, version });
-export const noteVersion = (id: string, version: number, note: string): Promise<void> => send('/api/project-versions', { action: 'note', id, note, version });
-export const removeVersion = (id: string, version: number): Promise<void> => request(`/api/project-versions?${new URLSearchParams({ id, version: String(version) })}`, { method: 'DELETE' });
+export const listVersions = async (id: string): Promise<VersionRow[]> => (await apiRequest<{ versions: VersionRow[] }>(`/api/project-versions?${new URLSearchParams({ id })}`)).versions;
+export const restoreVersion = (id: string, version: number): Promise<ProjectRow> => apiSend('/api/project-versions', { action: 'restore', id, version });
+export const pinVersion = (id: string, version: number, pinned: boolean): Promise<void> => apiSend('/api/project-versions', { action: pinned ? 'pin' : 'unpin', id, version });
+export const noteVersion = (id: string, version: number, note: string): Promise<void> => apiSend('/api/project-versions', { action: 'note', id, note, version });
+export const removeVersion = (id: string, version: number): Promise<void> => apiRequest(`/api/project-versions?${new URLSearchParams({ id, version: String(version) })}`, { method: 'DELETE' });
 
 /** A link for a stored picture, usable in an image tag (which cannot send the workspace header, so the link names it). */
 export const projectFileUrl = (id: string, name: string, version?: number, draft = false): string => {
@@ -91,7 +94,7 @@ async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onPr
   const byName = new Map(hashed.map((f) => [f.name, f.hash]));
   const manifest = { ...input.manifest, parts: input.manifest.parts.map((p) => ({ ...p, hash: byName.get(p.file) })) };
   const unique = [...new Set(hashed.map((f) => f.hash))];
-  const { missing } = await send<{ missing: string[] }>('/api/project-file', { hashes: unique });
+  const { missing } = await apiSend<{ missing: string[] }>('/api/project-file', { hashes: unique });
   const todo = hashed.filter((f, i) => missing.includes(f.hash) && hashed.findIndex((g) => g.hash === f.hash) === i);
   let done = 0;
   let next = 0;
@@ -99,7 +102,7 @@ async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onPr
   const work = async () => {
     while (next < todo.length) {
       const f = todo[next++];
-      await request(`/api/project-file?${new URLSearchParams({ hash: f.hash })}`, { body: f.blob, headers: { 'content-type': 'image/png' }, method: 'PUT' });
+      await apiRequest(`/api/project-file?${new URLSearchParams({ hash: f.hash })}`, { body: f.blob, headers: { 'content-type': 'image/png' }, method: 'PUT' });
       input.onProgress?.(++done, todo.length);
     }
   };
@@ -111,7 +114,7 @@ async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onPr
 export async function saveProject(input: SaveInput): Promise<ProjectRow> {
   const id = input.id ?? newProjectId();
   const { manifest, thumbHash } = await storePictures(input);
-  return send<ProjectRow>('/api/projects', { id, manifest, name: input.name, note: input.note ?? '', thumb: thumbHash });
+  return apiSend<ProjectRow>('/api/projects', { id, manifest, name: input.name, note: input.note ?? '', thumb: thumbHash });
 }
 
 export interface DraftRow {
@@ -128,14 +131,14 @@ export interface DraftDetail extends DraftRow {
 /** Keeps the unsaved state of a model on the account (one draft per model, replaced each time); it is not a version. */
 export async function saveDraft(input: SaveInput & { id: string }): Promise<DraftRow> {
   const { manifest, thumbHash } = await storePictures(input);
-  return send<DraftRow>('/api/project-drafts', { id: input.id, manifest, name: input.name, thumb: thumbHash });
+  return apiSend<DraftRow>('/api/project-drafts', { id: input.id, manifest, name: input.name, thumb: thumbHash });
 }
-export const listDrafts = async (): Promise<DraftRow[]> => (await request<{ drafts: DraftRow[] }>('/api/project-drafts')).drafts;
-export const getDraft = (id: string): Promise<DraftDetail> => request<DraftDetail>(`/api/project-drafts?${new URLSearchParams({ id })}`);
-export const deleteDraft = (id: string): Promise<void> => request(`/api/project-drafts?${new URLSearchParams({ id })}`, { method: 'DELETE' });
+export const listDrafts = async (): Promise<DraftRow[]> => (await apiRequest<{ drafts: DraftRow[] }>('/api/project-drafts')).drafts;
+export const getDraft = (id: string): Promise<DraftDetail> => apiRequest<DraftDetail>(`/api/project-drafts?${new URLSearchParams({ id })}`);
+export const deleteDraft = (id: string): Promise<void> => apiRequest(`/api/project-drafts?${new URLSearchParams({ id })}`, { method: 'DELETE' });
 
 export async function renameProject(id: string, name: string): Promise<ProjectRow> {
   const p = await getProject(id);
   // the same pictures under a new name: a new version that differs only by the name
-  return send<ProjectRow>('/api/projects', { id, manifest: p.manifest, name, note: 'Renamed', thumb: p.thumb });
+  return apiSend<ProjectRow>('/api/projects', { id, manifest: p.manifest, name, note: 'Renamed', thumb: p.thumb });
 }

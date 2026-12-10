@@ -11,6 +11,7 @@ import {
   NotSignedInError,
 } from '../../../lib/lobehub.ts';
 import { imageCredits, type ModelPricing } from '../../../lib/imageCost.ts';
+import { addToGallery } from '../../../lib/gallery.ts';
 import { useAccount } from '../../account.tsx';
 import { shrinkForUpload } from '../../refImage.ts';
 import { t } from '../../i18n.ts';
@@ -63,8 +64,12 @@ export function useWorkbench(active: boolean) {
       }
       const img = await generateImage({ aspectRatio: ratio, ...(imageUrls && { imageUrls }), prompt: buildPrototypePrompt(description, reference ? referenceMode : undefined), resolution: quality }, { onStatus: setStatus, signal: ctl.signal });
       setImage(img);
-      setRefreshKey((k) => k + 1);
       setPhase('idle');
+      // the result is kept in our own gallery (LobeHub only ran the generation), in the background so the result shows at once
+      void fetchGeneratedBlob(img.url)
+        .then((blob) => addToGallery(blob, { description, name: description.slice(0, 60) || 'generated', origin: 'generated', sourceId: img.generationId }))
+        .then(() => setRefreshKey((k) => k + 1))
+        .catch((e: Error) => console.warn('[live2d-studio] could not keep the picture in the gallery', e));
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
       if (e instanceof NotSignedInError) account.expire();

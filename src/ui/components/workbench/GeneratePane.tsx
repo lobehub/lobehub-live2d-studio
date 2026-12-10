@@ -2,7 +2,8 @@ import { Block, Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub
 import { Download, ImagePlus, RefreshCw, ScanFace, Sparkles, Wand2, X } from 'lucide-react';
 import { useState } from 'react';
 
-import { DEFAULT_MODEL, fetchGeneratedBlob } from '../../../lib/lobehub.ts';
+import { fetchGalleryBlob } from '../../../lib/gallery.ts';
+import { DEFAULT_MODEL } from '../../../lib/lobehub.ts';
 import { formatCredits, formatUsd } from '../../../lib/imageCost.ts';
 import { t } from '../../i18n.ts';
 import { ArtworkPickerModal } from './ArtworkPicker.tsx';
@@ -39,7 +40,7 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
         )}
         {wb.reference && <Text fontSize={12} type={'secondary'}>{t(`wb.reference.${wb.referenceMode}.hint`)}</Text>}
         {wb.referenceError && <Text fontSize={12} type={'danger'}>{wb.referenceError}</Text>}
-        <ArtworkPickerModal onClose={() => setPicking(false)} onPick={(c) => void fetchGeneratedBlob(c.url).then((b) => wb.setReference(b))} open={picking} />
+        <ArtworkPickerModal onClose={() => setPicking(false)} onPick={(c) => void fetchGalleryBlob(c.id).then((b) => wb.setReference(b))} open={picking} />
       </Flexbox>
       <Flexbox gap={4}>
         <Text fontSize={12} type={'secondary'}>{t('wb.ratio')}</Text>

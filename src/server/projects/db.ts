@@ -57,6 +57,23 @@ CREATE TABLE IF NOT EXISTS live2d_drafts (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS live2d_drafts_owner_idx ON live2d_drafts (owner_id, workspace_id, updated_at DESC);
+CREATE TABLE IF NOT EXISTS live2d_gallery (
+  id          text PRIMARY KEY,
+  owner_id    text NOT NULL,
+  workspace_id text,
+  origin      text NOT NULL,
+  name        text NOT NULL,
+  description text NOT NULL DEFAULT '',
+  hash        text NOT NULL,
+  thumb       text,
+  width       integer NOT NULL DEFAULT 0,
+  height      integer NOT NULL DEFAULT 0,
+  bytes       integer NOT NULL DEFAULT 0,
+  source_id   text,
+  created_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS live2d_gallery_owner_idx ON live2d_gallery (owner_id, workspace_id, created_at DESC);
+CREATE UNIQUE INDEX IF NOT EXISTS live2d_gallery_source_idx ON live2d_gallery (owner_id, source_id) WHERE source_id IS NOT NULL;
 `;
 
 /** Creates the tables (safe to repeat). One statement per call, as the HTTP driver takes. */
