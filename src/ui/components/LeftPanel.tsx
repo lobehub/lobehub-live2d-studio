@@ -112,11 +112,11 @@ export function LeftPanel() {
       </Text>
 
       <Section title={t('source')}>
-        <Button block icon={Wand2} id="btn-workbench" onClick={() => setTab('generate')} variant={'primary'}>
-          {t('wb.open')}
-        </Button>
-        <Button block icon={Wand2} id="btn-ai-upload" onClick={() => aiRef.current?.click()}>
+        <Button block icon={Wand2} id="btn-ai-upload" onClick={() => aiRef.current?.click()} variant={'primary'}>
           {t('split.pick')}
+        </Button>
+        <Button block icon={Wand2} id="btn-workbench" onClick={() => setTab('generate')}>
+          {t('wb.open')}
         </Button>
         <Button block icon={ImagePlus} id="btn-upload" onClick={() => fileRef.current?.click()}>
           {t('upload')}
