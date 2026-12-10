@@ -1,18 +1,17 @@
-export type ThemeMode = 'system' | 'light' | 'dark';
+export type ThemeMode = 'light' | 'dark';
 export type Theme = 'dark' | 'light';
 
 const KEY = 'l2d-theme';
 
-/** The theme to draw: the chosen one, or the system's when the choice is "follow system". */
-export const resolveTheme = (mode: ThemeMode, systemIsLight: boolean): Theme => (mode === 'system' ? (systemIsLight ? 'light' : 'dark') : mode);
+/** The theme to draw: the one chosen. */
+export const resolveTheme = (mode: ThemeMode): Theme => mode;
 
-/** What the person chose last; following the system until they choose. */
+/** What the person chose last; dark until they choose (an earlier "follow system" choice also becomes dark). */
 export const readThemeMode = (): ThemeMode => {
   try {
-    const v = localStorage.getItem(KEY);
-    return v === 'light' || v === 'dark' || v === 'system' ? v : 'system';
+    return localStorage.getItem(KEY) === 'light' ? 'light' : 'dark';
   } catch {
-    return 'system';
+    return 'dark';
   }
 };
 

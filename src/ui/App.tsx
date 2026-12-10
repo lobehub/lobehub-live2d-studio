@@ -76,7 +76,7 @@ function Shell({ studio }: { studio: Studio }) {
   }, [studio]);
 
   return (
-    <div className={styles.root} data-lang={s.lang} data-theme={s.theme}>
+    <div className={styles.root} data-lang={s.lang} data-stage={s.stageBg} data-theme={s.theme}>
       <canvas
         className={styles.stage}
         id="stage"

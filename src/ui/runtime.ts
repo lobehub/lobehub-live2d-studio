@@ -14,6 +14,8 @@ import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, new
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
+export type StageBg = 'grid' | 'alpha' | 'green' | 'dark';
+export const STAGE_BGS: StageBg[] = ['grid', 'alpha', 'green', 'dark'];
 
 /** everything the React tree needs to re-render on; replaced (never mutated) so useSyncExternalStore sees a change */
 export interface Snapshot {
@@ -26,6 +28,8 @@ export interface Snapshot {
   modelId: number;
   toggles: Controller['toggles'];
   mesh: boolean;
+  /** the stage background: grid lines on the theme colour, a transparency checkerboard, a green screen, or plain dark */
+  stageBg: StageBg;
   expression: ExpressionId;
   playing: MotionId[];
   fps: number;
@@ -80,15 +84,12 @@ export class Studio {
   constructor() {
     initLang();
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.draftTimer) void this.flushDraft(); });
-    const query = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
     const mode = readThemeMode();
     this.snap = {
-      lang: getLang(), theme: resolveTheme(mode, !!query?.matches), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
+      lang: getLang(), theme: resolveTheme(mode), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false, stageBg: 'grid',
       expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, projectsRev: 0, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
-    // while following the system, the theme changes with it
-    query?.addEventListener?.('change', (e) => { if (this.snap.themeMode === 'system') this.set({ theme: resolveTheme('system', e.matches) }); });
   }
 
   // ---- store -------------------------------------------------------------------------
@@ -472,10 +473,11 @@ export class Studio {
     this.set({ expression: 'normal' });
   };
   setMesh = (on: boolean): void => this.set({ mesh: on });
+  /** the next stage background in the cycle Grid, Alpha, Green, Dark */
+  cycleStageBg = (): void => this.set({ stageBg: STAGE_BGS[(STAGE_BGS.indexOf(this.snap.stageBg) + 1) % STAGE_BGS.length] });
   setThemeMode = (mode: ThemeMode): void => {
     rememberThemeMode(mode);
-    const light = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches;
-    this.set({ theme: resolveTheme(mode, light), themeMode: mode });
+    this.set({ theme: resolveTheme(mode), themeMode: mode });
   };
   setLanguage = (l: Lang): void => {
     setLang(l);
