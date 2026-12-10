@@ -4,6 +4,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'behaviors': '动态效果',
   'proj.saveShort': '保存',
   'proj.updateShort': '更新',
   'draft.saved': '草稿已自动保存',
@@ -300,6 +301,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'behaviors': '動きの設定',
   'proj.saveShort': '保存',
   'proj.updateShort': '更新',
   'draft.saved': '下書きを自動保存しました',
@@ -572,6 +574,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'behaviors': 'Motion',
   'proj.saveShort': 'Save',
   'proj.updateShort': 'Update',
   'draft.saved': 'Draft saved automatically',
