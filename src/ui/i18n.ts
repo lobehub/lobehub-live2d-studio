@@ -4,8 +4,11 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'pick.title': '从原画中选择',
+  'sp.pickArtwork': '选一张原画来拆件',
+  'sp.uploadOwn': '上传本地图片',
   'wb.reference': '参考图（可选，图生图）',
-  'wb.reference.pick': '上传参考图',
+  'wb.reference.pick': '从原画中选择参考图',
   'wb.reference.remove': '移除参考图',
   'wb.reference.style': '参考画风',
   'wb.reference.character': '参考角色',
@@ -15,7 +18,7 @@ const zh: Dict = {
   'account.retry': '重试',
   'tab.split': '拆件',
   'sp.empty': '还没有拆件任务',
-  'sp.emptyBody': '在“生成”或“原画”里选一张图，或上传自己的图。Nano Banana 3 会一层一层画出来，舞台上的预览实时更新，随时可以重画某一层。',
+  'sp.emptyBody': 'Nano Banana 3 会一层一层画出来，舞台上的预览实时更新，随时可以重画某一层。',
   'sp.preparing': '正在分析图片…',
   'sp.close': '结束拆件',
   'sp.tier': '精细程度（数字是生图张数）',
@@ -254,8 +257,11 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'pick.title': '原画から選ぶ',
+  'sp.pickArtwork': '分割する原画を選ぶ',
+  'sp.uploadOwn': 'ローカル画像をアップロード',
   'wb.reference': '参考画像（任意・画像から生成）',
-  'wb.reference.pick': '参考画像をアップロード',
+  'wb.reference.pick': '原画から参考画像を選ぶ',
   'wb.reference.remove': '参考画像を外す',
   'wb.reference.style': '画風を参考',
   'wb.reference.character': 'キャラを参考',
@@ -265,7 +271,7 @@ const ja: Dict = {
   'account.retry': '再試行',
   'tab.split': '分割',
   'sp.empty': '分割タスクはまだありません',
-  'sp.emptyBody': '「生成」か「原画」で画像を選ぶか、自分の画像をアップロードしてください。Nano Banana 3 が 1 層ずつ描き、ステージのプレビューがリアルタイムで更新されます。いつでも 1 層だけ描き直せます。',
+  'sp.emptyBody': 'Nano Banana 3 が 1 層ずつ描き、ステージのプレビューがリアルタイムで更新されます。いつでも 1 層だけ描き直せます。',
   'sp.preparing': '画像を解析中…',
   'sp.close': '分割を終了',
   'sp.tier': '精細さ（数字は生成枚数）',
@@ -480,8 +486,11 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'pick.title': 'Choose from your artwork',
+  'sp.pickArtwork': 'Pick artwork to split',
+  'sp.uploadOwn': 'Upload a local picture',
   'wb.reference': 'Reference picture (optional, image-to-image)',
-  'wb.reference.pick': 'Upload a reference picture',
+  'wb.reference.pick': 'Choose a reference from your artwork',
   'wb.reference.remove': 'Remove the reference',
   'wb.reference.style': 'Style',
   'wb.reference.character': 'Character',
@@ -491,7 +500,7 @@ const en: Dict = {
   'account.retry': 'Retry',
   'tab.split': 'Split',
   'sp.empty': 'No split in progress',
-  'sp.emptyBody': 'Pick a picture in Generate or Artwork, or upload your own. Nano Banana 3 draws it layer by layer, the stage preview updates as each one arrives, and you can redraw any single layer.',
+  'sp.emptyBody': 'Nano Banana 3 draws it layer by layer, the stage preview updates as each one arrives, and you can redraw any single layer.',
   'sp.preparing': 'Reading the picture…',
   'sp.close': 'End split',
   'sp.tier': 'Detail (the number is how many images)',

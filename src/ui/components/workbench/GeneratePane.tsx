@@ -1,17 +1,18 @@
 import { Block, Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
 import { Download, ImagePlus, RefreshCw, ScanFace, Sparkles, Wand2, X } from 'lucide-react';
-import { useRef } from 'react';
+import { useState } from 'react';
 
-import { DEFAULT_MODEL } from '../../../lib/lobehub.ts';
+import { DEFAULT_MODEL, fetchGeneratedBlob } from '../../../lib/lobehub.ts';
 import { formatCredits, formatUsd } from '../../../lib/imageCost.ts';
 import { t } from '../../i18n.ts';
+import { ArtworkPickerModal } from './ArtworkPicker.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
 const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
 
 export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
-  const fileRef = useRef<HTMLInputElement>(null);
+  const [picking, setPicking] = useState(false);
   const { busy, creditsPerImage, readOnly, description, error, image, phase, quality, ratio, status } = wb;
   return (
     <Gate wb={wb}>
@@ -34,11 +35,11 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
             <Button icon={X} onClick={() => void wb.setReference(null)} size={'small'} title={t('wb.reference.remove')} variant={'text'} />
           </Flexbox>
         ) : (
-          <Button block icon={ImagePlus} id="wb-reference-pick" onClick={() => fileRef.current?.click()} size={'small'}>{t('wb.reference.pick')}</Button>
+          <Button block icon={ImagePlus} id="wb-reference-pick" onClick={() => setPicking(true)} size={'small'}>{t('wb.reference.pick')}</Button>
         )}
         {wb.reference && <Text fontSize={12} type={'secondary'}>{t(`wb.reference.${wb.referenceMode}.hint`)}</Text>}
         {wb.referenceError && <Text fontSize={12} type={'danger'}>{wb.referenceError}</Text>}
-        <input accept="image/png,image/jpeg,image/webp" hidden id="wb-reference-input" onChange={(e) => { const f = e.target.files?.[0]; if (f) void wb.setReference(f); e.target.value = ''; }} ref={fileRef} type="file" />
+        <ArtworkPickerModal onClose={() => setPicking(false)} onPick={(c) => void fetchGeneratedBlob(c.url).then((b) => wb.setReference(b))} open={picking} />
       </Flexbox>
       <Flexbox gap={4}>
         <Text fontSize={12} type={'secondary'}>{t('wb.ratio')}</Text>
