@@ -119,3 +119,18 @@ describe('who is asking', () => {
     expect(await resolveActorFromLobehub(req('/x?ws=ws_9', { headers: { cookie: 'a=b' } }), lobehub([{ id: 'ws_1' }]), 'https://app.lobehub.com')).toBeNull();
   });
 });
+
+describe('which database', () => {
+  it('prefers LIVE2D_DATABASE_URL over the integration-managed DATABASE_URL, and fails clearly with neither', async () => {
+    const { getSql } = await import('../src/server/projects/db.ts');
+    const keep = { a: process.env.LIVE2D_DATABASE_URL, b: process.env.DATABASE_URL };
+    try {
+      delete process.env.LIVE2D_DATABASE_URL;
+      delete process.env.DATABASE_URL;
+      expect(() => getSql()).toThrow(/LIVE2D_DATABASE_URL/);
+    } finally {
+      if (keep.a !== undefined) process.env.LIVE2D_DATABASE_URL = keep.a;
+      if (keep.b !== undefined) process.env.DATABASE_URL = keep.b;
+    }
+  });
+});
