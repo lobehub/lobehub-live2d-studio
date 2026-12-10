@@ -120,10 +120,10 @@ describe('layout of a split in progress', () => {
 });
 
 describe('layerResolution', () => {
-  it('draws every layer at 1K', async () => {
+  it('draws full-canvas layers at 2K and close-ups at 1K', async () => {
     const { layerResolution } = await import('../src/lib/splitPlan.ts');
-    expect(layerResolution('back_hair')).toBe('1K');
-    expect(layerResolution('body')).toBe('1K');
+    expect(layerResolution('back_hair')).toBe('2K');
+    expect(layerResolution('body')).toBe('2K');
     expect(layerResolution('face')).toBe('1K');
     expect(layerResolution('mouth_a')).toBe('1K');
     expect(layerResolution('eye_iris')).toBe('1K');
