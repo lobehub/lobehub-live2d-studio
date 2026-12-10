@@ -1,6 +1,6 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Check, ChevronDown, Layers, Moon, RotateCcw, Save, Sun } from 'lucide-react';
+import { Camera, Check, ChevronDown, Layers, Moon, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -60,6 +60,9 @@ export function TopBar() {
           <NameModal busy={!!s.saving} initial={s.model!.name} note onClose={() => setNaming(false)} onOk={(name, note) => { void studio.saveProject(name, note).then((ok) => ok && setNaming(false)); }} open={naming} title={t('proj.save')} />
         </>
       )}
+      <Button data-testid="snapshot" disabled={!s.model} icon={Camera} onClick={() => void studio.takeSnapshot()} shape={'round'} size={'small'} variant={'outline'}>
+        {t('snapshot')}
+      </Button>
       <Button data-toggle="view" icon={RotateCcw} onClick={studio.fitView} shape={'round'} size={'small'} variant={'outline'}>
         {t('resetView')}
       </Button>
