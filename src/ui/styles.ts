@@ -79,6 +79,10 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     justify-content: safe center;
     overflow-x: auto;
     padding-block: 2px;
+    /* buttons keep a solid backing so they stay readable on the Alpha, Green and Dark stage backgrounds */
+    button:not([data-primary]) {
+      background: ${cssVar.colorBgContainer};
+    }
     scrollbar-width: none;
 
     &::-webkit-scrollbar {

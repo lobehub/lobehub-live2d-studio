@@ -14,9 +14,11 @@ describe('split plan', () => {
     expect(a.canvasW / a.canvasH).toBeCloseTo(0.75, 2);
     expect(a.canvasW).toBeGreaterThanOrEqual(Math.round(1000 * a.scale));
     expect(Math.max(a.canvasW, a.canvasH)).toBeLessThanOrEqual(2048);
-    const small = paddedSize(300, 400, '3:4');
-    expect(small.scale).toBe(1);
-    expect(small).toMatchObject({ canvasH: 400, canvasW: 300 });
+    const small = paddedSize(519, 640, '3:4');
+    expect(Math.max(small.canvasW, small.canvasH)).toBe(1536);
+    expect(small.canvasW / small.canvasH).toBeCloseTo(0.75, 2);
+    expect(small.scale).toBeGreaterThan(2);
+    expect(paddedSize(1500, 2000, '3:4').scale).toBe(1);
     const wide = paddedSize(1600, 800, '1:1');
     expect(wide.canvasW).toBe(wide.canvasH);
   });

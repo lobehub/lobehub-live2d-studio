@@ -12,14 +12,14 @@ export const nearestRatio = (width: number, height: number): Ratio => {
 };
 
 /** The canvas a picture is placed on (centred, white around it) so the image model gets exactly a supported ratio. */
-export const paddedSize = (width: number, height: number, ratio: Ratio, maxSide = 2048): { canvasH: number; canvasW: number; scale: number } => {
+export const paddedSize = (width: number, height: number, ratio: Ratio, maxSide = 2048, minSide = 1536): { canvasH: number; canvasW: number; scale: number } => {
   const target = RATIOS[ratio];
-  let canvasW = Math.max(width, Math.round(height * target));
-  let canvasH = Math.max(height, Math.round(width / target));
-  const scale = Math.min(1, maxSide / Math.max(canvasW, canvasH));
-  canvasW = Math.round(canvasW * scale);
-  canvasH = Math.round(canvasH * scale);
-  return { canvasH, canvasW, scale };
+  const w = Math.max(width, Math.round(height * target));
+  const h = Math.max(height, Math.round(width / target));
+  // a small picture is enlarged to `minSide` (the model answers at about that size, and a local piece cut from a tiny canvas would
+  // otherwise be stretched several times over); a large one is brought down to `maxSide`
+  const scale = Math.min(maxSide / Math.max(w, h), Math.max(1, minSide / Math.max(w, h)));
+  return { canvasH: Math.round(h * scale), canvasW: Math.round(w * scale), scale };
 };
 
 /** Every layer prompt starts the same way: same canvas, same place, transparent everywhere else. */
