@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   buildPrototypePrompt,
   fetchGeneratedBlob,
+  fetchImagePricing,
   fetchSession,
   generateImage,
   type GeneratedImage,
@@ -10,6 +11,7 @@ import {
   type SessionInfo,
   signOut,
 } from '../../../lib/lobehub.ts';
+import { imageCredits, type ModelPricing } from '../../../lib/imageCost.ts';
 import { t } from '../../i18n.ts';
 import { useSnapshot, useStudio } from '../../store.tsx';
 
@@ -29,6 +31,7 @@ export function useWorkbench(active: boolean) {
   const [error, setError] = useState('');
   const [image, setImage] = useState<GeneratedImage | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  const [pricing, setPricing] = useState<ModelPricing | null>(null);
   const abort = useRef<AbortController | null>(null);
   const asked = useRef(false);
 
@@ -43,6 +46,12 @@ export function useWorkbench(active: boolean) {
   }, [active]);
 
   const user = session && session !== 'loading' && session !== 'down' ? session.user : null;
+
+  // the model's price is read once the account is known, from LobeHub itself
+  useEffect(() => {
+    if (!user) return;
+    fetchImagePricing().then(setPricing, () => setPricing(null));
+  }, [user]);
 
   const run = useCallback(async () => {
     abort.current?.abort();
@@ -83,7 +92,9 @@ export function useWorkbench(active: boolean) {
     setImage(null);
   }, []);
 
-  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, rig, run, session, setDescription, setQuality, setRatio, status, user };
+  const creditsPerImage = imageCredits(pricing, { resolution: quality });
+
+  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, rig, run, session, setDescription, setQuality, setRatio, status, user };
 }
 
 export type Workbench = ReturnType<typeof useWorkbench>;

@@ -4,6 +4,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'wb.creditEstimate': '每次生成约扣 {n} 额度。',
   'wb.promptDefault': DEFAULT_PROMPT,
   'idea.kendo.prompt': IDEA_PROMPTS.kendo,
   'idea.maid.prompt': IDEA_PROMPTS.maid,
@@ -151,6 +152,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'wb.creditEstimate': '1 回の生成で約 {n} クレジットを消費します。',
   'wb.promptDefault': DEFAULT_PROMPT,
   'idea.kendo.prompt': IDEA_PROMPTS.kendo,
   'idea.maid.prompt': IDEA_PROMPTS.maid,
@@ -274,6 +276,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'wb.creditEstimate': 'Each generation costs about {n} credits.',
   'wb.promptDefault': DEFAULT_PROMPT,
   'idea.kendo.prompt': IDEA_PROMPTS.kendo,
   'idea.maid.prompt': IDEA_PROMPTS.maid,
