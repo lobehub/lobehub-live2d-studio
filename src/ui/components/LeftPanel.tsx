@@ -166,18 +166,6 @@ export function LeftPanel() {
           type="file"
         />
         <input
-          accept="image/png,image/jpeg,image/webp"
-          hidden
-          id="ai-input"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) void openAi(f);
-            e.target.value = '';
-          }}
-          ref={aiRef}
-          type="file"
-        />
-        <input
           accept=".zip,image/png,application/json"
           hidden
           id="layered-input"
@@ -211,6 +199,18 @@ export function LeftPanel() {
         </Flexbox>
       )}
       </Flexbox>
+      <input
+        accept="image/png,image/jpeg,image/webp"
+        hidden
+        id="ai-input"
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) void openAi(f);
+          e.target.value = '';
+        }}
+        ref={aiRef}
+        type="file"
+      />
       <PanelBlock padding={0}>
         <AccountMenu />
       </PanelBlock>
