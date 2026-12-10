@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import {
   buildPrototypePrompt,
+  type ReferenceMode,
+  uploadReference,
   fetchGeneratedBlob,
   fetchImagePricing,
   generateImage,
@@ -10,6 +12,7 @@ import {
 } from '../../../lib/lobehub.ts';
 import { imageCredits, type ModelPricing } from '../../../lib/imageCost.ts';
 import { useAccount } from '../../account.tsx';
+import { shrinkForUpload } from '../../refImage.ts';
 import { t } from '../../i18n.ts';
 import { useSnapshot, useStudio } from '../../store.tsx';
 
@@ -29,6 +32,10 @@ export function useWorkbench(active: boolean) {
   const [error, setError] = useState('');
   const [image, setImage] = useState<GeneratedImage | null>(null);
   const [refreshKey, setRefreshKey] = useState(0);
+  // a picture to draw from: chosen here, uploaded to the account only when a generation uses it
+  const [reference, setReferenceState] = useState<{ blob: Blob; preview: string; url?: string } | null>(null);
+  const [referenceMode, setReferenceMode] = useState<ReferenceMode>('style');
+  const [referenceError, setReferenceError] = useState('');
   const [pricing, setPricing] = useState<ModelPricing | null>(null);
   const abort = useRef<AbortController | null>(null);
 
@@ -48,7 +55,13 @@ export function useWorkbench(active: boolean) {
     setError('');
     setStatus('');
     try {
-      const img = await generateImage({ aspectRatio: ratio, prompt: buildPrototypePrompt(description), resolution: quality }, { onStatus: setStatus, signal: ctl.signal });
+      let imageUrls: string[] | undefined;
+      if (reference) {
+        setStatus('upload');
+        reference.url ??= await uploadReference(reference.blob, 'reference.' + (reference.blob.type === 'image/png' ? 'png' : 'jpg'));
+        imageUrls = [reference.url];
+      }
+      const img = await generateImage({ aspectRatio: ratio, ...(imageUrls && { imageUrls }), prompt: buildPrototypePrompt(description, reference ? referenceMode : undefined), resolution: quality }, { onStatus: setStatus, signal: ctl.signal });
       setImage(img);
       setRefreshKey((k) => k + 1);
       setPhase('idle');
@@ -58,7 +71,19 @@ export function useWorkbench(active: boolean) {
       setError((e as Error).message);
       setPhase('error');
     }
-  }, [account, description, quality, ratio]);
+  }, [account, description, quality, ratio, reference, referenceMode]);
+
+  const setReference = useCallback(async (file: Blob | null) => {
+    setReferenceError('');
+    setReferenceState((prev) => { if (prev) URL.revokeObjectURL(prev.preview); return null; });
+    if (!file) return;
+    try {
+      const blob = await shrinkForUpload(file);
+      setReferenceState({ blob, preview: URL.createObjectURL(blob) });
+    } catch (e) {
+      setReferenceError((e as Error).message);
+    }
+  }, []);
 
   /** Fetch a generated picture and hand it to the splitter. */
   const rig = useCallback(async (target: { url: string } | null = image) => {
@@ -79,9 +104,9 @@ export function useWorkbench(active: boolean) {
     setImage(null);
   }, [account]);
 
-  const creditsPerImage = imageCredits(pricing, { resolution: quality });
+  const creditsPerImage = imageCredits(pricing, { inputImages: reference ? 1 : 0, resolution: quality });
 
-  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, pricing, expire: account.expire, readOnly, ready, rig, run, session, space: account.space, setDescription, setQuality, setRatio, status, user };
+  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, pricing, expire: account.expire, reference, referenceError, referenceMode, setReference, setReferenceMode, readOnly, ready, rig, run, session, space: account.space, setDescription, setQuality, setRatio, status, user };
 }
 
 export type Workbench = ReturnType<typeof useWorkbench>;

@@ -160,12 +160,21 @@ const PROMPT_HEAD = 'A single anime character, full body, standing, front view, 
 const PROMPT_TAIL_START = ' Arms relaxed down';
 
 /** What a good rig source looks like: the user describes the character, we add everything else. */
-export const buildPrototypePrompt = (description: string): string =>
+/** How a reference picture is used: for its art style only, or to draw that very character in the pose a rig needs. */
+export type ReferenceMode = 'style' | 'character';
+
+const REFERENCE_SENTENCE: Record<ReferenceMode, string> = {
+  character: 'The attached picture is the character to draw: keep her face, hair, outfit and colours, but redraw her in exactly the pose, framing, lighting and plain white background required above.',
+  style: 'The attached picture is a style reference only: match its art style, line quality, colour rendering, shading and level of detail, but draw the new character described above, not the one in the picture, in the pose, lighting and plain white background required above.',
+};
+
+export const buildPrototypePrompt = (description: string, reference?: ReferenceMode): string =>
   [
     PROMPT_HEAD,
     description.trim(),
     'Arms relaxed down and slightly away from the body in a neutral A-pose so the sleeves never touch the torso, a symmetrical pose with no perspective distortion, neutral calm expression, eyes wide open looking straight ahead, mouth gently closed.',
     'Polished high-detail anime key-visual quality: crisp clean line art with sharp clean edges, cel-shaded with gentle gradients, finely drawn hair strands with highlights, expressive eyes with layered highlights, detailed fabric folds and trims. Flat even studio lighting with no dramatic cast shadows, a plain pure white background, no scenery, no shadows on the background, no text, no watermark.',
+    ...(reference ? [REFERENCE_SENTENCE[reference]] : []),
   ].join(' ');
 
 /** The user's own description back out of a prototype prompt (what to show on a card), or null if it is not one of ours. */

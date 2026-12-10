@@ -1,5 +1,6 @@
 import { Block, Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { Download, RefreshCw, ScanFace, Sparkles, Wand2 } from 'lucide-react';
+import { Download, ImagePlus, RefreshCw, ScanFace, Sparkles, Wand2, X } from 'lucide-react';
+import { useRef } from 'react';
 
 import { DEFAULT_MODEL } from '../../../lib/lobehub.ts';
 import { formatCredits, formatUsd } from '../../../lib/imageCost.ts';
@@ -10,6 +11,7 @@ import type { Workbench } from './useWorkbench.ts';
 const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
 
 export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
+  const fileRef = useRef<HTMLInputElement>(null);
   const { busy, creditsPerImage, readOnly, description, error, image, phase, quality, ratio, status } = wb;
   return (
     <Gate wb={wb}>
@@ -17,6 +19,26 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
         <Text weight={600}>{t('wb.prompt')}</Text>
         <TextArea autoSize={{ maxRows: 8, minRows: 4 }} id="wb-prompt" onChange={(e) => wb.setDescription(e.target.value)} value={description} />
         <Text fontSize={12} type={'secondary'}>{t('wb.promptHint')}</Text>
+      </Flexbox>
+      <Flexbox data-testid="wb-reference" gap={6}>
+        <Text fontSize={12} type={'secondary'}>{t('wb.reference')}</Text>
+        {wb.reference ? (
+          <Flexbox align={'center'} gap={8} horizontal>
+            <img alt="" data-testid="wb-reference-preview" src={wb.reference.preview} style={{ borderRadius: 6, height: 64, objectFit: 'cover', width: 64 }} />
+            <Segmented
+              onChange={(v) => wb.setReferenceMode(v as 'style' | 'character')}
+              options={[{ label: t('wb.reference.style'), value: 'style' }, { label: t('wb.reference.character'), value: 'character' }]}
+              size={'small'}
+              value={wb.referenceMode}
+            />
+            <Button icon={X} onClick={() => void wb.setReference(null)} size={'small'} title={t('wb.reference.remove')} variant={'text'} />
+          </Flexbox>
+        ) : (
+          <Button block icon={ImagePlus} id="wb-reference-pick" onClick={() => fileRef.current?.click()} size={'small'}>{t('wb.reference.pick')}</Button>
+        )}
+        {wb.reference && <Text fontSize={12} type={'secondary'}>{t(`wb.reference.${wb.referenceMode}.hint`)}</Text>}
+        {wb.referenceError && <Text fontSize={12} type={'danger'}>{wb.referenceError}</Text>}
+        <input accept="image/png,image/jpeg,image/webp" hidden id="wb-reference-input" onChange={(e) => { const f = e.target.files?.[0]; if (f) void wb.setReference(f); e.target.value = ''; }} ref={fileRef} type="file" />
       </Flexbox>
       <Flexbox gap={4}>
         <Text fontSize={12} type={'secondary'}>{t('wb.ratio')}</Text>
