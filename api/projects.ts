@@ -4,8 +4,14 @@ import { blobFileStore } from '../src/server/projects/files.js';
 import { handleProjects } from '../src/server/projects/handlers.js';
 import { createProjectStore } from '../src/server/projects/store.js';
 
-const deps = () => ({ files: blobFileStore, resolveActor: (r: Request) => resolveActorFromLobehub(r), store: createProjectStore(getSql()) });
+const run = (request: Request): Promise<Response> => handleProjects(request, { files: blobFileStore, resolveActor: (r: Request) => resolveActorFromLobehub(r), store: createProjectStore(getSql()) });
 
-export const GET = (request: Request): Promise<Response> => handleProjects(request, deps());
-export const POST = GET;
-export const DELETE = GET;
+export function GET(request: Request): Promise<Response> {
+  return run(request);
+}
+export function POST(request: Request): Promise<Response> {
+  return run(request);
+}
+export function DELETE(request: Request): Promise<Response> {
+  return run(request);
+}
