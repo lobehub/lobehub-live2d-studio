@@ -9,6 +9,7 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host 0.0.0.0 --port 4173",
     "test": "vitest run",
+    "benchmark": "node --experimental-strip-types scripts/benchmark.ts",
     "typecheck": "tsc --noEmit",
     "export-sample": "node --experimental-strip-types scripts/export-sample.ts",
     "db:migrate": "node --experimental-strip-types scripts/migrate.ts"
