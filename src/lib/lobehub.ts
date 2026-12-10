@@ -82,6 +82,8 @@ export interface GenerateRequest {
   /** e.g. `3:4`, `2:3`, `1:1` */
   aspectRatio?: string;
   resolution?: '1K' | '2K' | '4K';
+  /** put the image in this generation topic instead of opening a new one (a batch of layers shares one) */
+  topicId?: string;
 }
 
 export interface GeneratedImage {
@@ -91,12 +93,23 @@ export interface GeneratedImage {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export const createImageTopic = (): Promise<string> => trpc<string>('generationTopic.createTopic', { type: 'image' }, 'mutation');
+
+/** Stores a picture in the signed-in LobeHub account (through our server) and returns a link image models can use as a reference. */
+export async function uploadReference(blob: Blob, fileName: string): Promise<string> {
+  const res = await fetch('/api/upload', { body: blob, credentials: 'same-origin', headers: { 'content-type': blob.type, 'x-file-name': encodeURIComponent(fileName) }, method: 'POST' });
+  const body = (await res.json().catch(() => null)) as { error?: string; url?: string } | null;
+  if (res.status === 401) throw new NotSignedInError();
+  if (!res.ok || !body?.url) throw new Error(body?.error ?? `upload failed (${res.status})`);
+  return body.url;
+}
+
 /**
  * One Nano Banana 3 image through LobeHub's own generation service: it is billed to the signed-in account and also shows up
  * in their LobeHub generation history. Resolves when the image is ready.
  */
 export async function generateImage(req: GenerateRequest, opts: { signal?: AbortSignal; onStatus?: (s: string) => void } = {}): Promise<GeneratedImage> {
-  const topicId = await trpc<string>('generationTopic.createTopic', { type: 'image' }, 'mutation');
+  const topicId = req.topicId ?? (await createImageTopic());
   const created = await trpc<CreateResult>(
     'image.createImage',
     {
