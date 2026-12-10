@@ -43,7 +43,7 @@ const PARALLEL = 3;
  * studio's preview is always the current result. Nothing here knows about React.
  */
 export class SplitSession {
-  private readonly abort = new AbortController();
+  private abort = new AbortController();
   private readonly cache: PlacedCache = new Map();
   private ctx: SplitCtx | null = null;
   private dirty = false;
@@ -138,6 +138,16 @@ export class SplitSession {
     this.pump();
   }
 
+  /** Stops what is being drawn: layers not finished go back to waiting. Images already requested from LobeHub may still be billed. */
+  stop(): void {
+    this.abort.abort();
+    this.abort = new AbortController();
+    this.queue.length = 0;
+    for (const [id, st] of [...this.states]) {
+      if (st.status === 'running') this.patch(id, { status: this.done.has(id) ? 'done' : 'idle' });
+    }
+  }
+
   /** Draws one layer again, with the prompt as it is now. */
   regenerate(id: SplitLayerId): void {
     this.run([id]);
@@ -174,8 +184,9 @@ export class SplitSession {
 
   private async draw(id: SplitLayerId): Promise<void> {
     try {
-      const file = await drawLayer(this.ctx!, id, this.state(id).prompt, this.abort.signal);
-      if (this.abort.signal.aborted) return;
+      const signal = this.abort.signal;
+      const file = await drawLayer(this.ctx!, id, this.state(id).prompt, signal);
+      if (signal.aborted) return;
       const prev = this.state(id);
       if (prev.thumb) URL.revokeObjectURL(prev.thumb);
       const version = prev.version + 1;

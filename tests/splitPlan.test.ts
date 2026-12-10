@@ -106,3 +106,13 @@ describe('finding a split again', () => {
     expect(tierForLayers(['back_hair', 'face', 'eyes_closed'])).toBe('fine');
   });
 });
+
+import { scaleLayout } from '../src/lib/splitPlan.ts';
+
+describe('layout of a split in progress', () => {
+  it('is the detected one scaled to the canvas, whatever layers are drawn', () => {
+    const r = (x: number) => ({ h: x, w: x, x, y: x });
+    const l = scaleLayout({ axisX: 10, bounds: r(1), eyeL: r(2), eyeR: r(3), face: r(4), mouth: r(5), neckY: 6 }, 2);
+    expect(l).toEqual({ axisX: 20, bounds: r(2), eyeL: r(4), eyeR: r(6), face: r(8), mouth: r(10), neckY: 12 });
+  });
+});

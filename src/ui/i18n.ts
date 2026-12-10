@@ -4,6 +4,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sp.stop': '停止生成（已发出的图仍可能计费）',
   'behaviors': '动态效果',
   'proj.saveShort': '保存',
   'proj.updateShort': '更新',
@@ -301,6 +302,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sp.stop': '生成を停止（送信済みの画像は課金される場合があります）',
   'behaviors': '動きの設定',
   'proj.saveShort': '保存',
   'proj.updateShort': '更新',
@@ -574,6 +576,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sp.stop': 'Stop (images already requested may still be billed)',
   'behaviors': 'Motion',
   'proj.saveShort': 'Save',
   'proj.updateShort': 'Update',
