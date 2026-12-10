@@ -7,6 +7,7 @@ import { LeftPanel } from './components/LeftPanel.tsx';
 import { RightPanel } from './components/RightPanel.tsx';
 import { SplitInspector } from './components/SplitInspector.tsx';
 import { TopBar } from './components/TopBar.tsx';
+import { UnsavedPrompt } from './components/UnsavedPrompt.tsx';
 import { t } from './i18n.ts';
 import { Studio } from './runtime.ts';
 import { StudioProvider, useSnapshot } from './store.tsx';
@@ -39,6 +40,14 @@ function Shell({ studio }: { studio: Studio }) {
   useEffect(() => {
     if (s.message) toast.info(s.message.text);
   }, [s.message]);
+
+  // closing or reloading with a model that was never exported loses it: let the browser ask first
+  useEffect(() => {
+    if (!s.unsaved) return;
+    const leave = (e: BeforeUnloadEvent) => { e.preventDefault(); e.returnValue = ''; };
+    window.addEventListener('beforeunload', leave);
+    return () => window.removeEventListener('beforeunload', leave);
+  }, [s.unsaved]);
 
   // drag & drop
   useEffect(() => {
@@ -80,6 +89,7 @@ function Shell({ studio }: { studio: Studio }) {
       <TopBar />
       <RightPanel />
       <SplitInspector />
+      <UnsavedPrompt />
       <ToastHost position={'bottom'} />
       {dragging && <div className={styles.drop}>{t('dropHint')}</div>}
     </div>

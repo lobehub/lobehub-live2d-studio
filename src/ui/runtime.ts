@@ -27,6 +27,10 @@ export interface Snapshot {
   loading: boolean;
   message: { text: string; id: number } | null;
   inspector: boolean;
+  /** the loaded model has changes that were never exported */
+  unsaved: boolean;
+  /** a load is waiting for the user to decide what happens to the unsaved model */
+  confirmLoad: boolean;
   /** layer view state */
   hidden: ReadonlySet<string>;
   opacity: ReadonlyMap<string, number>;
@@ -62,7 +66,7 @@ export class Studio {
     const light = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches;
     this.snap = {
       lang: getLang(), theme: light ? 'light' : 'dark', model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
-      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
   }
@@ -206,7 +210,7 @@ export class Studio {
   };
 
   // ---- model ------------------------------------------------------------------------------
-  setModel(m: Model, resetView = true): void {
+  setModel(m: Model, resetView = true, unsaved = true): void {
     this.renderer?.setRig(m.rig, m.textures);
     this.physics.reset();
     this.controller.reset();
@@ -214,16 +218,36 @@ export class Studio {
     this.opacity = new Map();
     this.solo = null;
     if (resetView) this.fitView();
-    this.set({ model: m, modelId: ++this.modelId, expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null });
+    this.set({ model: m, modelId: ++this.modelId, expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, unsaved });
   }
 
-  private async guard(label: string, fn: () => Promise<Model> | Model, openInspector: boolean): Promise<void> {
+  private pendingLoad: (() => Promise<void>) | null = null;
+
+  /** Runs a load now, or first asks what to do with a model that was never exported. */
+  private ask(run: () => Promise<void>): Promise<void> {
+    if (!this.snap.model || !this.snap.unsaved) return run();
+    this.pendingLoad = run;
+    this.set({ confirmLoad: true });
+    return Promise.resolve();
+  }
+
+  /** The user's answer to the unsaved-model prompt: export first, drop it, or keep working. */
+  resolveLoad = async (choice: 'export' | 'discard' | 'cancel'): Promise<void> => {
+    const run = this.pendingLoad;
+    this.pendingLoad = null;
+    this.set({ confirmLoad: false });
+    if (choice === 'cancel' || !run) return;
+    if (choice === 'export') await this.exportZip();
+    await run();
+  };
+
+  private async guard(label: string, fn: () => Promise<Model> | Model, openInspector: boolean, pristine = false): Promise<void> {
     this.set({ loading: true });
     this.say(t('loading'));
     await new Promise((r) => setTimeout(r, 30));
     try {
       const m = await fn();
-      this.setModel(m);
+      this.setModel(m, true, !pristine);
       this.say(`${t('done')}: ${label} (${m.parts.length} ${t('parts')})`);
       if (openInspector) this.set({ inspector: true });
     } catch (e) {
@@ -234,9 +258,9 @@ export class Studio {
     }
   }
 
-  loadSample = (): Promise<void> => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false);
-  loadImageFile = (f: File): Promise<void> => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true);
-  loadLayered = (files: File[]): Promise<void> => this.guard(files[0].name, () => importLayered(files), true);
+  loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false, true));
+  loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
+  loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
   loadFiles = async (files: File[]): Promise<void> => {
     if (!files.length) return;
     const layered = files.length > 1 || /\.zip$/i.test(files[0].name) || /^(.*[_-])?(face|body|front_hair|back_hair|eye_[lr]|mouth)\.png$/i.test(files[0].name);
@@ -249,6 +273,7 @@ export class Studio {
     if (!m) return;
     const name = `${m.name}.rig.json`;
     downloadBytes(exportRigJson(m), name, 'application/json');
+    this.set({ unsaved: false });
     this.say(`${t('saved')}: ${name}`);
   };
   exportZip = async (): Promise<void> => {
@@ -257,6 +282,7 @@ export class Studio {
     const name = `${m.name}.parts.zip`;
     const z = await exportPartsZip(m);
     downloadBytes(z, name, 'application/zip');
+    this.set({ unsaved: false });
     this.say(`${t('saved')}: ${name} (${(z.length / 1024).toFixed(0)} KB)`);
   };
 

@@ -4,6 +4,13 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'unsaved.tag': '未保存',
+  'unsaved.note': '刷新或换图会丢失，请先导出。',
+  'unsaved.title': '当前模型还没有保存',
+  'unsaved.body': '你载入或调整过的模型还没有导出，现在换成新的会丢掉它。要先把它导出成部件包（ZIP）吗？',
+  'unsaved.export': '先导出部件包（ZIP）再继续',
+  'unsaved.discard': '不保存，直接继续',
+  'unsaved.cancel': '取消，继续编辑',
   'wb.creditEstimate': '每次生成约扣 {n} 额度。',
   'wb.promptDefault': DEFAULT_PROMPT,
   'idea.kendo.prompt': IDEA_PROMPTS.kendo,
@@ -152,6 +159,13 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'unsaved.tag': '未保存',
+  'unsaved.note': '更新や差し替えで失われます。先に書き出してください。',
+  'unsaved.title': '現在のモデルは保存されていません',
+  'unsaved.body': '読み込みまたは調整したモデルはまだ書き出されていません。新しいものに替えると失われます。先にパーツ一式（ZIP）として書き出しますか？',
+  'unsaved.export': 'パーツ一式（ZIP）を書き出して続ける',
+  'unsaved.discard': '保存せずに続ける',
+  'unsaved.cancel': 'キャンセルして編集を続ける',
   'wb.creditEstimate': '1 回の生成で約 {n} クレジットを消費します。',
   'wb.promptDefault': DEFAULT_PROMPT,
   'idea.kendo.prompt': IDEA_PROMPTS.kendo,
@@ -276,6 +290,13 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'unsaved.tag': 'Unsaved',
+  'unsaved.note': 'Reloading or replacing it loses it. Export first.',
+  'unsaved.title': 'The current model is not saved',
+  'unsaved.body': 'The model you loaded or adjusted has not been exported, and loading a new one drops it. Export it as a parts bundle (ZIP) first?',
+  'unsaved.export': 'Export parts bundle (ZIP), then continue',
+  'unsaved.discard': 'Continue without saving',
+  'unsaved.cancel': 'Cancel, keep editing',
   'wb.creditEstimate': 'Each generation costs about {n} credits.',
   'wb.promptDefault': DEFAULT_PROMPT,
   'idea.kendo.prompt': IDEA_PROMPTS.kendo,
