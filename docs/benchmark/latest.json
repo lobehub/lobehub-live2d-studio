@@ -1,0 +1,114 @@
+{
+  "label": "改动前基线",
+  "commit": "2647797",
+  "date": "2026-12-10T18:59:38.726Z",
+  "scores": {
+    "vsHD": 27,
+    "vsMid": 59
+  },
+  "measured": {
+    "artMesh": 33,
+    "deformers": 32,
+    "params": 32,
+    "physics": 11,
+    "expressions": 8,
+    "motions": 5
+  },
+  "extra": {
+    "meshVertices": 9237,
+    "meshTriangles": 11878,
+    "deformerTypes": 10,
+    "textures": 33,
+    "warnings": 0,
+    "canvas": {
+      "width": 1664,
+      "height": 2432
+    }
+  },
+  "table": [
+    {
+      "key": "artMesh",
+      "zh": "美术网格",
+      "ours": 33,
+      "docOurs": 33,
+      "ref": {
+        "大肥鱼 HD": 269,
+        "Mao": 262,
+        "Hiyori": 134,
+        "Haru": 84
+      },
+      "vsHD": 12,
+      "vsMid": 25
+    },
+    {
+      "key": "deformers",
+      "zh": "变形器",
+      "ours": 32,
+      "docOurs": 10,
+      "ref": {
+        "大肥鱼 HD": 425,
+        "Mao": 178,
+        "Hiyori": 104,
+        "Haru": 97
+      },
+      "vsHD": 8,
+      "vsMid": 31
+    },
+    {
+      "key": "params",
+      "zh": "参数",
+      "ours": 32,
+      "docOurs": 32,
+      "ref": {
+        "大肥鱼 HD": 247,
+        "Mao": 132,
+        "Hiyori": 70,
+        "Haru": 42
+      },
+      "vsHD": 13,
+      "vsMid": 46
+    },
+    {
+      "key": "physics",
+      "zh": "物理链",
+      "ours": 11,
+      "docOurs": 10,
+      "ref": {
+        "大肥鱼 HD": 22,
+        "Mao": 16,
+        "Hiyori": 11,
+        "Haru": 4
+      },
+      "vsHD": 50,
+      "vsMid": 100
+    },
+    {
+      "key": "expressions",
+      "zh": "表情",
+      "ours": 8,
+      "docOurs": 8,
+      "ref": {
+        "大肥鱼 HD": 44,
+        "Mao": 8,
+        "Hiyori": 0,
+        "Haru": 8
+      },
+      "vsHD": 18,
+      "vsMid": 100
+    },
+    {
+      "key": "motions",
+      "zh": "动作",
+      "ours": 5,
+      "docOurs": 5,
+      "ref": {
+        "大肥鱼 HD": 8,
+        "Mao": 8,
+        "Hiyori": 10,
+        "Haru": 6
+      },
+      "vsHD": 63,
+      "vsMid": 50
+    }
+  ]
+}
