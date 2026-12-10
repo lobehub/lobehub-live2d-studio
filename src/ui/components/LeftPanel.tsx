@@ -1,7 +1,7 @@
 import { Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb, Package, Save, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb, Package, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -10,7 +10,6 @@ import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
 import { ProjectsPane } from './workbench/ProjectsPane.tsx';
-import { NameModal } from './NameModal.tsx';
 import { useAccount } from '../account.tsx';
 import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
@@ -44,7 +43,6 @@ export function LeftPanel() {
   const hasModel = !!s.model;
   const [tab, setTab] = useState('control');
   const account = useAccount();
-  const [naming, setNaming] = useState(false);
   // autosave needs an account that may write in this space
   useEffect(() => { studio.setDraftsEnabled(!!account.user && account.ready && !account.readOnly); }, [studio, account.user, account.ready, account.readOnly]);
   const aiRef = useRef<HTMLInputElement>(null);
@@ -217,14 +215,6 @@ export function LeftPanel() {
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
           {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')}
         </Text>
-      )}
-      {s.model && account.user && !account.readOnly && (
-        <>
-          <Button block data-testid="save-project" disabled={!!s.saving} icon={Save} loading={!!s.saving} onClick={() => (s.projectId ? void studio.saveProject(s.projectName || s.model!.name) : setNaming(true))} variant={s.unsaved ? 'primary' : 'outline'}>
-            {s.saving ? t('proj.saving').replace('{done}', String(s.saving.done)).replace('{total}', String(s.saving.total)) : s.projectId ? t('proj.update') : t('proj.save')}
-          </Button>
-          <NameModal busy={!!s.saving} initial={s.model.name} note onClose={() => setNaming(false)} onOk={(name, note) => { void studio.saveProject(name, note).then((ok) => ok && setNaming(false)); }} open={naming} title={t('proj.save')} />
-        </>
       )}
       {s.unsaved && (
         <Flexbox align={'center'} data-testid="unsaved-note" gap={6} horizontal style={{ paddingInline: 4 }}>
