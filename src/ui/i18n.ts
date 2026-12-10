@@ -4,6 +4,9 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'art.more': '更多',
+  'art.deleteAsk': '删除这张图？',
+  'art.cancel': '取消',
   'origin.all': '全部',
   'origin.generated': '生成',
   'origin.uploaded': '上传',
@@ -262,6 +265,9 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'art.more': 'その他',
+  'art.deleteAsk': 'この画像を削除しますか？',
+  'art.cancel': 'キャンセル',
   'origin.all': 'すべて',
   'origin.generated': '生成',
   'origin.uploaded': 'アップロード',
@@ -496,6 +502,9 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'art.more': 'More',
+  'art.deleteAsk': 'Delete this picture?',
+  'art.cancel': 'Cancel',
   'origin.all': 'All',
   'origin.generated': 'Generated',
   'origin.uploaded': 'Uploaded',
