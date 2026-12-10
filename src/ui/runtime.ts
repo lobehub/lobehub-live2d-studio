@@ -9,7 +9,9 @@ import type { MeshRenderer, View } from '../render/types.ts';
 import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
 import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeMode } from './themeMode.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';
-import { exportPartsZip, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
+import { canvasToPngBytes } from './imageio.ts';
+import { deleteProject, fetchProjectFile, getProject, saveProject } from '../lib/projects.ts';
+import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
 
@@ -31,8 +33,15 @@ export interface Snapshot {
   loading: boolean;
   message: { text: string; id: number } | null;
   inspector: boolean;
-  /** the loaded model has changes that were never exported */
+  /** the loaded model has changes that were never saved or exported */
   unsaved: boolean;
+  /** the saved project this model is (set after saving or opening one), so saving again replaces it */
+  projectId: string | null;
+  projectName: string;
+  /** a save is running (`done / total` pictures stored) */
+  saving: { done: number; total: number } | null;
+  /** bumps whenever the saved list changes, so lists reload */
+  projectsRev: number;
   /** a load is waiting for the user to decide what happens to the unsaved model */
   confirmLoad: boolean;
   /** layer view state */
@@ -71,7 +80,7 @@ export class Studio {
     const mode = readThemeMode();
     this.snap = {
       lang: getLang(), theme: resolveTheme(mode, !!query?.matches), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
-      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, confirmLoad: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, projectId: null, projectName: '', saving: null, projectsRev: 0, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
     // while following the system, the theme changes with it
@@ -228,7 +237,7 @@ export class Studio {
       this.solo = null;
     }
     if (resetView) this.fitView();
-    this.set({ model: m, modelId: ++this.modelId, unsaved, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null }) });
+    this.set({ model: m, modelId: ++this.modelId, unsaved, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, projectId: null, projectName: '' }) });
   }
 
   private pendingLoad: (() => Promise<void>) | null = null;
@@ -251,14 +260,15 @@ export class Studio {
     await run();
   };
 
-  private async guard(label: string, fn: () => Promise<Model> | Model, openInspector: boolean, pristine = false): Promise<void> {
+  private async guard(label: string, fn: () => Promise<Model> | Model, openInspector: boolean, pristine = false, after?: (m: Model) => void): Promise<void> {
     this.set({ loading: true });
     this.say(t('loading'));
     await new Promise((r) => setTimeout(r, 30));
     try {
       const m = await fn();
       this.setModel(m, true, !pristine);
-      this.say(`${t('done')}: ${label} (${m.parts.length} ${t('parts')})`);
+      after?.(m);
+      this.say(`${t('done')}: ${label || m.name} (${m.parts.length} ${t('parts')})`);
       if (openInspector) this.set({ inspector: true });
     } catch (e) {
       const msg = (e as Error).message;
@@ -271,6 +281,45 @@ export class Studio {
   loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false, true));
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
   loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
+  /** Stores the model on the account (its part pictures and a record), as a new project or over the one it already is. */
+  saveProject = async (name: string): Promise<boolean> => {
+    const m = this.snap.model;
+    if (!m) return false;
+    this.set({ saving: { done: 0, total: m.parts.length + 1 } });
+    try {
+      const files = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
+      const row = await saveProject({
+        files,
+        id: this.snap.projectId ?? undefined,
+        manifest: projectManifest({ ...m, name }),
+        name,
+        onProgress: (done, total) => this.set({ saving: { done, total } }),
+        thumb: await projectThumbnail(m),
+      });
+      this.set({ projectId: row.id, projectName: row.name, projectsRev: this.snap.projectsRev + 1, saving: null, unsaved: false });
+      this.say(`${t('saved')}: ${row.name}`);
+      return true;
+    } catch (e) {
+      this.set({ saving: null });
+      this.say(`${t('failed')}: ${(e as Error).message}`);
+      return false;
+    }
+  };
+
+  /** Opens a saved project: its pictures come back from the account and the model is rebuilt from them. */
+  openProject = (id: string): Promise<void> =>
+    this.ask(() => this.guard('', async () => {
+      const detail = await getProject(id);
+      const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file), 4096), name: p.file })));
+      const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
+      return model;
+    }, false, true, (m) => this.set({ projectId: id, projectName: m.name })));
+
+  removeProject = async (id: string): Promise<void> => {
+    await deleteProject(id);
+    this.set({ projectsRev: this.snap.projectsRev + 1, ...(this.snap.projectId === id ? { projectId: null, projectName: '' } : {}) });
+  };
+
   /** Runs `run` now, or first asks what to do with a model that was never exported. */
   confirmReplace = (run: () => Promise<void> | void): Promise<void> => this.ask(async () => { await run(); });
 
