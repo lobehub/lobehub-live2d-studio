@@ -223,3 +223,17 @@ describe('reference picture in the prototype prompt', () => {
     expect(buildPrototypePrompt('x', 'character')).toMatch(/keep her face/);
   });
 });
+
+describe('uploaded artwork', () => {
+  it('is named so it can be found again, and the display name drops the prefix and extension', async () => {
+    const { UPLOAD_PREFIX, uploadDisplayName } = await import('../src/lib/lobehub.ts');
+    expect(UPLOAD_PREFIX).toBe('l2d-upload-');
+    expect(uploadDisplayName('l2d-upload-my_witch.png')).toBe('my_witch');
+    expect(uploadDisplayName('l2d-upload-a.JPG')).toBe('a');
+  });
+  it('lets the page list and remove files through the proxy', () => {
+    expect(parseProcedures('file.getFiles')).toEqual(['file.getFiles']);
+    expect(parseProcedures('file.removeFile')).toEqual(['file.removeFile']);
+    expect(parseProcedures('file.removeFiles')).toBeNull();
+  });
+});

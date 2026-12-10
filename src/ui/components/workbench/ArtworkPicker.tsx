@@ -1,8 +1,9 @@
 import { Flexbox, Modal, Text } from '@lobehub/ui';
 import { useEffect, useState } from 'react';
 
-import { type Creation, listCreations } from '../../../lib/lobehub.ts';
+import { type Creation, listArtwork } from '../../../lib/lobehub.ts';
 import { t } from '../../i18n.ts';
+import { OriginBadge } from './CreationsPane.tsx';
 
 const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
 
@@ -12,7 +13,7 @@ export function ArtworkGrid({ onPick, refreshKey = 0 }: { onPick: (c: Creation) 
   const [error, setError] = useState('');
   useEffect(() => {
     setError('');
-    listCreations().then(setItems, (e: Error) => { setError(e.message); setItems([]); });
+    listArtwork().then((r) => { setItems(r.items); setError(r.error); });
   }, [refreshKey]);
   if (items === null) return <Text fontSize={12} type={'secondary'}>{t('wb.loadingCreations')}</Text>;
   return (
@@ -23,13 +24,14 @@ export function ArtworkGrid({ onPick, refreshKey = 0 }: { onPick: (c: Creation) 
         {items.map((c) => (
           <button
             data-artwork={c.batchId}
-            key={c.batchId}
+            key={`${c.origin}:${c.batchId}`}
             onClick={() => onPick(c)}
-            style={{ aspectRatio: '1 / 1', background: '#fff', border: 0, borderRadius: 8, cursor: 'pointer', overflow: 'hidden', padding: 0 }}
+            style={{ aspectRatio: '1 / 1', background: '#fff', border: 0, borderRadius: 8, cursor: 'pointer', overflow: 'hidden', padding: 0, position: 'relative' }}
             title={c.description}
             type="button"
           >
             <img alt="" loading="lazy" src={proxied(c.thumbnailUrl)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />
+            <OriginBadge origin={c.origin} />
           </button>
         ))}
       </div>
