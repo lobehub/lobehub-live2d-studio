@@ -46,3 +46,11 @@ export const imageCredits = (pricing: ModelPricing | null | undefined, params: {
 
 /** `134000` → "134,000" (the unit LobeHub shows for balances). */
 export const formatCredits = (credits: number): string => credits.toLocaleString('en-US');
+
+/** `44000` credits → "$0.044": two decimals at least, more only when the price needs them. */
+export const formatUsd = (credits: number): string => {
+  const usd = credits / CREDITS_PER_DOLLAR;
+  const text = usd.toFixed(4).replace(/0+$/, '');
+  const [whole, frac = ''] = text.split('.');
+  return `$${whole}.${frac.padEnd(2, '0')}`;
+};

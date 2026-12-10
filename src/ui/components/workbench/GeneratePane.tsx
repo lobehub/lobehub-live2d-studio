@@ -2,7 +2,7 @@ import { Block, Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub
 import { Download, RefreshCw, ScanFace, Sparkles } from 'lucide-react';
 
 import { DEFAULT_MODEL } from '../../../lib/lobehub.ts';
-import { formatCredits } from '../../../lib/imageCost.ts';
+import { formatCredits, formatUsd } from '../../../lib/imageCost.ts';
 import { t } from '../../i18n.ts';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
@@ -33,7 +33,7 @@ export function GeneratePane({ wb }: { wb: Workbench }) {
       <Button block disabled={!description.trim() || busy} icon={image ? RefreshCw : Sparkles} id="wb-generate" loading={phase === 'generating'} onClick={() => void wb.run()} variant={'primary'}>
         {phase === 'generating' ? t('wb.generating') : image ? t('wb.regenerate') : t('wb.generate')}
       </Button>
-      <Text data-testid="wb-credit" fontSize={12} type={'secondary'}>{creditsPerImage === undefined ? t('wb.credit') : t('wb.creditEstimate').replace('{n}', formatCredits(creditsPerImage))}</Text>
+      <Text data-testid="wb-credit" fontSize={12} type={'secondary'}>{creditsPerImage === undefined ? t('wb.credit') : t('wb.creditEstimate').replace('{usd}', formatUsd(creditsPerImage)).replace('{n}', formatCredits(creditsPerImage))}</Text>
       {phase === 'generating' && status && <Text className="mono" fontSize={12} type={'secondary'}>{status}</Text>}
       {phase === 'error' && <Text data-testid="wb-error" type={'danger'}>{error}</Text>}
       <Block gap={10} padding={10} variant={'filled'}>
