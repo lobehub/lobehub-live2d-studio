@@ -4,25 +4,23 @@ import {
   buildPrototypePrompt,
   fetchGeneratedBlob,
   fetchImagePricing,
-  fetchSession,
   generateImage,
   type GeneratedImage,
   NotSignedInError,
-  type SessionInfo,
-  signOut,
 } from '../../../lib/lobehub.ts';
 import { imageCredits, type ModelPricing } from '../../../lib/imageCost.ts';
+import { useAccount } from '../../account.tsx';
 import { t } from '../../i18n.ts';
 import { useSnapshot, useStudio } from '../../store.tsx';
 
 export type Phase = 'idle' | 'generating' | 'loading' | 'error';
-export type SessionState = SessionInfo | null | 'loading' | 'down';
 
 /** Everything the generate / creations / ideas tabs share: the LobeHub session, the prompt, and the running generation. */
 export function useWorkbench(active: boolean) {
   const studio = useStudio();
   const { lang } = useSnapshot();
-  const [session, setSession] = useState<SessionState>('loading');
+  const account = useAccount();
+  const { readOnly, ready, session, user } = account;
   const [description, setDescription] = useState(t('wb.promptDefault'));
   const [ratio, setRatio] = useState('3:4');
   const [quality, setQuality] = useState<'1K' | '2K'>('2K');
@@ -33,25 +31,15 @@ export function useWorkbench(active: boolean) {
   const [refreshKey, setRefreshKey] = useState(0);
   const [pricing, setPricing] = useState<ModelPricing | null>(null);
   const abort = useRef<AbortController | null>(null);
-  const asked = useRef(false);
 
   // the prompt box starts in the interface language
   useEffect(() => { setDescription(t('wb.promptDefault')); }, [lang]);
 
-  // the session is read once, the first time one of these tabs is opened
+  // the model's price is read once the account and its space are known, from LobeHub itself (a workspace may price differently)
   useEffect(() => {
-    if (!active || asked.current) return;
-    asked.current = true;
-    fetchSession().then(setSession, () => setSession('down'));
-  }, [active]);
-
-  const user = session && session !== 'loading' && session !== 'down' ? session.user : null;
-
-  // the model's price is read once the account is known, from LobeHub itself
-  useEffect(() => {
-    if (!user) return;
+    if (!active || !user || !ready) return;
     fetchImagePricing().then(setPricing, () => setPricing(null));
-  }, [user]);
+  }, [active, user, ready]);
 
   const run = useCallback(async () => {
     abort.current?.abort();
@@ -66,11 +54,11 @@ export function useWorkbench(active: boolean) {
       setPhase('idle');
     } catch (e) {
       if ((e as Error).name === 'AbortError') return;
-      if (e instanceof NotSignedInError) setSession({ lobehubUrl: '', user: null });
+      if (e instanceof NotSignedInError) account.expire();
       setError((e as Error).message);
       setPhase('error');
     }
-  }, [description, quality, ratio]);
+  }, [account, description, quality, ratio]);
 
   /** Fetch a generated picture and hand it to the splitter. */
   const rig = useCallback(async (target: { url: string } | null = image) => {
@@ -87,14 +75,13 @@ export function useWorkbench(active: boolean) {
   }, [image, studio]);
 
   const leave = useCallback(async () => {
-    await signOut();
-    setSession({ lobehubUrl: '', user: null });
+    await account.signOutNow();
     setImage(null);
-  }, []);
+  }, [account]);
 
   const creditsPerImage = imageCredits(pricing, { resolution: quality });
 
-  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, pricing, rig, run, session, setDescription, setQuality, setRatio, status, user };
+  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, pricing, readOnly, ready, rig, run, session, space: account.space, setDescription, setQuality, setRatio, status, user };
 }
 
 export type Workbench = ReturnType<typeof useWorkbench>;

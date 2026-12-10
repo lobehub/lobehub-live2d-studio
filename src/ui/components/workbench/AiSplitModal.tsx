@@ -77,7 +77,7 @@ export function AiSplitModal({ onClose, source, wb }: { onClose: () => void; sou
             </Text>
           )}
           {phase === 'error' && <Text data-testid="ai-split-error" type={'danger'}>{error}</Text>}
-          <Button block disabled={!source || running} icon={Sparkles} id="ai-split-start" loading={running} onClick={() => void start()} variant={'primary'}>
+          <Button block disabled={!source || running || !!wb.readOnly} icon={Sparkles} id="ai-split-start" loading={running} onClick={() => void start()} variant={'primary'}>
             {running ? t('split.running') : phase === 'error' && remaining < images ? t('split.retry').replace('{n}', String(remaining)) : t('split.start')}
           </Button>
           <Text fontSize={12} type={'secondary'}>{t('split.note')}</Text>

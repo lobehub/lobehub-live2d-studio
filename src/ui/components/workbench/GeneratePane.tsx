@@ -10,7 +10,7 @@ import type { Workbench } from './useWorkbench.ts';
 const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
 
 export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
-  const { busy, creditsPerImage, description, error, image, phase, quality, ratio, status } = wb;
+  const { busy, creditsPerImage, readOnly, description, error, image, phase, quality, ratio, status } = wb;
   return (
     <Gate wb={wb}>
       <Flexbox gap={6}>
@@ -30,7 +30,7 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
         <Text fontSize={12} type={'secondary'}>{t('wb.model')}</Text>
         <Tag data-model={DEFAULT_MODEL.model} icon={<Sparkles size={12} />}>Nano Banana 3</Tag>
       </Flexbox>
-      <Button block disabled={!description.trim() || busy} icon={image ? RefreshCw : Sparkles} id="wb-generate" loading={phase === 'generating'} onClick={() => void wb.run()} variant={'primary'}>
+      <Button block disabled={!description.trim() || busy || !!readOnly} icon={image ? RefreshCw : Sparkles} id="wb-generate" loading={phase === 'generating'} onClick={() => void wb.run()} variant={'primary'}>
         {phase === 'generating' ? t('wb.generating') : image ? t('wb.regenerate') : t('wb.generate')}
       </Button>
       <Text data-testid="wb-credit" fontSize={12} type={'secondary'}>{creditsPerImage === undefined ? t('wb.credit') : t('wb.creditEstimate').replace('{usd}', formatUsd(creditsPerImage)).replace('{n}', formatCredits(creditsPerImage))}</Text>
@@ -41,7 +41,7 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
         {image ? (
           <Flexbox gap={10}>
             <img alt="" data-testid="wb-image" src={proxied(image.url)} style={{ borderRadius: 8, maxHeight: 360, objectFit: 'contain', width: '100%' }} />
-            <Button block disabled={busy} icon={Wand2} id="wb-ai-split" onClick={() => onAiSplit(image.url)} variant={'primary'}>
+            <Button block disabled={busy || !!readOnly} icon={Wand2} id="wb-ai-split" onClick={() => onAiSplit(image.url)} variant={'primary'}>
               {t('split.open')}
             </Button>
             <Button block disabled={busy} icon={ScanFace} id="wb-use" loading={phase === 'loading'} onClick={() => void wb.rig(image)} size={'small'} variant={'text'}>

@@ -3,8 +3,10 @@ import { LazyMotion, domAnimation } from 'motion/react';
 import * as m from 'motion/react-m';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
+import { AccountProvider } from './account.tsx';
 import { LeftPanel } from './components/LeftPanel.tsx';
 import { RightPanel } from './components/RightPanel.tsx';
+import { SpaceNotice } from './components/SpaceNotice.tsx';
 import { SplitInspector } from './components/SplitInspector.tsx';
 import { TopBar } from './components/TopBar.tsx';
 import { UnsavedPrompt } from './components/UnsavedPrompt.tsx';
@@ -90,6 +92,7 @@ function Shell({ studio }: { studio: Studio }) {
       <RightPanel />
       <SplitInspector />
       <UnsavedPrompt />
+      <SpaceNotice />
       <ToastHost position={'bottom'} />
       {dragging && <div className={styles.drop}>{t('dropHint')}</div>}
     </div>
@@ -102,7 +105,9 @@ export function App() {
     <LazyMotion features={domAnimation} strict={false}>
       <ConfigProvider motion={m}>
         <StudioProvider studio={studio}>
-          <Shell studio={studio} />
+          <AccountProvider>
+            <Shell studio={studio} />
+          </AccountProvider>
         </StudioProvider>
       </ConfigProvider>
     </LazyMotion>

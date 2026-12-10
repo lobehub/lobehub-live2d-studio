@@ -60,7 +60,7 @@ function Creations({ onAiSplit, onRig, refreshKey }: { onAiSplit: (c: Creation) 
 export function CreationsPane({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
   return (
     <Gate wb={wb}>
-      <Creations onAiSplit={(c) => onAiSplit(c.url)} onRig={(c) => void wb.rig(c)} refreshKey={wb.refreshKey} />
+      <Creations onAiSplit={(c) => !wb.readOnly && onAiSplit(c.url)} onRig={(c) => void wb.rig(c)} refreshKey={wb.refreshKey} />
     </Gate>
   );
 }
