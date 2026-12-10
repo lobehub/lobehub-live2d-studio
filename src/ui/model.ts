@@ -133,3 +133,39 @@ export function exportRigJson(m: Model): string {
 }
 
 export { createImage };
+
+/** Everything needed to rebuild a model from its part pictures: positions, order, pivots and names (unlike the export manifest). */
+export function projectManifest(m: Model): PartManifest {
+  return {
+    canvas: m.canvas,
+    format: 'lobehub-live2d-studio/parts@1',
+    layout: m.layout,
+    name: m.name,
+    parts: m.parts.map((p) => ({
+      file: `${p.id}.png`,
+      id: p.id,
+      x: p.x,
+      y: p.y,
+      z: p.z,
+      ...(p.depth !== undefined ? { depth: p.depth } : {}),
+      ...(p.head !== undefined ? { head: p.head } : {}),
+      ...(p.pivot ? { pivot: [p.pivot.x, p.pivot.y] as [number, number] } : {}),
+      ...(p.name ? { name: p.name } : {}),
+      ...(p.nameZh ? { nameZh: p.nameZh } : {}),
+      ...(p.group ? { group: p.group } : {}),
+    })),
+  };
+}
+
+/** A small picture of the whole model, for its card in the list. */
+export async function projectThumbnail(m: Model, maxSide = 320): Promise<Blob> {
+  const src = rawToCanvas(m.source);
+  const k = Math.min(1, maxSide / Math.max(src.width, src.height));
+  const c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(src.width * k));
+  c.height = Math.max(1, Math.round(src.height * k));
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(src, 0, 0, c.width, c.height);
+  return new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('thumbnail failed'))), 'image/png'));
+}
