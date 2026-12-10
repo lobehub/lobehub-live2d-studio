@@ -3,14 +3,13 @@ import type { PartManifest } from '../core/zip.ts';
 import {
   CLOSEUPS,
   type CloseupGeom,
-  type CloseupId,
+  type CloseupSpec,
   closeupGeom,
   closeupToModel,
   type CropId,
   expandRect,
   LAYER_PREFIX,
   LAYERS,
-  type LayerId,
   nearestRatio,
   paddedSize,
   type Ratio,
@@ -159,11 +158,24 @@ export async function runNbSplit(opts: { cache: LayerCache; onProgress: (p: Spli
     if (placed) parts.push({ ...placed, id });
   }
   mark('layers');
-  // face, eyes, mouth: the close-up version when the tier drew it, else cut from the picture itself
+  // face, eyes, mouth: what the tier drew from close-ups, plus pieces cut from the picture itself where it drew none
+  const axisX = lay.axisX * k;
+  for (const id of tier.closeups) {
+    const spec: CloseupSpec = CLOSEUPS[id];
+    const placed = placeCloseup(bitmaps.get(id)!, crops.get(spec.crop)!.geom, k);
+    if (!placed) continue;
+    if (spec.split) {
+      const [left, right] = cutAt(placed, axisX);
+      if (left) parts.push({ ...left, id: `eye_l_${spec.split.role}` });
+      if (right) parts.push({ ...right, id: `eye_r_${spec.split.role}` });
+    } else {
+      parts.push({ ...placed, id });
+    }
+  }
+  const drawn = new Set(parts.map((p) => p.id as string));
+  const eyesDrawn = tier.closeups.some((id) => id.startsWith('eye'));
   for (const id of ['face', 'eye_l', 'eye_r', 'mouth'] as const) {
-    const bmp = (tier.closeups as readonly string[]).includes(id) ? bitmaps.get(id) : undefined;
-    const placed = bmp ? placeCloseup(bmp, crops.get(CLOSEUPS[id as CloseupId].crop)!.geom, k) : null;
-    if (placed) { parts.push({ ...placed, id }); continue; }
+    if (drawn.has(id) || (eyesDrawn && id.startsWith('eye'))) continue;
     const part = local.parts.find((p) => p.id === id);
     if (!part) continue;
     const w = Math.max(1, Math.round(part.image.width * k));
@@ -180,7 +192,7 @@ export async function runNbSplit(opts: { cache: LayerCache; onProgress: (p: Spli
     canvas: { height: aiH, width: aiW },
     format: 'lobehub-live2d-studio/parts@1',
     name: source instanceof File ? source.name.replace(/\.[^.]+$/, '') : 'ai-split',
-    parts: parts.map((p) => ({ file: `${p.id}.png`, id: p.id, x: p.x, y: p.y, ...META[p.id], ...(p.id === 'arm_l' || p.id === 'arm_r' ? { pivot: shoulder(p) } : {}) })),
+    parts: parts.map((p) => ({ file: `${p.id}.png`, id: p.id, x: p.x, y: p.y, ...metaOf(p.id), ...(p.id === 'arm_l' || p.id === 'arm_r' ? { pivot: shoulder(p) } : {}) })),
   };
   // pixels go straight to the assembler: no PNG is written and read back
   const entries = parts.map((p) => ({ image: canvasToRaw(p.canvas), name: `${p.id}.png` }));
@@ -205,16 +217,33 @@ function placeCloseup(bmp: ImageBitmap, geom: CloseupGeom, k: number): Omit<Plac
   return { canvas: c, h, w, x: Math.round(box.x), y: Math.round(box.y) };
 }
 
+/** Cuts a placed layer at a model-canvas column into the pieces on each side, each cropped to what it draws. */
+function cutAt(p: Omit<PlacedLayer, 'id'>, column: number): [Omit<PlacedLayer, 'id'> | null, Omit<PlacedLayer, 'id'> | null] {
+  const at = Math.min(p.w, Math.max(0, Math.round(column - p.x)));
+  const piece = (sx: number, sw: number): Omit<PlacedLayer, 'id'> | null => {
+    if (sw < 1) return null;
+    const c = document.createElement('canvas');
+    c.width = sw;
+    c.height = p.h;
+    c.getContext('2d', { willReadFrequently: true })!.drawImage(p.canvas, sx, 0, sw, p.h, 0, 0, sw, p.h);
+    const bmp = c;
+    const t = trimCanvas(bmp);
+    return t ? { canvas: t.canvas, h: t.h, w: t.w, x: p.x + sx + t.x, y: p.y + t.y } : null;
+  };
+  return [piece(0, at), piece(at, p.w - at)];
+}
+
 const canvasToRaw = (c: HTMLCanvasElement): RawImage => {
   const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height);
   return { data: d.data, height: c.height, width: c.width };
 };
 
-type LayerOrLocal = LayerId | 'face' | 'eye_l' | 'eye_r' | 'mouth';
-interface PlacedLayer { canvas: HTMLCanvasElement; h: number; id: LayerOrLocal; w: number; x: number; y: number }
+interface PlacedLayer { canvas: HTMLCanvasElement; h: number; id: string; w: number; x: number; y: number }
+
+type Meta = { group: string; name: string; nameZh: string; z: number };
 
 /** z order, labels and group of each part, as the sample model declares them */
-const META: Record<LayerOrLocal, { group: string; name: string; nameZh: string; z: number }> = {
+const BASE_META: Record<string, Meta> = {
   arm_l: { group: 'body', name: 'Left Arm', nameZh: '左臂', z: 4.5 },
   arm_r: { group: 'body', name: 'Right Arm', nameZh: '右臂', z: 4.5 },
   back_hair: { group: 'hair', name: 'Back Hair', nameZh: '后发', z: 1 },
@@ -224,6 +253,21 @@ const META: Record<LayerOrLocal, { group: string; name: string; nameZh: string; 
   face: { group: 'head', name: 'Face Base', nameZh: '脸底', z: 7 },
   front_hair: { group: 'hair', name: 'Front Hair', nameZh: '前发', z: 11 },
   mouth: { group: 'face', name: 'Mouth', nameZh: '嘴', z: 9 },
+};
+const ROLE_ZH: Record<string, string> = { closed: '闭眼', highlight: '高光', iris: '虹膜', lashes: '睫毛', sclera: '眼白', smile: '笑眼', starry: '星星眼' };
+const MOUTH_ZH: Record<string, string> = { mouth_a: '嘴 啊', mouth_i: '嘴 咿', mouth_o: '嘴 哦', mouth_open: '嘴 张开', mouth_smile: '嘴 微笑' };
+
+const metaOf = (id: string): Meta => {
+  const known = BASE_META[id];
+  if (known) return known;
+  const eye = /^eye_([lr])_(\w+)$/.exec(id);
+  if (eye) {
+    const role = eye[2];
+    const spec = Object.values(CLOSEUPS).find((c) => (c as CloseupSpec).split?.role === role) as CloseupSpec | undefined;
+    const side = eye[1] === 'l' ? '左' : '右';
+    return { group: 'face', name: `${eye[1].toUpperCase()} eye ${role}`, nameZh: `${side}眼 ${ROLE_ZH[role] ?? role}`, z: spec?.split?.z ?? 10 };
+  }
+  return { group: 'face', name: id, nameZh: MOUTH_ZH[id] ?? id, z: 10 };
 };
 
 /** An arm swings about its shoulder: the top corner nearest the body. */
@@ -237,8 +281,12 @@ function trimLayer(bmp: ImageBitmap): Omit<PlacedLayer, 'id'> | null {
   const c = document.createElement('canvas');
   c.width = bmp.width;
   c.height = bmp.height;
+  c.getContext('2d', { willReadFrequently: true })!.drawImage(bmp, 0, 0);
+  return trimCanvas(c);
+}
+
+function trimCanvas(c: HTMLCanvasElement): Omit<PlacedLayer, 'id'> | null {
   const g = c.getContext('2d', { willReadFrequently: true })!;
-  g.drawImage(bmp, 0, 0);
   const img = g.getImageData(0, 0, c.width, c.height);
   // one 32-bit read per pixel; the alpha byte is the top one (little-endian RGBA)
   const px = new Uint32Array(img.data.buffer);

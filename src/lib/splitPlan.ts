@@ -38,22 +38,68 @@ export const LAYERS = {
 } as const;
 export type LayerId = keyof typeof LAYERS;
 
-/** Face parts drawn from a close-up of the picture, because the model draws small parts poorly on a full-body canvas. */
+/** Where a face layer's picture is cut from, and what to draw on it. `split` layers show both eyes and are cut into a left and a right layer. */
+export interface CloseupSpec {
+  crop: 'eyes' | 'face';
+  prompt: string;
+  /** the model draws both eyes in one picture; it becomes `eye_l_<role>` and `eye_r_<role>` */
+  split?: { role: string; z: number };
+}
+
+const same = (what: string) => `${what} Draw it at exactly the same position and size as in the input. Nothing else.`;
+
+/** Face parts drawn from a close-up, because the model draws small parts poorly on a full-body canvas. */
 export const CLOSEUPS = {
+  eye_highlight: { crop: 'eyes', prompt: 'only the small bright white highlight sparkles inside the irises of BOTH eyes. Nothing else.', split: { role: 'highlight', z: 9.2 } },
+  eye_iris: {
+    crop: 'eyes',
+    prompt: 'only the iris and pupil of BOTH eyes, each as a complete round disc (paint the part hidden under the upper eyelid), with the iris colour and dark pupil. No white sclera, no sparkles, no lashes, no skin.',
+    split: { role: 'iris', z: 9.1 },
+  },
   eye_l: {
     crop: 'eyes',
     prompt: 'only the eye on the LEFT side of the image, complete: eyeball, iris, pupil, highlights, eyelid line and upper and lower lashes. No eyebrow, no skin. Nothing else.',
   },
+  eye_lashes: {
+    crop: 'eyes',
+    prompt: 'only the dark eyelashes, upper eyelid line and eyeliner of BOTH eyes and the lower lash line. No sclera, no iris, no skin.',
+    split: { role: 'lashes', z: 9.3 },
+  },
   eye_r: {
     crop: 'eyes',
     prompt: 'only the eye on the RIGHT side of the image, complete: eyeball, iris, pupil, highlights, eyelid line and upper and lower lashes. No eyebrow, no skin. Nothing else.',
+  },
+  eye_sclera: {
+    crop: 'eyes',
+    prompt: 'only the white of each eye (sclera): the complete eyeball shape of BOTH eyes, painting the part that the iris and the upper eyelid cover as the same eyeball shading. No iris, no highlights, no lashes, no skin.',
+    split: { role: 'sclera', z: 9 },
+  },
+  eyes_closed: {
+    crop: 'eyes',
+    prompt: same('both eyes gently CLOSED: relaxed closed eyelids showing a curved dark lash line, no iris visible, one closed eye in the place of each open eye.'),
+    split: { role: 'closed', z: 10 },
+  },
+  eyes_smile: {
+    crop: 'eyes',
+    prompt: same('both eyes closed in a happy smiling arc (like ^ ^), joyful, curved upward lash lines, one in the place of each open eye.'),
+    split: { role: 'smile', z: 10 },
+  },
+  eyes_starry: {
+    crop: 'eyes',
+    prompt: same('both eyes wide open and sparkling, with big bright star-shaped highlights and extra small sparkles inside the irises, shiny excited eyes, each complete with eyeball, iris and lashes.'),
+    split: { role: 'starry', z: 10 },
   },
   face: {
     crop: 'face',
     prompt: 'the bare face only as a complete smooth oval: skin, blush, nose, chin and ears. No hair, no eyes, no eyebrows, no mouth, no neck accessories, no clothes; paint smooth skin where they were and complete the forehead and temples.',
   },
   mouth: { crop: 'face', prompt: 'only the closed mouth line. Nothing else.' },
-} as const;
+  mouth_a: { crop: 'face', prompt: same("only the mouth, opened WIDE as if shouting 'ahh': a large open mouth with a visible pink tongue and upper teeth.") },
+  mouth_i: { crop: 'face', prompt: same("only the mouth, wide and stretched sideways as if saying 'eee': lips pulled wide showing clenched upper and lower teeth.") },
+  mouth_o: { crop: 'face', prompt: same("only the mouth, a small round 'o' shape, as if saying 'oh'.") },
+  mouth_open: { crop: 'face', prompt: same("only the mouth, open as if saying 'eh': a small open mouth with a pink tongue and a hint of upper teeth.") },
+  mouth_smile: { crop: 'face', prompt: same('only the mouth, a gentle closed-lip smile, corners turned up.') },
+} as const satisfies Record<string, CloseupSpec>;
 export type CloseupId = keyof typeof CLOSEUPS;
 export type CropId = 'eyes' | 'face';
 
@@ -73,7 +119,12 @@ const BASE_LAYERS: LayerId[] = ['back_hair', 'front_hair', 'body', 'arm_l', 'arm
 export const TIERS: Tier[] = [
   { available: true, closeups: [], id: 'basic', layers: BASE_LAYERS },
   { available: true, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'standard', layers: BASE_LAYERS },
-  { available: false, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'fine', layers: BASE_LAYERS },
+  {
+    available: true,
+    closeups: ['face', 'mouth', 'eye_sclera', 'eye_iris', 'eye_highlight', 'eye_lashes', 'eyes_closed', 'eyes_smile', 'eyes_starry', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile'],
+    id: 'fine',
+    layers: BASE_LAYERS,
+  },
 ];
 
 /** The image generations a tier costs: one per layer drawn by the model. */
