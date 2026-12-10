@@ -370,3 +370,27 @@ describe('which database', () => {
     }
   });
 });
+
+describe('a database without the tables', () => {
+  const missing = () => Object.assign(new Error('relation does not exist'), { code: '42P01' });
+
+  it('creates them once and runs again when a table is missing', async () => {
+    const { withSchema } = await import('../src/server/projects/db.ts');
+    let calls = 0;
+    let created = 0;
+    const result = await withSchema(async () => { if (++calls === 1) throw missing(); return 'ok'; }, async () => { created++; });
+    expect(result).toBe('ok');
+    expect(calls).toBe(2);
+    expect(created).toBe(1);
+  });
+
+  it('does not create tables for any other error, and gives up if they are still missing after creating them', async () => {
+    const { withSchema } = await import('../src/server/projects/db.ts');
+    let created = 0;
+    const create = async () => { created++; };
+    await expect(withSchema(async () => { throw Object.assign(new Error('boom'), { code: 'XX000' }); }, create)).rejects.toThrow('boom');
+    expect(created).toBe(0);
+    await expect(withSchema(async () => { throw missing(); }, create)).rejects.toThrow('relation does not exist');
+    expect(created).toBe(1);
+  });
+});
