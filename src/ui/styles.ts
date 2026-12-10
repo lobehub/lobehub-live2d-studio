@@ -36,7 +36,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     display: flex;
     flex-direction: column;
     overflow: hidden;
-    width: 288px;
+    width: 352px;
 
     &::-webkit-scrollbar {
       display: none;
@@ -54,7 +54,7 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     pointer-events: none;
     position: absolute;
     inset-block-start: 12px;
-    inset-inline: 312px 352px;
+    inset-inline: 376px 352px;
     display: flex;
     flex-wrap: nowrap;
     gap: 6px;

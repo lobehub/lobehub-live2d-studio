@@ -7,15 +7,18 @@ import { GLRenderer } from '../render/gl.ts';
 import { Renderer } from '../render/renderer.ts';
 import type { MeshRenderer, View } from '../render/types.ts';
 import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
+import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeMode } from './themeMode.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { exportPartsZip, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
-export type Theme = 'dark' | 'light';
+export type { Theme } from './themeMode.ts';
 
 /** everything the React tree needs to re-render on; replaced (never mutated) so useSyncExternalStore sees a change */
 export interface Snapshot {
   lang: Lang;
   theme: Theme;
+  /** the choice behind `theme`: a fixed one, or following the system */
+  themeMode: ThemeMode;
   model: Model | null;
   /** bumps when the model's layers change (re-draw thumbnails) */
   modelId: number;
@@ -64,12 +67,15 @@ export class Studio {
 
   constructor() {
     initLang();
-    const light = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches;
+    const query = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
+    const mode = readThemeMode();
     this.snap = {
-      lang: getLang(), theme: light ? 'light' : 'dark', model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
+      lang: getLang(), theme: resolveTheme(mode, !!query?.matches), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
       expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
+    // while following the system, the theme changes with it
+    query?.addEventListener?.('change', (e) => { if (this.snap.themeMode === 'system') this.set({ theme: resolveTheme('system', e.matches) }); });
   }
 
   // ---- store -------------------------------------------------------------------------
@@ -211,15 +217,18 @@ export class Studio {
   };
 
   // ---- model ------------------------------------------------------------------------------
-  setModel(m: Model, resetView = true, unsaved = true): void {
+  /** `keepState` swaps the layers but keeps the pose, expression and layer view as they are (a model being refined live). */
+  setModel(m: Model, resetView = true, unsaved = true, keepState = false): void {
     this.renderer?.setRig(m.rig, m.textures);
-    this.physics.reset();
-    this.controller.reset();
-    this.hidden = new Set();
-    this.opacity = new Map();
-    this.solo = null;
+    if (!keepState) {
+      this.physics.reset();
+      this.controller.reset();
+      this.hidden = new Set();
+      this.opacity = new Map();
+      this.solo = null;
+    }
     if (resetView) this.fitView();
-    this.set({ model: m, modelId: ++this.modelId, expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, unsaved });
+    this.set({ model: m, modelId: ++this.modelId, unsaved, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null }) });
   }
 
   private pendingLoad: (() => Promise<void>) | null = null;
@@ -262,6 +271,18 @@ export class Studio {
   loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false, true));
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
   loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
+  /** Runs `run` now, or first asks what to do with a model that was never exported. */
+  confirmReplace = (run: () => Promise<void> | void): Promise<void> => this.ask(async () => { await run(); });
+
+  /** Puts the layers of a split in progress on the stage, keeping the pose; the first one also fits the view. */
+  applySplit = (split: { entries: { image: RawImage; name: string }[]; manifest: PartManifest }, first: boolean): void => {
+    try {
+      this.setModel(layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest), first, true, !first);
+    } catch (e) {
+      this.say(`${t('failed')}: ${(e as Error).message}`);
+    }
+  };
+
   /** Loads layers that are already pixels in memory (the Nano Banana 3 split). */
   loadSplit = (split: { entries: { image: RawImage; name: string }[]; manifest: PartManifest }): Promise<void> =>
     this.ask(() => this.guard(split.manifest.name ?? 'split', () => layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest), true));
@@ -325,7 +346,11 @@ export class Studio {
     this.set({ expression: 'normal' });
   };
   setMesh = (on: boolean): void => this.set({ mesh: on });
-  setTheme = (theme: Theme): void => this.set({ theme });
+  setThemeMode = (mode: ThemeMode): void => {
+    rememberThemeMode(mode);
+    const light = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches;
+    this.set({ theme: resolveTheme(mode, light), themeMode: mode });
+  };
   setLanguage = (l: Lang): void => {
     setLang(l);
     document.documentElement.lang = l === 'zh' ? 'zh-CN' : l;

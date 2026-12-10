@@ -2,6 +2,7 @@ import { Flexbox, Modal, Segmented, Text } from '@lobehub/ui';
 
 import type { Lang } from '../i18n.ts';
 import { t } from '../i18n.ts';
+import type { ThemeMode } from '../themeMode.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
 
 const LANGS: { label: string; value: Lang }[] = [
@@ -26,9 +27,9 @@ export function SettingsModal({ onClose, open }: { onClose: () => void; open: bo
           <Segmented
             block
             id="theme"
-            onChange={(v) => studio.setTheme(v as 'light' | 'dark')}
-            options={[{ label: t('theme.light'), value: 'light' }, { label: t('theme.dark'), value: 'dark' }]}
-            value={s.theme}
+            onChange={(v) => studio.setThemeMode(v as ThemeMode)}
+            options={[{ label: t('theme.system'), value: 'system' }, { label: t('theme.light'), value: 'light' }, { label: t('theme.dark'), value: 'dark' }]}
+            value={s.themeMode}
           />
         </Flexbox>
       </Flexbox>

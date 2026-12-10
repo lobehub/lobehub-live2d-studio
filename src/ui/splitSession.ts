@@ -1,0 +1,218 @@
+import { NotSignedInError } from '../lib/lobehub.ts';
+import { TIERS, type Tier } from '../lib/splitPlan.ts';
+import { type Assembled, assembleSplit, type DoneLayer, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
+
+export type LayerStatus = 'idle' | 'running' | 'done' | 'error';
+
+export interface SplitLayerState {
+  edited: boolean;
+  error: string;
+  id: SplitLayerId;
+  /** the layer is drawn but something about it needs a look (a front hair that covers the face) */
+  warn: string;
+  /** the part of the prompt a person can edit */
+  prompt: string;
+  status: LayerStatus;
+  thumb: string | null;
+  version: number;
+}
+
+export interface SplitSnapshot {
+  assembling: boolean;
+  error: string;
+  /** the ids of the chosen tier, in the order they are listed */
+  ids: SplitLayerId[];
+  layers: SplitLayerState[];
+  name: string;
+  phase: 'preparing' | 'ready' | 'error';
+  sourceUrl: string;
+  tierId: Tier['id'];
+}
+
+interface Hooks {
+  /** a new assembly of the layers drawn so far; `first` is the very first one of the session */
+  onAssemble: (split: Assembled, first: boolean) => void;
+  onAuthError: () => void;
+}
+
+const PARALLEL = 3;
+
+/**
+ * One picture being split with Nano Banana 3, kept open so it can be looked at and changed: layers are drawn one at a time or
+ * together, each can be redrawn (with an edited prompt), and after every change the layers drawn so far are assembled again so the
+ * studio's preview is always the current result. Nothing here knows about React.
+ */
+export class SplitSession {
+  private readonly abort = new AbortController();
+  private readonly cache: PlacedCache = new Map();
+  private ctx: SplitCtx | null = null;
+  private dirty = false;
+  private assembledOnce = false;
+  private assembling = false;
+  private readonly done = new Map<SplitLayerId, DoneLayer>();
+  private readonly listeners = new Set<() => void>();
+  private active = 0;
+  private readonly queue: (() => Promise<void>)[] = [];
+  private readonly states = new Map<SplitLayerId, Omit<SplitLayerState, 'id'>>();
+  private snap: SplitSnapshot;
+  private tier: Tier = TIERS[1];
+
+  constructor(private readonly source: Blob, name: string, private readonly hooks: Hooks) {
+    this.snap = { assembling: false, error: '', ids: [], layers: [], name, phase: 'preparing', sourceUrl: URL.createObjectURL(source), tierId: this.tier.id };
+    this.refresh();
+  }
+
+  subscribe = (cb: () => void): (() => void) => {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  };
+  getSnapshot = (): SplitSnapshot => this.snap;
+
+  /** Reads the picture and puts the local split on the stage, so there is something to see before anything is drawn. */
+  async init(): Promise<void> {
+    try {
+      this.ctx = await prepareSplit(this.source);
+      this.snap = { ...this.snap, phase: 'ready' };
+      this.refresh();
+      void this.assemble();
+    } catch (e) {
+      this.snap = { ...this.snap, error: (e as Error).message, phase: 'error' };
+      this.refresh();
+    }
+  }
+
+  dispose(): void {
+    this.abort.abort();
+    this.queue.length = 0;
+    for (const s of this.states.values()) if (s.thumb) URL.revokeObjectURL(s.thumb);
+    URL.revokeObjectURL(this.snap.sourceUrl);
+    this.listeners.clear();
+  }
+
+  setTier(id: Tier['id']): void {
+    const next = TIERS.find((t) => t.id === id);
+    if (!next || !next.available || next.id === this.tier.id) return;
+    this.tier = next;
+    this.refresh();
+    void this.assemble();
+  }
+
+  setPrompt(id: SplitLayerId, text: string): void {
+    const s = this.state(id);
+    this.states.set(id, { ...s, edited: text !== layerDefaultPrompt(id), prompt: text });
+    this.refresh();
+  }
+
+  resetPrompt(id: SplitLayerId): void {
+    this.setPrompt(id, layerDefaultPrompt(id));
+  }
+
+  /** the layers of the chosen tier that are not drawn yet (or failed) */
+  pending(): SplitLayerId[] {
+    return this.ids().filter((id) => {
+      const st = this.state(id).status;
+      return st === 'idle' || st === 'error';
+    });
+  }
+
+  /** Draws the layers (the missing ones by default). A layer already running is left alone. */
+  run(ids: SplitLayerId[] = this.pending()): void {
+    if (!this.ctx) return;
+    for (const id of ids) {
+      if (this.state(id).status === 'running') continue;
+      this.patch(id, { error: '', status: 'running' });
+      this.queue.push(() => this.draw(id));
+    }
+    this.pump();
+  }
+
+  /** Draws one layer again, with the prompt as it is now. */
+  regenerate(id: SplitLayerId): void {
+    this.run([id]);
+  }
+
+  private ids(): SplitLayerId[] {
+    return [...this.tier.layers, ...this.tier.closeups];
+  }
+
+  private state(id: SplitLayerId): Omit<SplitLayerState, 'id'> {
+    let s = this.states.get(id);
+    if (!s) {
+      s = { edited: false, error: '', prompt: layerDefaultPrompt(id), status: 'idle', thumb: null, version: 0, warn: '' };
+      this.states.set(id, s);
+    }
+    return s;
+  }
+
+  private patch(id: SplitLayerId, change: Partial<Omit<SplitLayerState, 'id'>>): void {
+    this.states.set(id, { ...this.state(id), ...change });
+    this.refresh();
+  }
+
+  private pump(): void {
+    while (this.active < PARALLEL && this.queue.length) {
+      const job = this.queue.shift()!;
+      this.active++;
+      void job().finally(() => {
+        this.active--;
+        this.pump();
+      });
+    }
+  }
+
+  private async draw(id: SplitLayerId): Promise<void> {
+    try {
+      const file = await drawLayer(this.ctx!, id, this.state(id).prompt, this.abort.signal);
+      if (this.abort.signal.aborted) return;
+      const prev = this.state(id);
+      if (prev.thumb) URL.revokeObjectURL(prev.thumb);
+      const version = prev.version + 1;
+      this.done.set(id, { file, version });
+      this.patch(id, { error: '', status: 'done', thumb: URL.createObjectURL(file), version, warn: '' });
+      void this.assemble();
+    } catch (e) {
+      if ((e as Error).name === 'AbortError') return;
+      if (e instanceof NotSignedInError) this.hooks.onAuthError();
+      // a layer that was drawn before keeps showing while its redraw failed
+      this.patch(id, { error: (e as Error).message, status: this.done.has(id) ? 'done' : 'error' });
+    }
+  }
+
+  /** Assembles the layers drawn so far into the studio. Calls made while one is running are folded into one more pass. */
+  private async assemble(): Promise<void> {
+    if (!this.ctx) return;
+    if (this.assembling) {
+      this.dirty = true;
+      return;
+    }
+    this.assembling = true;
+    this.snap = { ...this.snap, assembling: true };
+    this.refresh();
+    do {
+      this.dirty = false;
+      try {
+        const ids = this.ids();
+        const usable = new Map([...this.done].filter(([id]) => ids.includes(id)));
+        const split = await assembleSplit(this.ctx, this.snap.name, ids, usable, this.cache);
+        if (this.abort.signal.aborted) break;
+        for (const id of ids) {
+          const s = this.states.get(id);
+          if (s && s.status === 'done') this.states.set(id, { ...s, warn: split.warnings[id] ?? '' });
+        }
+        this.hooks.onAssemble(split, !this.assembledOnce);
+        this.assembledOnce = true;
+      } catch (e) {
+        this.snap = { ...this.snap, error: (e as Error).message };
+      }
+    } while (this.dirty && !this.abort.signal.aborted);
+    this.assembling = false;
+    this.snap = { ...this.snap, assembling: false };
+    this.refresh();
+  }
+
+  private refresh(): void {
+    const ids = this.ids();
+    this.snap = { ...this.snap, ids, layers: ids.map((id) => ({ id, ...this.state(id) })), tierId: this.tier.id };
+    for (const l of [...this.listeners]) l();
+  }
+}

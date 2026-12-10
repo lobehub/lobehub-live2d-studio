@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLOSEUPS, closeupGeom, closeupToModel, expandRect, LAYERS, nearestRatio, paddedSize, TIERS, tierCredits, tierImages, unionRect } from '../src/lib/splitPlan.ts';
+import { CLOSEUPS, closeupGeom, closeupToModel, expandRect, LAYERS, nearestRatio, paddedSize, TIERS, tierCredits, tierImages, unionRect, opaqueShare } from '../src/lib/splitPlan.ts';
 
 describe('split plan', () => {
   it('picks the supported ratio closest to the picture', () => {
@@ -75,5 +75,18 @@ describe('split plan', () => {
     expect(fine.closeups.filter((id) => id.startsWith('mouth')).sort()).toEqual(['mouth', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_open', 'mouth_smile']);
     // whole-eye layers belong to the standard tier: next to the split ones they would draw each eye twice
     expect(fine.closeups).not.toContain('eye_l');
+  });
+  it('measures how much of a box a layer paints over', () => {
+    const w = 10;
+    const data = new Uint8ClampedArray(w * w * 4);
+    for (let y = 0; y < 5; y++) for (let x = 0; x < w; x++) data[(y * w + x) * 4 + 3] = 255;
+    expect(opaqueShare(data, w, w, { h: 10, w: 10, x: 0, y: 0 })).toBeCloseTo(0.5, 5);
+    expect(opaqueShare(data, w, w, { h: 4, w: 10, x: 0, y: 0 })).toBe(1);
+    expect(opaqueShare(data, w, w, { h: 4, w: 10, x: 0, y: 6 })).toBe(0);
+    expect(opaqueShare(data, w, w, { h: 4, w: 4, x: 50, y: 50 })).toBe(0);
+  });
+  it('asks the front hair to include a hat', () => {
+    expect(LAYERS.front_hair).toMatch(/hat/);
+    expect(LAYERS.body).toMatch(/no hat/);
   });
 });
