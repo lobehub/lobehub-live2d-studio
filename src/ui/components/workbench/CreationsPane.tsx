@@ -1,5 +1,5 @@
-import { Button, Flexbox, Segmented, Text } from '@lobehub/ui';
-import { Download, ImagePlus, ScanFace, Trash2, Wand2 } from 'lucide-react';
+import { Button, DropdownMenu, Flexbox, Segmented, Text } from '@lobehub/ui';
+import { Download, ImagePlus, MoreHorizontal, ScanFace, Trash2, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { type Creation, deleteCreation, listArtwork, uploadArtwork } from '../../../lib/lobehub.ts';
@@ -87,15 +87,30 @@ function Artwork({ onAiSplit, onRig, refreshKey }: { onAiSplit: (c: Creation) =>
             <img alt="" loading="lazy" src={proxied(c.thumbnailUrl)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />
             <OriginBadge origin={c.origin} />
             <Flexbox gap={4} horizontal style={{ bottom: 4, left: 4, position: 'absolute', right: 4 }}>
-              <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} style={{ ...bar, flex: 1, minWidth: 0 }} title={t('split.open')} variant={'text'} />
-              <Button icon={ScanFace} onClick={() => onRig(c)} size={'small'} style={bar} title={t('wb.useThis')} variant={'text'} />
-              <Button href={proxied(c.url)} icon={Download} size={'small'} style={bar} target="_blank" title={t('wb.download')} variant={'text'} />
-              {confirming === `${c.origin}:${c.batchId}` ? (
-                <Button danger onClick={async () => { await deleteCreation(c).catch(() => undefined); setConfirming(null); load(); }} size={'small'}>{t('wb.confirmDelete')}</Button>
-              ) : (
-                <Button icon={Trash2} onClick={() => setConfirming(`${c.origin}:${c.batchId}`)} size={'small'} style={bar} title={t('wb.delete')} variant={'text'} />
-              )}
+              <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} style={{ ...bar, flex: 1, minWidth: 0 }} title={t('split.open')} variant={'text'}>
+                {t('tab.split')}
+              </Button>
+              <DropdownMenu
+                items={[
+                  { icon: ScanFace, key: 'quick', label: t('wb.useThis'), onClick: () => onRig(c) },
+                  { icon: Download, key: 'download', label: t('wb.download'), onClick: () => { window.open(proxied(c.url), '_blank', 'noopener'); } },
+                  { type: 'divider' },
+                  { danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setConfirming(`${c.origin}:${c.batchId}`) },
+                ]}
+                placement={'topRight'}
+              >
+                <Button aria-label={t('art.more')} data-testid={`more-${c.batchId}`} icon={MoreHorizontal} size={'small'} style={bar} variant={'text'} />
+              </DropdownMenu>
             </Flexbox>
+            {confirming === `${c.origin}:${c.batchId}` && (
+              <Flexbox align={'center'} data-testid="confirm-delete" gap={8} justify={'center'} style={{ background: 'rgba(0,0,0,.65)', inset: 0, position: 'absolute' }}>
+                <Text style={{ color: '#fff' }}>{t('art.deleteAsk')}</Text>
+                <Flexbox gap={6} horizontal>
+                  <Button onClick={() => setConfirming(null)} size={'small'}>{t('art.cancel')}</Button>
+                  <Button danger onClick={async () => { await deleteCreation(c).catch(() => undefined); setConfirming(null); load(); }} size={'small'} variant={'primary'}>{t('wb.confirmDelete')}</Button>
+                </Flexbox>
+              </Flexbox>
+            )}
           </div>
         ))}
       </div>
