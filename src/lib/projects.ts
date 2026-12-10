@@ -59,13 +59,13 @@ export const noteVersion = (id: string, version: number, note: string): Promise<
 export const removeVersion = (id: string, version: number): Promise<void> => request(`/api/project-versions?${new URLSearchParams({ id, version: String(version) })}`, { method: 'DELETE' });
 
 /** A link for a stored picture, usable in an image tag (which cannot send the workspace header, so the link names it). */
-export const projectFileUrl = (id: string, name: string, version?: number): string => {
+export const projectFileUrl = (id: string, name: string, version?: number, draft = false): string => {
   const ws = getActiveWorkspaceId();
-  return `/api/project-file?${new URLSearchParams({ id, name, ...(version ? { version: String(version) } : {}), ...(ws ? { ws } : {}) })}`;
+  return `/api/project-file?${new URLSearchParams({ id, name, ...(version ? { version: String(version) } : {}), ...(draft ? { draft: '1' } : {}), ...(ws ? { ws } : {}) })}`;
 };
 
-export const fetchProjectFile = async (id: string, name: string, version?: number): Promise<Blob> => {
-  const res = await fetch(projectFileUrl(id, name, version), { credentials: 'same-origin' });
+export const fetchProjectFile = async (id: string, name: string, version?: number, draft = false): Promise<Blob> => {
+  const res = await fetch(projectFileUrl(id, name, version, draft), { credentials: 'same-origin' });
   if (!res.ok) throw new ProjectError(`file ${name}: ${res.status}`, res.status);
   return res.blob();
 };
@@ -83,14 +83,12 @@ export interface SaveInput {
 }
 
 /**
- * Stores what changed and then adds a version. Every picture is named by the hash of its bytes, so the pictures an earlier version
- * already has are not uploaded again; the version record is written last so it never points at a picture that is not there yet.
+ * Uploads the pictures that are not stored yet and returns the manifest with a hash on every part. Every picture is named by the hash of
+ * its bytes, so what an earlier version or draft already has is not uploaded again.
  */
-export async function saveProject(input: SaveInput): Promise<ProjectRow> {
-  const id = input.id ?? newProjectId();
+async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onProgress' | 'thumb'>): Promise<{ manifest: Record<string, unknown>; thumbHash: string }> {
   const hashed = await Promise.all([...input.files, { blob: input.thumb, name: 'thumb.png' }].map(async (f) => ({ ...f, hash: await sha256Hex(await f.blob.arrayBuffer()) })));
   const byName = new Map(hashed.map((f) => [f.name, f.hash]));
-  const thumbHash = byName.get('thumb.png')!;
   const manifest = { ...input.manifest, parts: input.manifest.parts.map((p) => ({ ...p, hash: byName.get(p.file) })) };
   const unique = [...new Set(hashed.map((f) => f.hash))];
   const { missing } = await send<{ missing: string[] }>('/api/project-file', { hashes: unique });
@@ -106,8 +104,35 @@ export async function saveProject(input: SaveInput): Promise<ProjectRow> {
     }
   };
   await Promise.all(Array.from({ length: Math.min(4, todo.length) }, work));
+  return { manifest, thumbHash: byName.get('thumb.png')! };
+}
+
+/** Stores what changed and then adds a version; the version record is written last so it never points at a picture that is not there yet. */
+export async function saveProject(input: SaveInput): Promise<ProjectRow> {
+  const id = input.id ?? newProjectId();
+  const { manifest, thumbHash } = await storePictures(input);
   return send<ProjectRow>('/api/projects', { id, manifest, name: input.name, note: input.note ?? '', thumb: thumbHash });
 }
+
+export interface DraftRow {
+  id: string;
+  name: string;
+  parts: number;
+  thumb: string | null;
+  updatedAt: string;
+}
+export interface DraftDetail extends DraftRow {
+  manifest: { canvas: { height: number; width: number }; parts: { file: string; id: string }[] } & Record<string, unknown>;
+}
+
+/** Keeps the unsaved state of a model on the account (one draft per model, replaced each time); it is not a version. */
+export async function saveDraft(input: SaveInput & { id: string }): Promise<DraftRow> {
+  const { manifest, thumbHash } = await storePictures(input);
+  return send<DraftRow>('/api/project-drafts', { id: input.id, manifest, name: input.name, thumb: thumbHash });
+}
+export const listDrafts = async (): Promise<DraftRow[]> => (await request<{ drafts: DraftRow[] }>('/api/project-drafts')).drafts;
+export const getDraft = (id: string): Promise<DraftDetail> => request<DraftDetail>(`/api/project-drafts?${new URLSearchParams({ id })}`);
+export const deleteDraft = (id: string): Promise<void> => request(`/api/project-drafts?${new URLSearchParams({ id })}`, { method: 'DELETE' });
 
 export async function renameProject(id: string, name: string): Promise<ProjectRow> {
   const p = await getProject(id);

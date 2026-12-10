@@ -2,7 +2,7 @@ import { Button, DropdownMenu, Flexbox, Text } from '@lobehub/ui';
 import { History, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
-import { listProjects, type ProjectRow, projectFileUrl, renameProject } from '../../../lib/projects.ts';
+import { type DraftRow, listDrafts, listProjects, type ProjectRow, projectFileUrl, renameProject } from '../../../lib/projects.ts';
 import { t } from '../../i18n.ts';
 import { useSnapshot, useStudio } from '../../store.tsx';
 import { NameModal } from '../NameModal.tsx';
@@ -24,6 +24,7 @@ function Projects() {
   const studio = useStudio();
   const { projectId, projectsRev } = useSnapshot();
   const [items, setItems] = useState<ProjectRow[] | null>(null);
+  const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
   const [versionsOf, setVersionsOf] = useState<ProjectRow | null>(null);
@@ -32,6 +33,7 @@ function Projects() {
   const load = useCallback(() => {
     setError('');
     listProjects().then(setItems, (e: Error) => { setError(e.message); setItems([]); });
+    listDrafts().then(setDrafts, () => setDrafts([]));
   }, []);
   useEffect(() => { load(); }, [load, projectsRev]);
 
@@ -39,7 +41,27 @@ function Projects() {
   return (
     <Flexbox data-testid="projects" gap={8}>
       {error && <Text type={'danger'}>{error}</Text>}
-      {!items.length && !error && <Text fontSize={12} type={'secondary'}>{t('proj.empty')}</Text>}
+      {drafts.length > 0 && (
+        <Flexbox data-testid="drafts" gap={6}>
+          <Text fontSize={12} type={'secondary'} weight={600}>{t('draft.title')}</Text>
+          {drafts.map((d) => (
+            <PanelBlock data-draft={d.id} gap={6} key={d.id} padding={8}>
+              <Flexbox align={'center'} gap={10} horizontal>
+                <div style={{ background: '#fff', borderRadius: 6, flex: 'none', height: 56, overflow: 'hidden', width: 42 }}>
+                  {d.thumb && <img alt="" loading="lazy" src={projectFileUrl(d.id, 'thumb.png', undefined, true)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
+                </div>
+                <Flexbox flex={1} gap={2} style={{ minWidth: 0 }}>
+                  <Text ellipsis weight={600}>{d.name}</Text>
+                  <Text fontSize={12} type={'secondary'}>{t('draft.meta').replace('{n}', String(d.parts)).replace('{ago}', ago(d.updatedAt))}</Text>
+                </Flexbox>
+                <Button data-testid={`resume-${d.id}`} onClick={() => void studio.openDraft(d.id)} size={'small'} variant={'primary'}>{t('draft.resume')}</Button>
+                <Button aria-label={t('wb.delete')} icon={Trash2} onClick={() => void studio.removeDraft(d.id).catch((e: Error) => studio.say(e.message))} size={'small'} variant={'text'} />
+              </Flexbox>
+            </PanelBlock>
+          ))}
+        </Flexbox>
+      )}
+      {!items.length && !drafts.length && !error && <Text fontSize={12} type={'secondary'}>{t('proj.empty')}</Text>}
       {items.map((p) => (
         <PanelBlock data-project={p.id} data-current={p.id === projectId || undefined} gap={6} key={p.id} padding={8}>
           <Flexbox align={'center'} gap={10} horizontal>

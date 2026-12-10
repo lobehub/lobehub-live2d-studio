@@ -45,4 +45,16 @@ CREATE TABLE IF NOT EXISTS live2d_blob_refs (
   PRIMARY KEY (owner_id, hash, project_id, version)
 );
 CREATE INDEX IF NOT EXISTS live2d_blob_refs_hash_idx ON live2d_blob_refs (owner_id, hash);
+CREATE TABLE IF NOT EXISTS live2d_drafts (
+  id          text PRIMARY KEY,
+  owner_id    text NOT NULL,
+  workspace_id text,
+  name        text NOT NULL,
+  manifest    jsonb NOT NULL,
+  parts       integer NOT NULL,
+  thumb       text,
+  hashes      text[] NOT NULL DEFAULT '{}',
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS live2d_drafts_owner_idx ON live2d_drafts (owner_id, workspace_id, updated_at DESC);
 `;
