@@ -1,9 +1,9 @@
 import { isSameOriginRequest, json } from '../lobehub/cookies.js';
-import { FILE_NAME, type FileStore, MAX_FILE_BYTES, PROJECT_ID } from './files.js';
-import { type Actor, ForbiddenError, type ProjectStore } from './store.js';
+import { FILE_NAME, HASH, MAX_FILE_BYTES, type ObjectStore, PROJECT_ID, sha256Hex } from './files.js';
+import { type Actor, ConflictError, ForbiddenError, NotFoundError, type ProjectDetail, type ProjectStore } from './store.js';
 
 export interface Deps {
-  files: FileStore;
+  objects: ObjectStore;
   /** the signed-in user and, for a workspace, whether they belong to it (null = not signed in or not a member) */
   resolveActor: (request: Request) => Promise<Actor | null>;
   store: ProjectStore;
@@ -15,10 +15,11 @@ const newId = (): string => {
 };
 
 const MAX_PARTS = 64;
+const MAX_NOTE = 200;
 
-interface ManifestPart { file: string; id: string }
+interface ManifestPart { file: string; hash: string; id: string }
 
-/** The manifest is data the page sends back later, so only a plain description of parts is accepted. */
+/** The manifest is data the page sends back later, so only a plain description of parts, each naming its picture by hash, is accepted. */
 const readManifest = (value: unknown): { parts: ManifestPart[]; raw: Record<string, unknown> } | null => {
   if (!value || typeof value !== 'object') return null;
   const m = value as Record<string, unknown>;
@@ -27,94 +28,193 @@ const readManifest = (value: unknown): { parts: ManifestPart[]; raw: Record<stri
   if (!canvas || typeof canvas.width !== 'number' || typeof canvas.height !== 'number') return null;
   const parts: ManifestPart[] = [];
   for (const p of m.parts as Record<string, unknown>[]) {
-    if (typeof p?.id !== 'string' || typeof p.file !== 'string' || !FILE_NAME.test(p.file) || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
-    parts.push({ file: p.file, id: p.id });
+    if (typeof p?.id !== 'string' || typeof p.file !== 'string' || !FILE_NAME.test(p.file) || typeof p.hash !== 'string' || !HASH.test(p.hash) || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
+    parts.push({ file: p.file, hash: p.hash, id: p.id });
   }
   return { parts, raw: m };
 };
 
+const hashesOf = (manifest: unknown, thumb: string | null): string[] => [...new Set([...(readManifest(manifest)?.parts.map((p) => p.hash) ?? []), ...(thumb ? [thumb] : [])])];
+
 const unauthorized = (actor: Actor | null): Response | null => (actor ? null : json({ error: 'Not signed in to LobeHub, or not a member of this workspace' }, 401));
 
-/** `GET /api/projects` lists, `POST` saves (create or replace), `DELETE ?id=` removes one. */
-export const handleProjects = async (request: Request, deps: Deps): Promise<Response> => {
-  const mutating = request.method !== 'GET';
-  if (mutating && !isSameOriginRequest(request)) return json({ error: 'Cross-origin request refused' }, 403);
+const guard = async (request: Request, deps: Deps, mutating: boolean): Promise<{ actor: Actor } | { response: Response }> => {
+  if (mutating && !isSameOriginRequest(request)) return { response: json({ error: 'Cross-origin request refused' }, 403) };
   const actor = await deps.resolveActor(request);
   const denied = unauthorized(actor);
-  if (denied) return denied;
-  const me = actor!;
-  const url = new URL(request.url);
+  return denied ? { response: denied } : { actor: actor! };
+};
 
-  if (request.method === 'GET') {
-    const id = url.searchParams.get('id');
-    if (id) {
-      if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
-      const project = await deps.store.get(me, id);
+const errorResponse = (e: unknown): Response => {
+  if (e instanceof ForbiddenError) return json({ error: 'Not your project' }, 403);
+  if (e instanceof NotFoundError) return json({ error: 'Not found' }, 404);
+  if (e instanceof ConflictError) return json({ error: e.message }, 409);
+  throw e;
+};
+
+const release = (deps: Deps, actor: Actor, hashes: string[]) => deps.objects.remove(actor.userId, hashes).catch(() => undefined);
+
+const parseVersion = (value: string | null): number | undefined => {
+  if (value === null || value === '') return undefined;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 1 && n < 1_000_000 ? n : NaN;
+};
+
+/** `GET /api/projects` lists (or `?id=` reads one, `&version=` an older state), `POST` saves a new version, `DELETE ?id=` removes the project. */
+export const handleProjects = async (request: Request, deps: Deps): Promise<Response> => {
+  const g = await guard(request, deps, request.method !== 'GET');
+  if ('response' in g) return g.response;
+  const me = g.actor;
+  const url = new URL(request.url);
+  try {
+    if (request.method === 'GET') {
+      const id = url.searchParams.get('id');
+      if (!id) return json({ projects: await deps.store.list(me) });
+      const version = parseVersion(url.searchParams.get('version'));
+      if (!PROJECT_ID.test(id) || Number.isNaN(version)) return json({ error: 'Invalid project or version' }, 400);
+      const project = await deps.store.get(me, id, version);
       return project ? json(project) : json({ error: 'Not found' }, 404);
     }
-    return json({ projects: await deps.store.list(me) });
+
+    if (request.method === 'POST') {
+      let body: { id?: unknown; manifest?: unknown; name?: unknown; note?: unknown; thumb?: unknown };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return json({ error: 'Invalid JSON' }, 400);
+      }
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+      const manifest = readManifest(body.manifest);
+      if (!name || !manifest) return json({ error: 'A name and a manifest of parts with picture hashes are required' }, 400);
+      const id = typeof body.id === 'string' ? body.id : newId();
+      if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
+      const thumb = typeof body.thumb === 'string' && HASH.test(body.thumb) ? body.thumb : null;
+      const note = typeof body.note === 'string' ? body.note.trim().slice(0, MAX_NOTE) : '';
+      const hashes = hashesOf(body.manifest, thumb);
+      // a version must never point at pictures that are not stored (the page uploads them first)
+      const present = await Promise.all(hashes.map((h) => deps.objects.has(me.userId, h)));
+      const missing = hashes.filter((_, i) => !present[i]);
+      if (missing.length) return json({ error: 'Some pictures are not stored yet', missing }, 400);
+      const { project, released } = await deps.store.save(me, { hashes, id, manifest: manifest.raw, name, note, parts: manifest.parts.length, thumb });
+      if (released.length) await release(deps, me, released);
+      return json(project);
+    }
+
+    if (request.method === 'DELETE') {
+      const id = url.searchParams.get('id') ?? '';
+      if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
+      const { released, removed } = await deps.store.remove(me, id);
+      if (!removed) return json({ error: 'Not found' }, 404);
+      await release(deps, me, released);
+      return json({ ok: true });
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  } catch (e) {
+    return errorResponse(e);
   }
+};
+
+/** `GET ?id=` lists a project's versions; `POST` restores (as a new version), pins, unpins or annotates one; `DELETE ?id=&version=` removes one. */
+export const handleProjectVersions = async (request: Request, deps: Deps): Promise<Response> => {
+  const g = await guard(request, deps, request.method !== 'GET');
+  if ('response' in g) return g.response;
+  const me = g.actor;
+  const url = new URL(request.url);
+  try {
+    if (request.method === 'GET') {
+      const id = url.searchParams.get('id') ?? '';
+      if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
+      return json({ versions: await deps.store.versions(me, id) });
+    }
+    if (request.method === 'POST') {
+      let body: { action?: unknown; id?: unknown; note?: unknown; version?: unknown };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return json({ error: 'Invalid JSON' }, 400);
+      }
+      const id = typeof body.id === 'string' ? body.id : '';
+      const version = typeof body.version === 'number' && Number.isInteger(body.version) && body.version >= 1 ? body.version : NaN;
+      if (!PROJECT_ID.test(id) || Number.isNaN(version)) return json({ error: 'Invalid project or version' }, 400);
+      if (body.action === 'pin' || body.action === 'unpin') {
+        await deps.store.setPinned(me, id, version, body.action === 'pin');
+        return json({ ok: true });
+      }
+      if (body.action === 'note') {
+        await deps.store.setNote(me, id, version, typeof body.note === 'string' ? body.note.trim().slice(0, MAX_NOTE) : '');
+        return json({ ok: true });
+      }
+      if (body.action === 'restore') {
+        const old = await deps.store.get(me, id, version);
+        if (!old) return json({ error: 'Not found' }, 404);
+        const manifest = readManifest(old.manifest);
+        if (!manifest) return json({ error: 'That version cannot be restored' }, 409);
+        const { project, released } = await deps.store.save(me, { hashes: hashesOf(old.manifest, old.thumb), id, manifest: manifest.raw, name: old.name, note: `Restored from v${version}`, parts: manifest.parts.length, thumb: old.thumb });
+        if (released.length) await release(deps, me, released);
+        return json(project);
+      }
+      return json({ error: 'Unknown action' }, 400);
+    }
+    if (request.method === 'DELETE') {
+      const id = url.searchParams.get('id') ?? '';
+      const version = parseVersion(url.searchParams.get('version'));
+      if (!PROJECT_ID.test(id) || version === undefined || Number.isNaN(version)) return json({ error: 'Invalid project or version' }, 400);
+      await release(deps, me, await deps.store.removeVersion(me, id, version));
+      return json({ ok: true });
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  } catch (e) {
+    return errorResponse(e);
+  }
+};
+
+/**
+ * `POST` with `{ hashes }` answers which pictures still need uploading; `PUT ?hash=` stores one picture (its bytes must hash to that
+ * value); `GET ?id=&name=[&version=]` serves a part of a project to its owner.
+ */
+export const handleProjectFile = async (request: Request, deps: Deps): Promise<Response> => {
+  const g = await guard(request, deps, request.method !== 'GET');
+  if ('response' in g) return g.response;
+  const me = g.actor;
+  const url = new URL(request.url);
 
   if (request.method === 'POST') {
-    let body: { id?: unknown; manifest?: unknown; name?: unknown; thumb?: unknown };
+    let body: { hashes?: unknown };
     try {
       body = (await request.json()) as typeof body;
     } catch {
       return json({ error: 'Invalid JSON' }, 400);
     }
-    const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
-    const manifest = readManifest(body.manifest);
-    if (!name || !manifest) return json({ error: 'A name and a manifest with parts are required' }, 400);
-    const id = typeof body.id === 'string' ? body.id : newId();
-    if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
-    const thumb = typeof body.thumb === 'string' && FILE_NAME.test(body.thumb) ? body.thumb : null;
-    try {
-      return json(await deps.store.save(me, { id, manifest: manifest.raw, name, parts: manifest.parts.length, thumb }));
-    } catch (e) {
-      if (e instanceof ForbiddenError) return json({ error: 'Not your project' }, 403);
-      throw e;
-    }
+    const hashes = Array.isArray(body.hashes) ? body.hashes : [];
+    if (hashes.length === 0 || hashes.length > 100 || !hashes.every((h) => typeof h === 'string' && HASH.test(h))) return json({ error: 'A list of up to 100 picture hashes is required' }, 400);
+    const unique = [...new Set(hashes as string[])];
+    const present = await Promise.all(unique.map((h) => deps.objects.has(me.userId, h)));
+    return json({ missing: unique.filter((_, i) => !present[i]) });
   }
-
-  if (request.method === 'DELETE') {
-    const id = url.searchParams.get('id') ?? '';
-    if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
-    const project = await deps.store.get(me, id);
-    if (!project) return json({ error: 'Not found' }, 404);
-    const names = [...(readManifest(project.manifest)?.parts.map((p) => p.file) ?? []), ...(project.thumb ? [project.thumb] : [])];
-    await deps.store.remove(me, id);
-    await deps.files.removeProject(me.userId, id, names).catch(() => undefined);
-    return json({ ok: true });
-  }
-
-  return json({ error: 'Method not allowed' }, 405);
-};
-
-/** `PUT /api/project-file?id=&name=` stores one part picture; `GET` serves it back to its owner. */
-export const handleProjectFile = async (request: Request, deps: Deps): Promise<Response> => {
-  if (request.method !== 'GET' && !isSameOriginRequest(request)) return json({ error: 'Cross-origin request refused' }, 403);
-  const actor = await deps.resolveActor(request);
-  const denied = unauthorized(actor);
-  if (denied) return denied;
-  const me = actor!;
-  const url = new URL(request.url);
-  const id = url.searchParams.get('id') ?? '';
-  const name = url.searchParams.get('name') ?? '';
-  if (!PROJECT_ID.test(id) || !FILE_NAME.test(name)) return json({ error: 'Invalid project or file name' }, 400);
 
   if (request.method === 'PUT') {
+    const hash = url.searchParams.get('hash') ?? '';
+    if (!HASH.test(hash)) return json({ error: 'Invalid picture hash' }, 400);
     if ((request.headers.get('content-type') ?? '').split(';')[0].trim() !== 'image/png') return json({ error: 'Only PNG pictures can be stored' }, 415);
     const bytes = await request.arrayBuffer();
     if (bytes.byteLength === 0) return json({ error: 'Empty file' }, 400);
     if (bytes.byteLength > MAX_FILE_BYTES) return json({ error: 'The picture is larger than 4 MB' }, 413);
-    await deps.files.put(me.userId, id, name, bytes);
+    if ((await sha256Hex(bytes)) !== hash) return json({ error: 'The picture does not match its hash' }, 400);
+    await deps.objects.put(me.userId, hash, bytes);
     return json({ ok: true });
   }
 
   if (request.method === 'GET') {
-    // the file is named by its owner, and the project must also exist in the space the page is working in
-    if (!(await deps.store.get(me, id))) return json({ error: 'Not found' }, 404);
-    const file = await deps.files.get(me.userId, id, name);
+    const id = url.searchParams.get('id') ?? '';
+    const name = url.searchParams.get('name') ?? '';
+    const version = parseVersion(url.searchParams.get('version'));
+    if (!PROJECT_ID.test(id) || !FILE_NAME.test(name) || Number.isNaN(version)) return json({ error: 'Invalid project or file name' }, 400);
+    // the project must exist in the space the page is working in; the picture is then named by the version's own manifest
+    const project: ProjectDetail | null = await deps.store.get(me, id, version);
+    if (!project) return json({ error: 'Not found' }, 404);
+    const hash = name === 'thumb.png' ? project.thumb : readManifest(project.manifest)?.parts.find((p) => p.file === name)?.hash;
+    if (!hash) return json({ error: 'Not found' }, 404);
+    const file = await deps.objects.get(me.userId, hash);
     if (!file) return json({ error: 'Not found' }, 404);
     return new Response(file.body, { headers: { 'cache-control': 'private, max-age=300', 'content-type': file.type } });
   }

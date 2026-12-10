@@ -1,102 +1,244 @@
-import { describe, expect, it } from 'vitest';
-
-import { resolveActorFromLobehub } from '../src/server/projects/actor.ts';
-import { handleProjectFile, handleProjects } from '../src/server/projects/handlers.ts';
-import { type Actor, ForbiddenError, type ProjectDetail, type ProjectStore } from '../src/server/projects/store.ts';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import superjson from 'superjson';
 
-const A: Actor = { userId: 'user_a', workspaceId: null };
-const manifest = { canvas: { height: 20, width: 10 }, format: 'x', parts: [{ file: 'face.png', id: 'face', x: 0, y: 0, z: 1 }, { file: 'body.png', id: 'body', x: 0, y: 0, z: 0 }] };
+import { resolveActorFromLobehub } from '../src/server/projects/actor.ts';
+import { getObjectStore, type ObjectStore, r2ObjectStore, sha256Hex } from '../src/server/projects/files.ts';
+import { handleProjectFile, handleProjects, handleProjectVersions } from '../src/server/projects/handlers.ts';
+import { type Actor, ConflictError, ForbiddenError, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
 
-/** An in-memory stand-in with the same ownership rules as the SQL one: a project is its owner's, in its own space. */
+const A: Actor = { userId: 'user_a', workspaceId: null };
+const png = (n: number) => new Uint8Array([137, 80, 78, 71, n, n, n]).buffer;
+const manifestOf = (hashes: Record<string, string>) => ({ canvas: { height: 20, width: 10 }, format: 'x', parts: Object.entries(hashes).map(([id, hash], i) => ({ file: `${id}.png`, hash, id, x: 0, y: 0, z: i })) });
+
+/** An in-memory stand-in with the same rules as the SQL store: ownership by account and space, versions that never overwrite, picture references. */
 const fakes = () => {
-  const rows = new Map<string, ProjectDetail & { owner: string; ws: string | null }>();
-  const blobs = new Map<string, ArrayBuffer>();
-  const same = (a: Actor, r: { owner: string; ws: string | null }) => r.owner === a.userId && r.ws === a.workspaceId;
+  type V = { createdAt: string; manifest: unknown; note: string; parts: number; pinned: boolean; thumb: string | null; version: number };
+  const projects = new Map<string, { current: number; name: string; owner: string; versions: V[]; ws: string | null }>();
+  const refs = new Map<string, Set<string>>(); // owner -> hashes still referenced
+  const objects = new Map<string, ArrayBuffer>();
+  const same = (a: Actor, p: { owner: string; ws: string | null }) => p.owner === a.userId && p.ws === a.workspaceId;
+  const detail = (id: string, p: { current: number; name: string; versions: V[] }, v?: number): ProjectDetail | null => {
+    const ver = p.versions.find((x) => x.version === (v ?? p.current));
+    return ver ? { createdAt: 'c', id, manifest: ver.manifest, name: p.name, parts: ver.parts, thumb: ver.thumb, updatedAt: 'u', version: ver.version } : null;
+  };
+  const rebuildRefs = () => {
+    refs.clear();
+    for (const p of projects.values()) for (const v of p.versions) { const set = refs.get(p.owner) ?? new Set<string>(); refs.set(p.owner, set); for (const part of (v.manifest as { parts: { hash: string }[] }).parts) set.add(part.hash); if (v.thumb) set.add(v.thumb); }
+  };
+  const unref = (owner: string, hashes: string[]) => hashes.filter((h) => !refs.get(owner)?.has(h));
+  const used = (p: { versions: V[] }) => p.versions.flatMap((v) => [...(v.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(v.thumb ? [v.thumb] : [])]);
   const store: ProjectStore = {
-    async get(a, id) { const r = rows.get(id); return r && same(a, r) ? r : null; },
-    async list(a) { return [...rows.values()].filter((r) => same(a, r)); },
-    async remove(a, id) { const r = rows.get(id); if (!r || !same(a, r)) return false; rows.delete(id); return true; },
-    async save(a, i) {
-      const prev = rows.get(i.id);
-      if (prev && !same(a, prev)) throw new ForbiddenError();
-      const row = { createdAt: 'c', id: i.id, manifest: i.manifest, name: i.name, owner: a.userId, parts: i.parts, thumb: i.thumb, updatedAt: 'u', ws: a.workspaceId };
-      rows.set(i.id, row);
-      return row;
+    async get(a, id, v) { const p = projects.get(id); return p && same(a, p) ? detail(id, p, v) : null; },
+    async list(a) { return [...projects.entries()].filter(([, p]) => same(a, p)).map(([id, p]) => detail(id, p)!); },
+    async prune(a, id, keep = MAX_VERSIONS) {
+      const p = projects.get(id); if (!p || !same(a, p)) throw new NotFoundError();
+      const drop = p.versions.filter((v) => !v.pinned && v.version !== p.current).sort((x, y) => y.version - x.version).slice(Math.max(0, keep - 1));
+      const gone: string[] = [];
+      for (const v of drop) gone.push(...(await store.removeVersion(a, id, v.version, true)));
+      return gone;
     },
+    async remove(a, id) {
+      const p = projects.get(id); if (!p || !same(a, p)) return { released: [], removed: false };
+      const hashes = used(p); projects.delete(id); rebuildRefs(); return { released: unref(a.userId, hashes), removed: true };
+    },
+    async removeVersion(a, id, version, internal = false) {
+      const p = projects.get(id); if (!p || !same(a, p)) throw new NotFoundError();
+      if (p.current === version && !internal) throw new ConflictError('The current version cannot be removed');
+      const v = p.versions.find((x) => x.version === version); if (!v) return [];
+      const hashes = used({ versions: [v] }); p.versions = p.versions.filter((x) => x !== v); rebuildRefs(); return unref(a.userId, hashes);
+    },
+    async save(a, i: SaveInput) {
+      let p = projects.get(i.id);
+      if (p && !same(a, p)) throw new ForbiddenError();
+      if (!p) { p = { current: 0, name: i.name, owner: a.userId, versions: [], ws: a.workspaceId }; projects.set(i.id, p); }
+      p.current += 1; p.name = i.name;
+      p.versions.push({ createdAt: 'c', manifest: i.manifest, note: i.note, parts: i.parts, pinned: false, thumb: i.thumb, version: p.current });
+      rebuildRefs();
+      const released = await store.prune(a, i.id);
+      return { project: detail(i.id, p)!, released };
+    },
+    async setNote(a, id, version, note) { const v = projects.get(id)?.versions.find((x) => x.version === version); if (!v || !same(a, projects.get(id)!)) throw new NotFoundError(); v.note = note; },
+    async setPinned(a, id, version, pinned) { const v = projects.get(id)?.versions.find((x) => x.version === version); if (!v || !same(a, projects.get(id)!)) throw new NotFoundError(); v.pinned = pinned; },
+    async versions(a, id): Promise<VersionRow[]> { const p = projects.get(id); if (!p || !same(a, p)) throw new NotFoundError(); return [...p.versions].sort((x, y) => y.version - x.version); },
   };
-  const files = {
-    async get(u: string, p: string, n: string) { const b = blobs.get(`${u}/${p}/${n}`); return b ? { body: new Blob([b]).stream(), type: 'image/png' } : null; },
-    async put(u: string, p: string, n: string, b: ArrayBuffer) { blobs.set(`${u}/${p}/${n}`, b); },
-    async removeProject(u: string, p: string, names: string[]) { for (const n of names) blobs.delete(`${u}/${p}/${n}`); },
+  const owned = (owner: string, hash: string) => `${owner}/${hash}`;
+  const objectStore: ObjectStore = {
+    async get(o, h) { const b = objects.get(owned(o, h)); return b ? { body: new Blob([b]).stream(), type: 'image/png' } : null; },
+    async has(o, h) { return objects.has(owned(o, h)); },
+    async put(o, h, b) { objects.set(owned(o, h), b); },
+    async remove(o, hs) { for (const h of hs) objects.delete(owned(o, h)); },
   };
-  return { blobs, files, rows, store };
+  return { objectStore, objects, projects, store };
 };
+type F = ReturnType<typeof fakes>;
 const as = (actor: Actor | null) => async () => actor;
 const req = (url: string, init: RequestInit = {}) => new Request(`https://live2d.lobehub.com${url}`, { ...init, headers: { origin: 'https://live2d.lobehub.com', ...(init.headers as Record<string, string>) } });
-const post = (body: unknown) => req('/api/projects', { body: JSON.stringify(body), method: 'POST' });
+const json = (body: unknown, method = 'POST') => ({ body: JSON.stringify(body), method });
+const deps = (f: F, actor: Actor | null = A) => ({ objects: f.objectStore, resolveActor: as(actor), store: f.store });
+
+/** Stores a picture the way the page does and returns its hash. */
+const upload = async (f: F, n: number, actor: Actor = A) => {
+  const bytes = png(n);
+  const hash = await sha256Hex(bytes);
+  const res = await handleProjectFile(req(`/api/project-file?hash=${hash}`, { body: bytes, headers: { 'content-type': 'image/png' }, method: 'PUT' }), deps(f, actor));
+  expect(res.status).toBe(200);
+  return hash;
+};
+const save = async (f: F, body: Record<string, unknown>, actor: Actor = A) => handleProjects(req('/api/projects', json(body)), deps(f, actor));
+
+describe('pictures', () => {
+  it('stores a picture only if its bytes match the hash it is sent under, and reports which are still missing', async () => {
+    const f = fakes();
+    const h = await sha256Hex(png(1));
+    const put = (hash: string, body: BodyInit, type = 'image/png') => handleProjectFile(req(`/api/project-file?hash=${hash}`, { body, headers: { 'content-type': type }, method: 'PUT' }), deps(f));
+    expect((await put(h, png(2))).status).toBe(400);
+    expect((await put(h, png(1), 'text/html')).status).toBe(415);
+    expect((await put('nope', png(1))).status).toBe(400);
+    expect((await put(h, new Uint8Array(0))).status).toBe(400);
+    expect((await put(h, new Uint8Array(4 * 1024 * 1024 + 1))).status).toBe(413);
+    expect((await put(h, png(1))).status).toBe(200);
+    const other = await sha256Hex(png(2));
+    const missing = await (await handleProjectFile(req('/api/project-file', json({ hashes: [h, other, h] })), deps(f))).json() as { missing: string[] };
+    expect(missing.missing).toEqual([other]);
+    expect((await handleProjectFile(req('/api/project-file', json({ hashes: [] })), deps(f))).status).toBe(400);
+  });
+});
 
 describe('projects API', () => {
   it('needs a signed-in actor and a same-origin write', async () => {
     const f = fakes();
-    expect((await handleProjects(req('/api/projects'), { ...f, resolveActor: as(null) })).status).toBe(401);
+    expect((await handleProjects(req('/api/projects'), deps(f, null))).status).toBe(401);
     const cross = new Request('https://live2d.lobehub.com/api/projects', { body: '{}', headers: { origin: 'https://evil.test' }, method: 'POST' });
-    expect((await handleProjects(cross, { ...f, resolveActor: as(A) })).status).toBe(403);
+    expect((await handleProjects(cross, deps(f))).status).toBe(403);
   });
 
-  it('saves, lists, reads and deletes a project, and a repeated save with the same id replaces it', async () => {
+  it('refuses a save whose pictures were not uploaded, or whose manifest is not plain parts', async () => {
     const f = fakes();
-    const d = { ...f, resolveActor: as(A) };
-    const saved = await (await handleProjects(post({ manifest, name: '  My witch ', thumb: 'face.png' }), d)).json() as { id: string; name: string; thumb: string };
-    expect(saved.id).toMatch(/^prj_[a-z0-9]{12}$/);
-    expect(saved.name).toBe('My witch');
-    expect(saved.thumb).toBe('face.png');
-    const again = await (await handleProjects(post({ id: saved.id, manifest, name: 'Renamed' }), d)).json() as { name: string };
-    expect(again.name).toBe('Renamed');
-    expect(((await (await handleProjects(req('/api/projects'), d)).json()) as { projects: unknown[] }).projects).toHaveLength(1);
-    expect((await handleProjects(req(`/api/projects?id=${saved.id}`), d)).status).toBe(200);
-    await f.files.put('user_a', saved.id, 'face.png', new ArrayBuffer(3));
-    expect((await handleProjects(req(`/api/projects?id=${saved.id}`, { method: 'DELETE' }), d)).status).toBe(200);
-    expect(f.rows.size).toBe(0);
-    expect(f.blobs.size).toBe(0);
-  });
-
-  it('refuses a manifest that is not plain parts, and an id that is not ours to choose', async () => {
-    const d = { ...fakes(), resolveActor: as(A) };
-    for (const bad of [{ name: 'x' }, { manifest: { ...manifest, parts: [] }, name: 'x' }, { manifest: { ...manifest, parts: [{ file: '../x.png', id: 'a', x: 0, y: 0 }] }, name: 'x' }, { manifest, name: '' }, { id: 'nope', manifest, name: 'x' }]) {
-      expect((await handleProjects(post(bad), d)).status).toBe(400);
+    const h = await upload(f, 1);
+    const ghost = await sha256Hex(png(9));
+    const missing = await save(f, { manifest: manifestOf({ face: h, body: ghost }), name: 'x' });
+    expect(missing.status).toBe(400);
+    expect(((await missing.json()) as { missing: string[] }).missing).toEqual([ghost]);
+    for (const bad of [{ name: 'x' }, { manifest: { ...manifestOf({ a: h }), parts: [] }, name: 'x' }, { manifest: { ...manifestOf({ a: h }), parts: [{ file: '../x.png', hash: h, id: 'a', x: 0, y: 0 }] }, name: 'x' }, { manifest: { ...manifestOf({ a: h }), parts: [{ file: 'a.png', hash: 'short', id: 'a', x: 0, y: 0 }] }, name: 'x' }, { manifest: manifestOf({ a: h }), name: '' }, { id: 'nope', manifest: manifestOf({ a: h }), name: 'x' }]) {
+      expect((await save(f, bad)).status).toBe(400);
     }
   });
 
-  it("keeps projects apart: another account cannot read, replace, delete or fetch the files of someone else's, and a workspace is its own space", async () => {
+  it('every save adds a version instead of overwriting, and an older version can be read', async () => {
     const f = fakes();
-    const saved = await (await handleProjects(post({ manifest, name: 'mine' }), { ...f, resolveActor: as(A) })).json() as { id: string };
-    await f.files.put('user_a', saved.id, 'face.png', new ArrayBuffer(3));
-    const other = { ...f, resolveActor: as({ userId: 'user_b', workspaceId: null }) };
-    expect((await handleProjects(req(`/api/projects?id=${saved.id}`), other)).status).toBe(404);
-    expect((await handleProjects(post({ id: saved.id, manifest, name: 'stolen' }), other)).status).toBe(403);
-    expect((await handleProjects(req(`/api/projects?id=${saved.id}`, { method: 'DELETE' }), other)).status).toBe(404);
-    expect((await handleProjectFile(req(`/api/project-file?id=${saved.id}&name=face.png`), other)).status).toBe(404);
-    expect(((await (await handleProjects(req('/api/projects'), other)).json()) as { projects: unknown[] }).projects).toHaveLength(0);
-    const inWorkspace = { ...f, resolveActor: as({ userId: 'user_a', workspaceId: 'ws_1' }) };
-    expect(((await (await handleProjects(req('/api/projects'), inWorkspace)).json()) as { projects: unknown[] }).projects).toHaveLength(0);
-    expect((await handleProjectFile(req(`/api/project-file?id=${saved.id}&name=face.png`), inWorkspace)).status).toBe(404);
+    const h1 = await upload(f, 1); const h2 = await upload(f, 2);
+    const first = await (await save(f, { manifest: manifestOf({ face: h1 }), name: ' Witch ', note: 'first', thumb: h1 })).json() as { id: string; name: string; version: number };
+    expect(first).toMatchObject({ name: 'Witch', version: 1 });
+    const second = await (await save(f, { id: first.id, manifest: manifestOf({ face: h2 }), name: 'Witch v2', thumb: h2 })).json() as { version: number };
+    expect(second.version).toBe(2);
+    const v = await (await handleProjectVersions(req(`/api/project-versions?id=${first.id}`), deps(f))).json() as { versions: { note: string; version: number }[] };
+    expect(v.versions.map((x) => [x.version, x.note])).toEqual([[2, ''], [1, 'first']]);
+    const old = await (await handleProjects(req(`/api/projects?id=${first.id}&version=1`), deps(f))).json() as { manifest: { parts: { hash: string }[] }; version: number };
+    expect(old.version).toBe(1);
+    expect(old.manifest.parts[0].hash).toBe(h1);
+    // a part picture comes from the version asked for
+    const file = (version: string) => handleProjectFile(req(`/api/project-file?id=${first.id}&name=face.png${version}`), deps(f));
+    expect(new Uint8Array(await (await file('&version=1')).arrayBuffer())).toEqual(new Uint8Array(png(1)));
+    expect(new Uint8Array(await (await file('')).arrayBuffer())).toEqual(new Uint8Array(png(2)));
+    expect((await handleProjectFile(req(`/api/project-file?id=${first.id}&name=thumb.png`), deps(f))).status).toBe(200);
+    expect((await handleProjectFile(req(`/api/project-file?id=${first.id}&name=missing.png`), deps(f))).status).toBe(404);
   });
 
-  it('stores and serves a part picture for its owner only, within the size limit', async () => {
+  it('restoring makes the old state a new version and loses nothing; pinning and notes work', async () => {
     const f = fakes();
-    const d = { ...f, resolveActor: as(A) };
-    const saved = await (await handleProjects(post({ manifest, name: 'p' }), d)).json() as { id: string };
-    const put = (body: BodyInit, type = 'image/png', name = 'face.png') => handleProjectFile(req(`/api/project-file?id=${saved.id}&name=${name}`, { body, headers: { 'content-type': type }, method: 'PUT' }), d);
-    expect((await put(new Uint8Array([1, 2, 3]))).status).toBe(200);
-    expect((await put(new Uint8Array([1]), 'text/html')).status).toBe(415);
-    expect((await put(new Uint8Array(0))).status).toBe(400);
-    expect((await put(new Uint8Array([1]), 'image/png', '..%2Fx.png')).status).toBe(400);
-    expect((await put(new Uint8Array(4 * 1024 * 1024 + 1))).status).toBe(413);
-    const got = await handleProjectFile(req(`/api/project-file?id=${saved.id}&name=face.png`), d);
-    expect(got.status).toBe(200);
-    expect(got.headers.get('cache-control')).toMatch(/private/);
-    expect((await handleProjectFile(req(`/api/project-file?id=${saved.id}&name=missing.png`), d)).status).toBe(404);
+    const h1 = await upload(f, 1); const h2 = await upload(f, 2);
+    const p = await (await save(f, { manifest: manifestOf({ face: h1 }), name: 'W' })).json() as { id: string };
+    await save(f, { id: p.id, manifest: manifestOf({ face: h2 }), name: 'W' });
+    const post = (b: unknown) => handleProjectVersions(req('/api/project-versions', json(b)), deps(f));
+    const restored = await (await post({ action: 'restore', id: p.id, version: 1 })).json() as { version: number };
+    expect(restored.version).toBe(3);
+    const cur = await (await handleProjects(req(`/api/projects?id=${p.id}`), deps(f))).json() as { manifest: { parts: { hash: string }[] } };
+    expect(cur.manifest.parts[0].hash).toBe(h1);
+    const list = async () => ((await (await handleProjectVersions(req(`/api/project-versions?id=${p.id}`), deps(f))).json()) as { versions: { note: string; pinned: boolean; version: number }[] }).versions;
+    expect((await list())[0].note).toBe('Restored from v1');
+    expect((await post({ action: 'pin', id: p.id, version: 1 })).status).toBe(200);
+    expect((await post({ action: 'note', id: p.id, note: ' keep ', version: 2 })).status).toBe(200);
+    const l = await list();
+    expect(l.find((v) => v.version === 1)?.pinned).toBe(true);
+    expect(l.find((v) => v.version === 2)?.note).toBe('keep');
+    expect((await post({ action: 'restore', id: p.id, version: 99 })).status).toBe(404);
+    expect((await post({ action: 'nope', id: p.id, version: 1 })).status).toBe(400);
+  });
+
+  it('keeps the newest versions and every pinned one, and deletes a picture only when no version uses it', async () => {
+    const f = fakes();
+    const shared = await upload(f, 1);
+    const p = await (await save(f, { manifest: manifestOf({ face: shared, body: await upload(f, 100) }), name: 'W' })).json() as { id: string };
+    await handleProjectVersions(req('/api/project-versions', json({ action: 'pin', id: p.id, version: 1 })), deps(f));
+    for (let i = 0; i < MAX_VERSIONS + 4; i++) await save(f, { id: p.id, manifest: manifestOf({ face: shared, body: await upload(f, 101 + i) }), name: 'W' });
+    const versions = ((await (await handleProjectVersions(req(`/api/project-versions?id=${p.id}`), deps(f))).json()) as { versions: { version: number }[] }).versions.map((v) => v.version);
+    expect(versions).toContain(1); // pinned
+    expect(versions[0]).toBe(MAX_VERSIONS + 5); // newest
+    expect(versions.length).toBe(MAX_VERSIONS + 1); // the limit plus the pinned one
+    expect(f.objects.has(`user_a/${shared}`)).toBe(true); // every version uses it
+    expect(f.objects.has(`user_a/${await sha256Hex(png(100))}`)).toBe(true); // version 1 is pinned and still needs it
+    expect(f.objects.has(`user_a/${await sha256Hex(png(101))}`)).toBe(false); // its only version was pruned
+  });
+
+  it('cannot remove the current version, and deleting the project frees every picture', async () => {
+    const f = fakes();
+    const h = await upload(f, 1);
+    const p = await (await save(f, { manifest: manifestOf({ face: h }), name: 'W', thumb: h })).json() as { id: string };
+    expect((await handleProjectVersions(req(`/api/project-versions?id=${p.id}&version=1`, { method: 'DELETE' }), deps(f))).status).toBe(409);
+    expect((await handleProjects(req(`/api/projects?id=${p.id}`, { method: 'DELETE' }), deps(f))).status).toBe(200);
+    expect(f.projects.size).toBe(0);
+    expect(f.objects.size).toBe(0);
+    expect((await handleProjects(req(`/api/projects?id=${p.id}`, { method: 'DELETE' }), deps(f))).status).toBe(404);
+  });
+
+  it("keeps accounts and spaces apart, including the pictures", async () => {
+    const f = fakes();
+    const h = await upload(f, 1);
+    const p = await (await save(f, { manifest: manifestOf({ face: h }), name: 'mine', thumb: h })).json() as { id: string };
+    const B: Actor = { userId: 'user_b', workspaceId: null };
+    const W: Actor = { userId: 'user_a', workspaceId: 'ws_1' };
+    for (const actor of [B, W]) {
+      expect((await handleProjects(req(`/api/projects?id=${p.id}`), deps(f, actor))).status).toBe(404);
+      expect((await handleProjects(req(`/api/projects?id=${p.id}`, { method: 'DELETE' }), deps(f, actor))).status).toBe(404);
+      expect((await handleProjectFile(req(`/api/project-file?id=${p.id}&name=face.png`), deps(f, actor))).status).toBe(404);
+      expect((await handleProjectVersions(req(`/api/project-versions?id=${p.id}`), deps(f, actor))).status).toBe(404);
+      expect(((await (await handleProjects(req('/api/projects'), deps(f, actor))).json()) as { projects: unknown[] }).projects).toHaveLength(0);
+    }
+    // somebody else cannot add a version to it, and cannot claim its pictures by guessing the hash
+    expect((await save(f, { id: p.id, manifest: manifestOf({ face: h }), name: 'stolen' }, B)).status).toBe(400);
+    const hb = await upload(f, 1, B);
+    expect((await save(f, { id: p.id, manifest: manifestOf({ face: hb }), name: 'stolen' }, B)).status).toBe(403);
+  });
+});
+
+describe('R2', () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const cfg = { accessKeyId: 'AKID', bucket: 'live2d', endpoint: 'https://acct.r2.cloudflarestorage.com/', secretAccessKey: 'secret' };
+
+  it('signs S3 requests to a per-owner, per-hash key in the bucket and treats 404 as "not there"', async () => {
+    const seen: { auth: string | null; method: string; url: string }[] = [];
+    vi.stubGlobal('fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      const r = new Request(input, init);
+      seen.push({ auth: r.headers.get('authorization'), method: r.method, url: r.url });
+      return new Response(r.method === 'GET' ? 'x' : null, { headers: { 'content-type': 'image/png' }, status: r.url.endsWith('missing.png') || r.url.includes('/gone/') ? 404 : 200 });
+    });
+    const store = r2ObjectStore(cfg);
+    const h = 'a'.repeat(64);
+    await store.put('user_a', h, png(1));
+    expect(await store.has('user_a', h)).toBe(true);
+    expect(await store.has('gone', h)).toBe(false);
+    expect((await store.get('user_a', h))?.type).toBe('image/png');
+    expect(await store.get('gone', h)).toBeNull();
+    await store.remove('user_a', [h]);
+    expect(seen.map((s) => s.method)).toEqual(['PUT', 'HEAD', 'HEAD', 'GET', 'GET', 'DELETE']);
+    expect(seen[0].url).toBe(`https://acct.r2.cloudflarestorage.com/live2d/u/user_a/${h}.png`);
+    expect(seen.every((s) => /^AWS4-HMAC-SHA256 Credential=AKID\//.test(s.auth ?? ''))).toBe(true);
+  });
+
+  it('is chosen only when all four R2 variables are set', () => {
+    const env = { R2_ACCESS_KEY_ID: 'a', R2_BUCKET: 'b', R2_ENDPOINT: 'https://e', R2_SECRET_ACCESS_KEY: 's' };
+    expect(getObjectStore(env)).not.toBe(getObjectStore({}));
+    expect(getObjectStore({ ...env, R2_BUCKET: undefined })).toBe(getObjectStore({}));
   });
 });
 

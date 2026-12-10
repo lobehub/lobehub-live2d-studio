@@ -4,6 +4,17 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'ver.title': '历史版本',
+  'ver.history': '历史版本',
+  'ver.current': '当前',
+  'ver.pinned': '已固定',
+  'ver.restore': '恢复为当前版本',
+  'ver.editNote': '编辑备注',
+  'ver.pin': '固定（不被自动清理）',
+  'ver.unpin': '取消固定',
+  'ver.noteLabel': '这一版的备注（可选）',
+  'ver.notePlaceholder': '比如：调整了眼睛位置',
+  'ver.limit': '每个作品保留最近 20 个版本，固定的版本不会被清理。恢复旧版本会生成一个新版本，不会丢掉任何东西。',
   'tab.projects': '作品',
   'proj.save': '保存到作品',
   'proj.update': '更新已保存的作品',
@@ -282,6 +293,17 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'ver.title': 'バージョン履歴',
+  'ver.history': 'バージョン履歴',
+  'ver.current': '現在',
+  'ver.pinned': '固定',
+  'ver.restore': '現在のバージョンに戻す',
+  'ver.editNote': 'メモを編集',
+  'ver.pin': '固定（自動削除しない）',
+  'ver.unpin': '固定を解除',
+  'ver.noteLabel': 'このバージョンのメモ（任意）',
+  'ver.notePlaceholder': '例：目の位置を調整',
+  'ver.limit': '作品ごとに直近 20 バージョンを保持します。固定したものは削除されません。古いバージョンに戻すと新しいバージョンが作られ、何も失われません。',
   'tab.projects': '作品',
   'proj.save': '作品に保存',
   'proj.update': '保存済みの作品を更新',
@@ -536,6 +558,17 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'ver.title': 'Version history',
+  'ver.history': 'Version history',
+  'ver.current': 'Current',
+  'ver.pinned': 'Pinned',
+  'ver.restore': 'Make this the current version',
+  'ver.editNote': 'Edit note',
+  'ver.pin': 'Pin (never cleaned up)',
+  'ver.unpin': 'Unpin',
+  'ver.noteLabel': 'Note for this version (optional)',
+  'ver.notePlaceholder': 'For example: moved the eyes',
+  'ver.limit': 'Each project keeps its latest 20 versions; pinned ones are never removed. Restoring an old version adds a new one, so nothing is lost.',
   'tab.projects': 'Projects',
   'proj.save': 'Save as project',
   'proj.update': 'Update saved project',

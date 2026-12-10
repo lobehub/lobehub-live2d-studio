@@ -25,4 +25,24 @@ CREATE TABLE IF NOT EXISTS live2d_projects (
   updated_at  timestamptz NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS live2d_projects_owner_idx ON live2d_projects (owner_id, workspace_id, updated_at DESC);
+ALTER TABLE live2d_projects ADD COLUMN IF NOT EXISTS current_version integer NOT NULL DEFAULT 1;
+CREATE TABLE IF NOT EXISTS live2d_project_versions (
+  project_id  text NOT NULL REFERENCES live2d_projects(id) ON DELETE CASCADE,
+  version     integer NOT NULL,
+  manifest    jsonb NOT NULL,
+  parts       integer NOT NULL,
+  thumb       text,
+  note        text NOT NULL DEFAULT '',
+  pinned      boolean NOT NULL DEFAULT false,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (project_id, version)
+);
+CREATE TABLE IF NOT EXISTS live2d_blob_refs (
+  owner_id    text NOT NULL,
+  hash        text NOT NULL,
+  project_id  text NOT NULL REFERENCES live2d_projects(id) ON DELETE CASCADE,
+  version     integer NOT NULL,
+  PRIMARY KEY (owner_id, hash, project_id, version)
+);
+CREATE INDEX IF NOT EXISTS live2d_blob_refs_hash_idx ON live2d_blob_refs (owner_id, hash);
 `;

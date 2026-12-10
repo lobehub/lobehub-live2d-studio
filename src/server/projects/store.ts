@@ -12,63 +12,175 @@ export interface ProjectRow {
   id: string;
   name: string;
   parts: number;
+  /** hash of the thumbnail picture of the current version, or null */
   thumb: string | null;
   updatedAt: string;
+  /** the current version number */
+  version: number;
 }
 
 export interface ProjectDetail extends ProjectRow {
   manifest: unknown;
 }
 
-const toRow = (r: Record<string, unknown>): ProjectRow => ({
-  createdAt: new Date(r.created_at as string).toISOString(),
-  id: r.id as string,
-  name: r.name as string,
-  parts: Number(r.parts),
-  thumb: (r.thumb as string | null) ?? null,
-  updatedAt: new Date(r.updated_at as string).toISOString(),
-});
+export interface VersionRow {
+  createdAt: string;
+  note: string;
+  parts: number;
+  pinned: boolean;
+  thumb: string | null;
+  version: number;
+}
 
-/**
- * A project belongs to the person who made it, in the space it was made in. Every query names both, so one account can never read or
- * change another's project, and a workspace's projects never show up in the personal space (or the other way round).
- */
-export const createProjectStore = (sql: Sql) => ({
-  async list(actor: Actor): Promise<ProjectRow[]> {
-    const rows = (await sql`SELECT id, name, parts, thumb, created_at, updated_at FROM live2d_projects
-      WHERE owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}
-      ORDER BY updated_at DESC LIMIT 100`) as Record<string, unknown>[];
-    return rows.map(toRow);
-  },
+export interface SaveInput {
+  id: string;
+  manifest: unknown;
+  name: string;
+  note: string;
+  /** every picture hash the manifest and thumbnail use */
+  hashes: string[];
+  parts: number;
+  thumb: string | null;
+}
 
-  async get(actor: Actor, id: string): Promise<ProjectDetail | null> {
-    const rows = (await sql`SELECT id, name, parts, thumb, manifest, created_at, updated_at FROM live2d_projects
-      WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}`) as Record<string, unknown>[];
-    return rows[0] ? { ...toRow(rows[0]), manifest: rows[0].manifest } : null;
-  },
-
-  /** Creates the project, or replaces the saved version of one that already exists for this actor. */
-  async save(actor: Actor, input: { id: string; manifest: unknown; name: string; parts: number; thumb: string | null }): Promise<ProjectRow> {
-    const rows = (await sql`INSERT INTO live2d_projects (id, owner_id, workspace_id, name, manifest, parts, thumb)
-      VALUES (${input.id}, ${actor.userId}, ${actor.workspaceId}, ${input.name}, ${JSON.stringify(input.manifest)}::jsonb, ${input.parts}, ${input.thumb})
-      ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, manifest = EXCLUDED.manifest, parts = EXCLUDED.parts, thumb = EXCLUDED.thumb, updated_at = now()
-        WHERE live2d_projects.owner_id = ${actor.userId} AND live2d_projects.workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}
-      RETURNING id, name, parts, thumb, created_at, updated_at`) as Record<string, unknown>[];
-    // an id that exists for somebody else matches nothing in the DO UPDATE, so nothing is returned
-    if (!rows[0]) throw new ForbiddenError();
-    return toRow(rows[0]);
-  },
-
-  async remove(actor: Actor, id: string): Promise<boolean> {
-    const rows = (await sql`DELETE FROM live2d_projects WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} RETURNING id`) as unknown[];
-    return rows.length > 0;
-  },
-});
+/** How many versions a project keeps; pinned ones are never dropped. */
+export const MAX_VERSIONS = 20;
 
 export class ForbiddenError extends Error {
   constructor() {
     super('Not your project');
   }
 }
+export class NotFoundError extends Error {
+  constructor() {
+    super('Not found');
+  }
+}
+export class ConflictError extends Error {}
+
+const iso = (v: unknown) => new Date(v as string).toISOString();
+const toRow = (r: Record<string, unknown>): ProjectRow => ({
+  createdAt: iso(r.created_at),
+  id: r.id as string,
+  name: r.name as string,
+  parts: Number(r.parts),
+  thumb: (r.thumb as string | null) ?? null,
+  updatedAt: iso(r.updated_at),
+  version: Number(r.current_version),
+});
+const toVersion = (r: Record<string, unknown>): VersionRow => ({ createdAt: iso(r.created_at), note: (r.note as string) ?? '', parts: Number(r.parts), pinned: Boolean(r.pinned), thumb: (r.thumb as string | null) ?? null, version: Number(r.version) });
+
+/**
+ * A project belongs to the person who made it, in the space it was made in, and every query says so. Saving never overwrites: it adds a
+ * version, so an earlier state can always be looked at or restored. `live2d_blob_refs` records which pictures each version uses, which
+ * is what lets a picture be deleted only when no version of any of the owner's projects still needs it.
+ */
+export const createProjectStore = (sql: Sql) => {
+  const own = (actor: Actor, id: string) => sql`SELECT id, name, parts, thumb, manifest, current_version, created_at, updated_at FROM live2d_projects
+    WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}`;
+
+  const requireOwn = async (actor: Actor, id: string) => {
+    const rows = (await own(actor, id)) as Record<string, unknown>[];
+    if (!rows[0]) throw new NotFoundError();
+    return rows[0];
+  };
+
+  /** The hashes among `hashes` that no version of any of this owner's projects uses any more. */
+  const unreferenced = async (actor: Actor, hashes: string[]): Promise<string[]> => {
+    if (!hashes.length) return [];
+    const used = (await sql`SELECT DISTINCT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})`) as { hash: string }[];
+    const keep = new Set(used.map((r) => r.hash));
+    return [...new Set(hashes)].filter((h) => !keep.has(h));
+  };
+
+  return {
+    async list(actor: Actor): Promise<ProjectRow[]> {
+      const rows = (await sql`SELECT id, name, parts, thumb, current_version, created_at, updated_at FROM live2d_projects
+        WHERE owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}
+        ORDER BY updated_at DESC LIMIT 100`) as Record<string, unknown>[];
+      return rows.map(toRow);
+    },
+
+    async get(actor: Actor, id: string, version?: number): Promise<ProjectDetail | null> {
+      const rows = (await own(actor, id)) as Record<string, unknown>[];
+      if (!rows[0]) return null;
+      if (version === undefined || version === Number(rows[0].current_version)) return { ...toRow(rows[0]), manifest: rows[0].manifest };
+      const v = (await sql`SELECT manifest, parts, thumb, version FROM live2d_project_versions WHERE project_id = ${id} AND version = ${version}`) as Record<string, unknown>[];
+      if (!v[0]) return null;
+      return { ...toRow(rows[0]), manifest: v[0].manifest, parts: Number(v[0].parts), thumb: (v[0].thumb as string | null) ?? null, version };
+    },
+
+    async versions(actor: Actor, id: string): Promise<VersionRow[]> {
+      await requireOwn(actor, id);
+      const rows = (await sql`SELECT version, parts, thumb, note, pinned, created_at FROM live2d_project_versions WHERE project_id = ${id} ORDER BY version DESC`) as Record<string, unknown>[];
+      return rows.map(toVersion);
+    },
+
+    /**
+     * Adds a version (the first one creates the project). Returns the project and the pictures that dropped out of use because old
+     * versions beyond the limit were removed, for the caller to delete from storage.
+     */
+    async save(actor: Actor, input: SaveInput): Promise<{ project: ProjectRow; released: string[] }> {
+      const existing = (await sql`SELECT owner_id, workspace_id, current_version FROM live2d_projects WHERE id = ${input.id}`) as Record<string, unknown>[];
+      if (existing[0] && (existing[0].owner_id !== actor.userId || (existing[0].workspace_id ?? null) !== actor.workspaceId)) throw new ForbiddenError();
+      const version = existing[0] ? Number(existing[0].current_version) + 1 : 1;
+      const manifest = JSON.stringify(input.manifest);
+      const hashes = [...new Set(input.hashes)];
+      const queries = [
+        existing[0]
+          ? sql`UPDATE live2d_projects SET name = ${input.name}, manifest = ${manifest}::jsonb, parts = ${input.parts}, thumb = ${input.thumb}, current_version = ${version}, updated_at = now() WHERE id = ${input.id}`
+          : sql`INSERT INTO live2d_projects (id, owner_id, workspace_id, name, manifest, parts, thumb, current_version) VALUES (${input.id}, ${actor.userId}, ${actor.workspaceId}, ${input.name}, ${manifest}::jsonb, ${input.parts}, ${input.thumb}, ${version})`,
+        sql`INSERT INTO live2d_project_versions (project_id, version, manifest, parts, thumb, note) VALUES (${input.id}, ${version}, ${manifest}::jsonb, ${input.parts}, ${input.thumb}, ${input.note})`,
+        ...hashes.map((h) => sql`INSERT INTO live2d_blob_refs (owner_id, hash, project_id, version) VALUES (${actor.userId}, ${h}, ${input.id}, ${version}) ON CONFLICT DO NOTHING`),
+      ];
+      await sql.transaction(queries);
+      const released = await this.prune(actor, input.id);
+      return { project: toRow((await requireOwn(actor, input.id)) as Record<string, unknown>), released };
+    },
+
+    /** Drops the oldest unpinned versions beyond the limit (never the current one); returns the pictures no longer used by anything. */
+    async prune(actor: Actor, id: string, keep = MAX_VERSIONS): Promise<string[]> {
+      const rows = (await sql`SELECT version FROM live2d_project_versions WHERE project_id = ${id} AND pinned = false ORDER BY version DESC`) as { version: number }[];
+      const current = Number((await requireOwn(actor, id)).current_version);
+      const drop = rows.map((r) => Number(r.version)).filter((v) => v !== current).slice(Math.max(0, keep - 1));
+      const gone: string[] = [];
+      for (const v of drop) gone.push(...(await this.removeVersion(actor, id, v, true)));
+      return gone;
+    },
+
+    async setPinned(actor: Actor, id: string, version: number, pinned: boolean): Promise<void> {
+      await requireOwn(actor, id);
+      const rows = (await sql`UPDATE live2d_project_versions SET pinned = ${pinned} WHERE project_id = ${id} AND version = ${version} RETURNING version`) as unknown[];
+      if (!rows.length) throw new NotFoundError();
+    },
+
+    async setNote(actor: Actor, id: string, version: number, note: string): Promise<void> {
+      await requireOwn(actor, id);
+      const rows = (await sql`UPDATE live2d_project_versions SET note = ${note} WHERE project_id = ${id} AND version = ${version} RETURNING version`) as unknown[];
+      if (!rows.length) throw new NotFoundError();
+    },
+
+    /** Removes one version (not the current one) and returns the pictures nothing uses any more. */
+    async removeVersion(actor: Actor, id: string, version: number, internal = false): Promise<string[]> {
+      const p = await requireOwn(actor, id);
+      if (Number(p.current_version) === version && !internal) throw new ConflictError('The current version cannot be removed');
+      const refs = (await sql`SELECT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND project_id = ${id} AND version = ${version}`) as { hash: string }[];
+      await sql.transaction([
+        sql`DELETE FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND project_id = ${id} AND version = ${version}`,
+        sql`DELETE FROM live2d_project_versions WHERE project_id = ${id} AND version = ${version}`,
+      ]);
+      return unreferenced(actor, refs.map((r) => r.hash));
+    },
+
+    /** Removes the project with every version; returns the pictures nothing uses any more. */
+    async remove(actor: Actor, id: string): Promise<{ released: string[]; removed: boolean }> {
+      const rows = (await own(actor, id)) as Record<string, unknown>[];
+      if (!rows[0]) return { released: [], removed: false };
+      const refs = (await sql`SELECT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND project_id = ${id}`) as { hash: string }[];
+      await sql`DELETE FROM live2d_projects WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}`;
+      return { released: await unreferenced(actor, refs.map((r) => r.hash)), removed: true };
+    },
+  };
+};
 
 export type ProjectStore = ReturnType<typeof createProjectStore>;
