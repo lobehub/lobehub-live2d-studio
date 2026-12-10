@@ -1,11 +1,14 @@
 import { neon } from '@neondatabase/serverless';
 
-/** One shared SQL client per function instance. The connection string comes from the Neon integration (`DATABASE_URL`). */
+/**
+ * One shared SQL client per function instance. The connection string is `LIVE2D_DATABASE_URL` when set (a variable the team adds itself,
+ * so it can point at any Postgres), otherwise `DATABASE_URL`, which the Neon integration writes and Vercel does not let anyone edit.
+ */
 export type Sql = ReturnType<typeof neon>;
 let client: Sql | null = null;
 export const getSql = (): Sql => {
-  const url = process.env.DATABASE_URL;
-  if (!url) throw new Error('DATABASE_URL is not set');
+  const url = process.env.LIVE2D_DATABASE_URL || process.env.DATABASE_URL;
+  if (!url) throw new Error('LIVE2D_DATABASE_URL (or DATABASE_URL) is not set');
   return (client ??= neon(url));
 };
 
