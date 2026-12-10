@@ -183,7 +183,7 @@ export function LeftPanel() {
         </>
       )}
       {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
-      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} session={session} wb={wb} />}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickArtwork={(url) => void openAi(url)} session={session} wb={wb} />}
       {tab === 'works' && <CreationsPane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 

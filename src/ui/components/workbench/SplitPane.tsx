@@ -7,6 +7,7 @@ import { TIERS, tierImages } from '../../../lib/splitPlan.ts';
 import { t } from '../../i18n.ts';
 import type { SplitLayerState, SplitSession } from '../../splitSession.ts';
 import { PanelBlock } from '../PanelBlock.tsx';
+import { ArtworkGrid } from './ArtworkPicker.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
@@ -63,14 +64,15 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
  * A split in progress, kept open: every layer with its state, a preview that follows the stage, and a way to draw any of them again
  * with an edited prompt. Whatever is drawn is on the stage at once, so the result can be judged while it is being made.
  */
-export function SplitPane({ onPick, onClose, session, wb }: { onClose: () => void; onPick: () => void; session: SplitSession | null; wb: Workbench }) {
+export function SplitPane({ onPick, onPickArtwork, onClose, session, wb }: { onClose: () => void; onPick: () => void; onPickArtwork: (url: string) => void; session: SplitSession | null; wb: Workbench }) {
   return (
     <Gate wb={wb}>
       {session ? <Body onClose={onClose} session={session} wb={wb} /> : (
         <Flexbox data-testid="split-empty" gap={10}>
-          <Text weight={600}>{t('sp.empty')}</Text>
+          <Text weight={600}>{t('sp.pickArtwork')}</Text>
           <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
-          <Button block icon={Wand2} onClick={onPick} variant={'primary'}>{t('split.pick')}</Button>
+          <ArtworkGrid onPick={(c) => onPickArtwork(c.url)} refreshKey={wb.refreshKey} />
+          <Button block icon={Wand2} onClick={onPick} size={'small'}>{t('sp.uploadOwn')}</Button>
         </Flexbox>
       )}
     </Gate>
