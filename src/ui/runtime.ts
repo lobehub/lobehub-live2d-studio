@@ -10,7 +10,7 @@ import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
 import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeMode } from './themeMode.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
-import { deleteProject, fetchProjectFile, getProject, saveProject } from '../lib/projects.ts';
+import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, newProjectId, saveDraft, saveProject } from '../lib/projects.ts';
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
@@ -38,6 +38,9 @@ export interface Snapshot {
   /** the saved project this model is (set after saving or opening one), so saving again replaces it */
   projectId: string | null;
   projectName: string;
+  /** the id the model's autosaved draft is stored under (the project id once it is saved), and when it was last stored */
+  draftId: string | null;
+  draftAt: number | null;
   /** a save is running (`done / total` pictures stored) */
   saving: { done: number; total: number } | null;
   /** bumps whenever the saved list changes, so lists reload */
@@ -76,11 +79,12 @@ export class Studio {
 
   constructor() {
     initLang();
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && this.draftTimer) void this.flushDraft(); });
     const query = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: light)') : null;
     const mode = readThemeMode();
     this.snap = {
       lang: getLang(), theme: resolveTheme(mode, !!query?.matches), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
-      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, projectId: null, projectName: '', saving: null, projectsRev: 0, confirmLoad: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, projectsRev: 0, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
     // while following the system, the theme changes with it
@@ -237,7 +241,9 @@ export class Studio {
       this.solo = null;
     }
     if (resetView) this.fitView();
-    this.set({ model: m, modelId: ++this.modelId, unsaved, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, projectId: null, projectName: '' }) });
+    // any change makes the stored draft out of date until the next autosave
+    this.set({ model: m, modelId: ++this.modelId, unsaved, draftAt: null, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, projectId: null, projectName: '', draftId: null, draftAt: null }) });
+    this.scheduleDraft();
   }
 
   private pendingLoad: (() => Promise<void>) | null = null;
@@ -290,14 +296,15 @@ export class Studio {
       const files = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
       const row = await saveProject({
         files,
-        id: this.snap.projectId ?? undefined,
+        id: this.snap.projectId ?? this.snap.draftId ?? undefined,
         manifest: projectManifest({ ...m, name }) as never,
         name,
         note,
         onProgress: (done, total) => this.set({ saving: { done, total } }),
         thumb: await projectThumbnail(m),
       });
-      this.set({ projectId: row.id, projectName: row.name, projectsRev: this.snap.projectsRev + 1, saving: null, unsaved: false });
+      this.clearDraftTimer();
+      this.set({ draftAt: null, draftId: null, projectId: row.id, projectName: row.name, projectsRev: this.snap.projectsRev + 1, saving: null, unsaved: false });
       this.say(`${t('saved')}: ${row.name}`);
       return true;
     } catch (e) {
@@ -305,6 +312,65 @@ export class Studio {
       this.say(`${t('failed')}: ${(e as Error).message}`);
       return false;
     }
+  };
+
+  // ---- autosaved drafts ------------------------------------------------------------------------------------------------
+  private draftTimer: ReturnType<typeof setTimeout> | null = null;
+  private draftsOn = false;
+  private drafting = false;
+
+  /** Autosave runs only for a signed-in account in a space it may write to. */
+  setDraftsEnabled = (on: boolean): void => {
+    this.draftsOn = on;
+    if (!on) this.clearDraftTimer();
+    else this.scheduleDraft();
+  };
+
+  private clearDraftTimer(): void {
+    if (this.draftTimer) clearTimeout(this.draftTimer);
+    this.draftTimer = null;
+  }
+
+  /** A little after the model last changed (the pictures of a model being split change in bursts), its draft is stored. */
+  private scheduleDraft(): void {
+    this.clearDraftTimer();
+    if (!this.draftsOn || !this.snap.model || !this.snap.unsaved || this.snap.model.parts.length === 0) return;
+    this.draftTimer = setTimeout(() => void this.flushDraft(), 10_000);
+  }
+
+  /** Stores the draft now (also when the tab is hidden, so closing it right after a change loses nothing). */
+  flushDraft = async (): Promise<void> => {
+    this.clearDraftTimer();
+    const m = this.snap.model;
+    if (!this.draftsOn || !m || !this.snap.unsaved || this.snap.saving || m.parts.length === 0) return;
+    if (this.drafting) { this.scheduleDraft(); return; }
+    this.drafting = true;
+    const id = this.snap.projectId ?? this.snap.draftId ?? newProjectId();
+    const name = this.snap.projectName || m.name;
+    try {
+      const files = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
+      await saveDraft({ files, id, manifest: projectManifest({ ...m, name }) as never, name, thumb: await projectThumbnail(m) });
+      // saved explicitly while this ran: the draft was just deleted by that save, so it must not be marked as stored
+      if (this.snap.unsaved) this.set({ draftAt: this.snap.model === m ? Date.now() : null, draftId: this.snap.projectId ?? id, projectsRev: this.snap.projectsRev + 1 });
+    } catch (e) {
+      console.warn('[live2d-studio] autosave failed', e);
+    } finally {
+      this.drafting = false;
+      if (this.snap.model !== m && this.snap.unsaved) this.scheduleDraft();
+    }
+  };
+
+  /** Opens an autosaved draft so work can go on from where it stopped. */
+  openDraft = (id: string): Promise<void> =>
+    this.ask(() => this.guard('', async () => {
+      const detail = await getDraft(id);
+      const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
+      return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
+    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, projectName: m.name })));
+
+  removeDraft = async (id: string): Promise<void> => {
+    await deleteDraft(id);
+    this.set({ projectsRev: this.snap.projectsRev + 1, ...(this.snap.draftId === id ? { draftAt: null, draftId: null } : {}) });
   };
 
   /** Opens a saved project: its pictures come back from the account and the model is rebuilt from them. */

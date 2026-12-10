@@ -1,6 +1,6 @@
 import { isSameOriginRequest, json } from '../lobehub/cookies.js';
 import { FILE_NAME, HASH, MAX_FILE_BYTES, type ObjectStore, PROJECT_ID, sha256Hex } from './files.js';
-import { type Actor, ConflictError, ForbiddenError, NotFoundError, type ProjectDetail, type ProjectStore } from './store.js';
+import { type Actor, ConflictError, ForbiddenError, NotFoundError, type ProjectStore } from './store.js';
 
 export interface Deps {
   objects: ObjectStore;
@@ -209,8 +209,8 @@ export const handleProjectFile = async (request: Request, deps: Deps): Promise<R
     const name = url.searchParams.get('name') ?? '';
     const version = parseVersion(url.searchParams.get('version'));
     if (!PROJECT_ID.test(id) || !FILE_NAME.test(name) || Number.isNaN(version)) return json({ error: 'Invalid project or file name' }, 400);
-    // the project must exist in the space the page is working in; the picture is then named by the version's own manifest
-    const project: ProjectDetail | null = await deps.store.get(me, id, version);
+    // the project (or its draft) must exist in the space the page is working in; the picture is then named by its own manifest
+    const project = url.searchParams.get('draft') === '1' ? await deps.store.draftGet(me, id) : await deps.store.get(me, id, version);
     if (!project) return json({ error: 'Not found' }, 404);
     const hash = name === 'thumb.png' ? project.thumb : readManifest(project.manifest)?.parts.find((p) => p.file === name)?.hash;
     if (!hash) return json({ error: 'Not found' }, 404);
@@ -219,4 +219,55 @@ export const handleProjectFile = async (request: Request, deps: Deps): Promise<R
     return new Response(file.body, { headers: { 'cache-control': 'private, max-age=300', 'content-type': file.type } });
   }
   return json({ error: 'Method not allowed' }, 405);
+};
+
+/**
+ * Unsaved work, kept automatically while a model is being made: `GET` lists drafts (or `?id=` reads one), `POST` replaces the draft of a
+ * model (there is one per model), `DELETE ?id=` drops it. A draft is not a version and never counts against a project's limit.
+ */
+export const handleProjectDrafts = async (request: Request, deps: Deps): Promise<Response> => {
+  const g = await guard(request, deps, request.method !== 'GET');
+  if ('response' in g) return g.response;
+  const me = g.actor;
+  const url = new URL(request.url);
+  try {
+    if (request.method === 'GET') {
+      const id = url.searchParams.get('id');
+      if (!id) return json({ drafts: await deps.store.draftList(me) });
+      if (!PROJECT_ID.test(id)) return json({ error: 'Invalid draft id' }, 400);
+      const draft = await deps.store.draftGet(me, id);
+      return draft ? json(draft) : json({ error: 'Not found' }, 404);
+    }
+    if (request.method === 'POST') {
+      let body: { id?: unknown; manifest?: unknown; name?: unknown; thumb?: unknown };
+      try {
+        body = (await request.json()) as typeof body;
+      } catch {
+        return json({ error: 'Invalid JSON' }, 400);
+      }
+      const name = typeof body.name === 'string' ? body.name.trim().slice(0, 80) : '';
+      const manifest = readManifest(body.manifest);
+      const id = typeof body.id === 'string' ? body.id : '';
+      if (!name || !manifest || !PROJECT_ID.test(id)) return json({ error: 'A draft id, a name and a manifest of parts with picture hashes are required' }, 400);
+      const thumb = typeof body.thumb === 'string' && HASH.test(body.thumb) ? body.thumb : null;
+      const hashes = hashesOf(body.manifest, thumb);
+      const present = await Promise.all(hashes.map((h) => deps.objects.has(me.userId, h)));
+      const missing = hashes.filter((_, i) => !present[i]);
+      if (missing.length) return json({ error: 'Some pictures are not stored yet', missing }, 400);
+      const { draft, released } = await deps.store.draftSave(me, { hashes, id, manifest: manifest.raw, name, parts: manifest.parts.length, thumb });
+      if (released.length) await release(deps, me, released);
+      return json(draft);
+    }
+    if (request.method === 'DELETE') {
+      const id = url.searchParams.get('id') ?? '';
+      if (!PROJECT_ID.test(id)) return json({ error: 'Invalid draft id' }, 400);
+      const { released, removed } = await deps.store.draftRemove(me, id);
+      if (!removed) return json({ error: 'Not found' }, 404);
+      await release(deps, me, released);
+      return json({ ok: true });
+    }
+    return json({ error: 'Method not allowed' }, 405);
+  } catch (e) {
+    return errorResponse(e);
+  }
 };

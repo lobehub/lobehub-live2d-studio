@@ -3,8 +3,8 @@ import superjson from 'superjson';
 
 import { resolveActorFromLobehub } from '../src/server/projects/actor.ts';
 import { getObjectStore, type ObjectStore, r2ObjectStore, sha256Hex } from '../src/server/projects/files.ts';
-import { handleProjectFile, handleProjects, handleProjectVersions } from '../src/server/projects/handlers.ts';
-import { type Actor, ConflictError, ForbiddenError, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
+import { handleProjectDrafts, handleProjectFile, handleProjects, handleProjectVersions } from '../src/server/projects/handlers.ts';
+import { type Actor, ConflictError, type DraftDetail, type DraftInput, ForbiddenError, MAX_DRAFTS, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
 
 const A: Actor = { userId: 'user_a', workspaceId: null };
 const png = (n: number) => new Uint8Array([137, 80, 78, 71, n, n, n]).buffer;
@@ -16,6 +16,8 @@ const fakes = () => {
   const projects = new Map<string, { current: number; name: string; owner: string; versions: V[]; ws: string | null }>();
   const refs = new Map<string, Set<string>>(); // owner -> hashes still referenced
   const objects = new Map<string, ArrayBuffer>();
+  const drafts = new Map<string, DraftDetail & { owner: string; seq: number; ws: string | null }>();
+  let seq = 0;
   const same = (a: Actor, p: { owner: string; ws: string | null }) => p.owner === a.userId && p.ws === a.workspaceId;
   const detail = (id: string, p: { current: number; name: string; versions: V[] }, v?: number): ProjectDetail | null => {
     const ver = p.versions.find((x) => x.version === (v ?? p.current));
@@ -25,9 +27,22 @@ const fakes = () => {
     refs.clear();
     for (const p of projects.values()) for (const v of p.versions) { const set = refs.get(p.owner) ?? new Set<string>(); refs.set(p.owner, set); for (const part of (v.manifest as { parts: { hash: string }[] }).parts) set.add(part.hash); if (v.thumb) set.add(v.thumb); }
   };
-  const unref = (owner: string, hashes: string[]) => hashes.filter((h) => !refs.get(owner)?.has(h));
+  const draftHashes = (d: { manifest: unknown; thumb: string | null }) => [...(d.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(d.thumb ? [d.thumb] : [])];
+  const unref = (owner: string, hashes: string[]) => hashes.filter((h) => !refs.get(owner)?.has(h) && ![...drafts.values()].some((d) => d.owner === owner && draftHashes(d).includes(h)));
   const used = (p: { versions: V[] }) => p.versions.flatMap((v) => [...(v.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(v.thumb ? [v.thumb] : [])]);
   const store: ProjectStore = {
+    async draftGet(a, id) { const d = drafts.get(id); return d && same(a, { owner: d.owner, ws: d.ws }) ? d : null; },
+    async draftList(a) { return [...drafts.values()].filter((d) => same(a, { owner: d.owner, ws: d.ws })).sort((x, y) => y.seq - x.seq); },
+    async draftRemove(a, id) { const d = drafts.get(id); if (!d || !same(a, { owner: d.owner, ws: d.ws })) return { released: [], removed: false }; drafts.delete(id); return { released: unref(a.userId, draftHashes(d)), removed: true }; },
+    async draftSave(a, i: DraftInput) {
+      const prev = drafts.get(i.id);
+      if (prev && !same(a, { owner: prev.owner, ws: prev.ws })) throw new ForbiddenError();
+      const gone = prev ? draftHashes(prev) : [];
+      drafts.set(i.id, { id: i.id, manifest: i.manifest, name: i.name, owner: a.userId, parts: i.parts, seq: ++seq, thumb: i.thumb, updatedAt: 'u', ws: a.workspaceId });
+      const mine = [...drafts.values()].filter((d) => same(a, { owner: d.owner, ws: d.ws })).sort((x, y) => y.seq - x.seq);
+      for (const d of mine.slice(MAX_DRAFTS)) { gone.push(...draftHashes(d)); drafts.delete(d.id); }
+      return { draft: drafts.get(i.id)!, released: unref(a.userId, gone) };
+    },
     async get(a, id, v) { const p = projects.get(id); return p && same(a, p) ? detail(id, p, v) : null; },
     async list(a) { return [...projects.entries()].filter(([, p]) => same(a, p)).map(([id, p]) => detail(id, p)!); },
     async prune(a, id, keep = MAX_VERSIONS) {
@@ -54,6 +69,7 @@ const fakes = () => {
       p.current += 1; p.name = i.name;
       p.versions.push({ createdAt: 'c', manifest: i.manifest, note: i.note, parts: i.parts, pinned: false, thumb: i.thumb, version: p.current });
       rebuildRefs();
+      drafts.delete(i.id);
       const released = await store.prune(a, i.id);
       return { project: detail(i.id, p)!, released };
     },
@@ -68,7 +84,7 @@ const fakes = () => {
     async put(o, h, b) { objects.set(owned(o, h), b); },
     async remove(o, hs) { for (const h of hs) objects.delete(owned(o, h)); },
   };
-  return { objectStore, objects, projects, store };
+  return { drafts, objectStore, objects, projects, store };
 };
 type F = ReturnType<typeof fakes>;
 const as = (actor: Actor | null) => async () => actor;
@@ -208,6 +224,84 @@ describe('projects API', () => {
     expect((await save(f, { id: p.id, manifest: manifestOf({ face: h }), name: 'stolen' }, B)).status).toBe(400);
     const hb = await upload(f, 1, B);
     expect((await save(f, { id: p.id, manifest: manifestOf({ face: hb }), name: 'stolen' }, B)).status).toBe(403);
+  });
+});
+
+describe('drafts (automatic saves of unsaved work)', () => {
+  const draft = (f: F, body: Record<string, unknown>, actor: Actor = A) => handleProjectDrafts(req('/api/project-drafts', json(body)), deps(f, actor));
+  const listIds = async (f: F, actor: Actor = A) => ((await (await handleProjectDrafts(req('/api/project-drafts'), deps(f, actor))).json()) as { drafts: { id: string }[] }).drafts.map((d) => d.id);
+  const ID = (n: number) => `prj_draft${String(n).padStart(6, '0')}`;
+
+  it('keeps one draft per model, replaced by each autosave, and is not a version', async () => {
+    const f = fakes();
+    const h1 = await upload(f, 1); const h2 = await upload(f, 2);
+    expect((await draft(f, { id: ID(1), manifest: manifestOf({ face: h1 }), name: 'wip', thumb: h1 })).status).toBe(200);
+    expect((await draft(f, { id: ID(1), manifest: manifestOf({ face: h2 }), name: 'wip 2', thumb: h2 })).status).toBe(200);
+    expect(await listIds(f)).toEqual([ID(1)]);
+    const got = await (await handleProjectDrafts(req(`/api/project-drafts?id=${ID(1)}`), deps(f))).json() as { name: string; manifest: { parts: { hash: string }[] } };
+    expect(got.name).toBe('wip 2');
+    expect(got.manifest.parts[0].hash).toBe(h2);
+    expect(f.projects.size).toBe(0);
+    // the picture only the first autosave used is gone; the current one stays
+    expect(f.objects.has(`user_a/${h1}`)).toBe(false);
+    expect(f.objects.has(`user_a/${h2}`)).toBe(true);
+    const file = await handleProjectFile(req(`/api/project-file?id=${ID(1)}&name=face.png&draft=1`), deps(f));
+    expect(new Uint8Array(await file.arrayBuffer())).toEqual(new Uint8Array(png(2)));
+    expect((await handleProjectFile(req(`/api/project-file?id=${ID(1)}&name=face.png`), deps(f))).status).toBe(404);
+  });
+
+  it('is replaced by an explicit save of the same model, and its pictures live on in that version', async () => {
+    const f = fakes();
+    const h = await upload(f, 1);
+    await draft(f, { id: ID(2), manifest: manifestOf({ face: h }), name: 'wip' });
+    expect((await save(f, { id: ID(2), manifest: manifestOf({ face: h }), name: 'saved' })).status).toBe(200);
+    expect(await listIds(f)).toEqual([]);
+    expect(f.objects.has(`user_a/${h}`)).toBe(true);
+    expect((await handleProjectDrafts(req(`/api/project-drafts?id=${ID(2)}`, { method: 'DELETE' }), deps(f))).status).toBe(404);
+  });
+
+  it('shares pictures with project versions and other drafts without deleting what is still used', async () => {
+    const f = fakes();
+    const shared = await upload(f, 1); const own = await upload(f, 2);
+    await save(f, { manifest: manifestOf({ face: shared }), name: 'p' });
+    await draft(f, { id: ID(3), manifest: manifestOf({ face: shared, body: own }), name: 'd' });
+    await draft(f, { id: ID(4), manifest: manifestOf({ face: own }), name: 'd2' });
+    expect((await handleProjectDrafts(req(`/api/project-drafts?id=${ID(3)}`, { method: 'DELETE' }), deps(f))).status).toBe(200);
+    expect(f.objects.has(`user_a/${shared}`)).toBe(true); // a version uses it
+    expect(f.objects.has(`user_a/${own}`)).toBe(true); // the other draft uses it
+    await handleProjectDrafts(req(`/api/project-drafts?id=${ID(4)}`, { method: 'DELETE' }), deps(f));
+    expect(f.objects.has(`user_a/${own}`)).toBe(false);
+  });
+
+  it('keeps only the newest drafts', async () => {
+    const f = fakes();
+    const h = await upload(f, 1);
+    for (let i = 0; i < MAX_DRAFTS + 3; i++) await draft(f, { id: ID(10 + i), manifest: manifestOf({ face: h }), name: `d${i}` });
+    const ids = await listIds(f);
+    expect(ids).toHaveLength(MAX_DRAFTS);
+    expect(ids[0]).toBe(ID(10 + MAX_DRAFTS + 2));
+    expect(ids).not.toContain(ID(10));
+  });
+
+  it('needs its pictures stored first, a valid id, and keeps accounts and spaces apart', async () => {
+    const f = fakes();
+    const h = await upload(f, 1);
+    const ghost = await sha256Hex(png(9));
+    expect((await draft(f, { id: ID(5), manifest: manifestOf({ face: ghost }), name: 'x' })).status).toBe(400);
+    expect((await draft(f, { id: 'nope', manifest: manifestOf({ face: h }), name: 'x' })).status).toBe(400);
+    expect((await draft(f, { manifest: manifestOf({ face: h }), name: 'x' })).status).toBe(400);
+    await draft(f, { id: ID(6), manifest: manifestOf({ face: h }), name: 'mine' });
+    const B: Actor = { userId: 'user_b', workspaceId: null };
+    const W: Actor = { userId: 'user_a', workspaceId: 'ws_1' };
+    for (const actor of [B, W]) {
+      expect(await listIds(f, actor)).toEqual([]);
+      expect((await handleProjectDrafts(req(`/api/project-drafts?id=${ID(6)}`), deps(f, actor))).status).toBe(404);
+      expect((await handleProjectDrafts(req(`/api/project-drafts?id=${ID(6)}`, { method: 'DELETE' }), deps(f, actor))).status).toBe(404);
+      expect((await handleProjectFile(req(`/api/project-file?id=${ID(6)}&name=face.png&draft=1`), deps(f, actor))).status).toBe(404);
+    }
+    const hb = await upload(f, 1, B);
+    expect((await draft(f, { id: ID(6), manifest: manifestOf({ face: hb }), name: 'stolen' }, B)).status).toBe(403);
+    expect((await handleProjectDrafts(req('/api/project-drafts'), deps(f, null))).status).toBe(401);
   });
 });
 

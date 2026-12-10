@@ -45,6 +45,27 @@ export interface SaveInput {
 
 /** How many versions a project keeps; pinned ones are never dropped. */
 export const MAX_VERSIONS = 20;
+/** How many unsaved drafts one person keeps in one space; the oldest are dropped. */
+export const MAX_DRAFTS = 20;
+
+export interface DraftRow {
+  id: string;
+  name: string;
+  parts: number;
+  thumb: string | null;
+  updatedAt: string;
+}
+export interface DraftDetail extends DraftRow {
+  manifest: unknown;
+}
+export interface DraftInput {
+  hashes: string[];
+  id: string;
+  manifest: unknown;
+  name: string;
+  parts: number;
+  thumb: string | null;
+}
 
 export class ForbiddenError extends Error {
   constructor() {
@@ -88,7 +109,8 @@ export const createProjectStore = (sql: Sql) => {
   /** The hashes among `hashes` that no version of any of this owner's projects uses any more. */
   const unreferenced = async (actor: Actor, hashes: string[]): Promise<string[]> => {
     if (!hashes.length) return [];
-    const used = (await sql`SELECT DISTINCT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})`) as { hash: string }[];
+    const used = (await sql`SELECT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})
+      UNION SELECT h AS hash FROM live2d_drafts, unnest(hashes) AS h WHERE owner_id = ${actor.userId} AND h = ANY(${hashes})`) as { hash: string }[];
     const keep = new Set(used.map((r) => r.hash));
     return [...new Set(hashes)].filter((h) => !keep.has(h));
   };
@@ -131,6 +153,8 @@ export const createProjectStore = (sql: Sql) => {
           ? sql`UPDATE live2d_projects SET name = ${input.name}, manifest = ${manifest}::jsonb, parts = ${input.parts}, thumb = ${input.thumb}, current_version = ${version}, updated_at = now() WHERE id = ${input.id}`
           : sql`INSERT INTO live2d_projects (id, owner_id, workspace_id, name, manifest, parts, thumb, current_version) VALUES (${input.id}, ${actor.userId}, ${actor.workspaceId}, ${input.name}, ${manifest}::jsonb, ${input.parts}, ${input.thumb}, ${version})`,
         sql`INSERT INTO live2d_project_versions (project_id, version, manifest, parts, thumb, note) VALUES (${input.id}, ${version}, ${manifest}::jsonb, ${input.parts}, ${input.thumb}, ${input.note})`,
+        // an explicit save replaces the autosaved draft of the same model
+        sql`DELETE FROM live2d_drafts WHERE id = ${input.id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}`,
         ...hashes.map((h) => sql`INSERT INTO live2d_blob_refs (owner_id, hash, project_id, version) VALUES (${actor.userId}, ${h}, ${input.id}, ${version}) ON CONFLICT DO NOTHING`),
       ];
       await sql.transaction(queries);
@@ -170,6 +194,43 @@ export const createProjectStore = (sql: Sql) => {
         sql`DELETE FROM live2d_project_versions WHERE project_id = ${id} AND version = ${version}`,
       ]);
       return unreferenced(actor, refs.map((r) => r.hash));
+    },
+
+    async draftList(actor: Actor): Promise<DraftRow[]> {
+      const rows = (await sql`SELECT id, name, parts, thumb, updated_at FROM live2d_drafts WHERE owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} ORDER BY updated_at DESC LIMIT 50`) as Record<string, unknown>[];
+      return rows.map((r) => ({ id: r.id as string, name: r.name as string, parts: Number(r.parts), thumb: (r.thumb as string | null) ?? null, updatedAt: iso(r.updated_at) }));
+    },
+
+    async draftGet(actor: Actor, id: string): Promise<DraftDetail | null> {
+      const rows = (await sql`SELECT id, name, parts, thumb, manifest, updated_at FROM live2d_drafts WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId}`) as Record<string, unknown>[];
+      const r = rows[0];
+      return r ? { id: r.id as string, manifest: r.manifest, name: r.name as string, parts: Number(r.parts), thumb: (r.thumb as string | null) ?? null, updatedAt: iso(r.updated_at) } : null;
+    },
+
+    /** Replaces the draft of this model (there is one per model) and returns the pictures nothing uses any more. */
+    async draftSave(actor: Actor, input: DraftInput): Promise<{ draft: DraftRow; released: string[] }> {
+      const existing = (await sql`SELECT owner_id, workspace_id, hashes FROM live2d_drafts WHERE id = ${input.id}`) as Record<string, unknown>[];
+      if (existing[0] && (existing[0].owner_id !== actor.userId || (existing[0].workspace_id ?? null) !== actor.workspaceId)) throw new ForbiddenError();
+      const manifest = JSON.stringify(input.manifest);
+      const hashes = [...new Set(input.hashes)];
+      await sql`INSERT INTO live2d_drafts (id, owner_id, workspace_id, name, manifest, parts, thumb, hashes)
+        VALUES (${input.id}, ${actor.userId}, ${actor.workspaceId}, ${input.name}, ${manifest}::jsonb, ${input.parts}, ${input.thumb}, ${hashes})
+        ON CONFLICT (id) DO UPDATE SET name = EXCLUDED.name, manifest = EXCLUDED.manifest, parts = EXCLUDED.parts, thumb = EXCLUDED.thumb, hashes = EXCLUDED.hashes, updated_at = now()`;
+      const gone = new Set<string>(((existing[0]?.hashes as string[] | undefined) ?? []));
+      // keep the newest drafts only
+      const old = (await sql`SELECT id, hashes FROM live2d_drafts WHERE owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} ORDER BY updated_at DESC OFFSET ${MAX_DRAFTS}`) as { hashes: string[]; id: string }[];
+      for (const d of old) {
+        d.hashes.forEach((h) => gone.add(h));
+        await sql`DELETE FROM live2d_drafts WHERE id = ${d.id}`;
+      }
+      const released = await unreferenced(actor, [...gone]);
+      return { draft: (await this.draftGet(actor, input.id)) as DraftRow, released };
+    },
+
+    async draftRemove(actor: Actor, id: string): Promise<{ released: string[]; removed: boolean }> {
+      const rows = (await sql`DELETE FROM live2d_drafts WHERE id = ${id} AND owner_id = ${actor.userId} AND workspace_id IS NOT DISTINCT FROM ${actor.workspaceId} RETURNING hashes`) as { hashes: string[] }[];
+      if (!rows[0]) return { released: [], removed: false };
+      return { released: await unreferenced(actor, rows[0].hashes), removed: true };
     },
 
     /** Removes the project with every version; returns the pictures nothing uses any more. */

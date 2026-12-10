@@ -45,6 +45,8 @@ export function LeftPanel() {
   const [tab, setTab] = useState('control');
   const account = useAccount();
   const [naming, setNaming] = useState(false);
+  // autosave needs an account that may write in this space
+  useEffect(() => { studio.setDraftsEnabled(!!account.user && account.ready && !account.readOnly); }, [studio, account.user, account.ready, account.readOnly]);
   const aiRef = useRef<HTMLInputElement>(null);
   // the split in progress: kept while the page is open, so it can be looked at and changed
   const [session, setSession] = useState<SplitSessionType | null>(null);
@@ -227,7 +229,7 @@ export function LeftPanel() {
       {s.unsaved && (
         <Flexbox align={'center'} data-testid="unsaved-note" gap={6} horizontal style={{ paddingInline: 4 }}>
           <Tag color={'warning'}>{t('unsaved.tag')}</Tag>
-          <Text fontSize={12} type={'secondary'}>{t('unsaved.note')}</Text>
+          <Text data-testid="draft-status" fontSize={12} type={s.draftAt ? 'success' : 'secondary'}>{s.draftAt ? t('draft.saved') : account.user ? t('draft.pending') : t('unsaved.note')}</Text>
         </Flexbox>
       )}
       </Flexbox>
