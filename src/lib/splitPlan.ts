@@ -32,9 +32,9 @@ export const LAYERS = {
   arm_r: 'only the arm on the RIGHT side of the image, complete as one piece: the whole sleeve from the shoulder to the cuff and the hand. Nothing else.',
   back_hair:
     'the back hair only: all of the hair mass behind the head and body, including any twin tails or long strands falling behind, WITHOUT the front bangs; where the face and neck were, draw the hair mass as a solid shape. No face, no skin, no clothes.',
-  body: 'the body and clothes below the head only, WITHOUT the arms and sleeves: collar, upper body, any bow or tie, belt, skirt or trousers, neck, legs, stockings and shoes. No head, no hair, no arms or sleeves; paint naturally and completely what the sleeves and hair covered.',
+  body: 'the body and clothes below the head only, WITHOUT the arms and sleeves: collar, upper body, any bow or tie, belt, skirt or trousers, neck, legs, stockings and shoes. No head, no hair, no hat, no arms or sleeves; paint naturally and completely what the sleeves and hair covered.',
   front_hair:
-    'the front hair only: the crown with its parting, the bangs and the locks of hair that frame the face. No ribbons, no tails, no hair below the shoulders, no face, no skin, no clothes.',
+    'the front hair together with any hat, hairband or other headwear worn on the head: the crown with its parting, the bangs and the locks of hair that frame the face. No ribbons or tails below the head, no hair below the shoulders, no face, no skin, no clothes.',
 } as const;
 export type LayerId = keyof typeof LAYERS;
 
@@ -186,3 +186,18 @@ export const tierCredits = (tier: Tier, pricing: ModelPricing | null | undefined
   const each = imageCredits(pricing, { inputImages: 1, resolution });
   return each === undefined ? undefined : each * tierImages(tier);
 };
+
+/** The share of a rectangle (in the layer's own pixels) that the layer paints over: how much of it is mostly opaque. */
+export const opaqueShare = (rgba: Uint8ClampedArray, width: number, height: number, rect: Rect, alpha = 128): number => {
+  const x0 = Math.max(0, Math.floor(rect.x));
+  const y0 = Math.max(0, Math.floor(rect.y));
+  const x1 = Math.min(width, Math.ceil(rect.x + rect.w));
+  const y1 = Math.min(height, Math.ceil(rect.y + rect.h));
+  if (x1 <= x0 || y1 <= y0) return 0;
+  let hit = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) if (rgba[(y * width + x) * 4 + 3] >= alpha) hit++;
+  return hit / ((x1 - x0) * (y1 - y0));
+};
+
+/** A front-hair layer that paints this much of the face has swallowed it, and the face would not show. */
+export const FACE_COVER_LIMIT = 0.45;

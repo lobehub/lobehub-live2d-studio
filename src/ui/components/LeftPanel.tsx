@@ -1,13 +1,14 @@
 import { Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Lightbulb, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
-import { AiSplitModal } from './workbench/AiSplitModal.tsx';
+import { SplitPane } from './workbench/SplitPane.tsx';
+import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import { IdeasPane } from './workbench/IdeasPane.tsx';
 import { useWorkbench } from './workbench/useWorkbench.ts';
@@ -39,17 +40,27 @@ export function LeftPanel() {
   const hasModel = !!s.model;
   const [tab, setTab] = useState('control');
   const aiRef = useRef<HTMLInputElement>(null);
-  // the Nano Banana 3 split dialog: closed (undefined), loading its picture (null) or open on a picture
-  const [aiSource, setAiSource] = useState<Blob | null | undefined>(undefined);
-  const wb = useWorkbench(tab !== 'control' || aiSource !== undefined);
-  const openAi = async (src: Blob | string) => {
-    setAiSource(null);
-    try {
-      setAiSource(typeof src === 'string' ? await fetchGeneratedBlob(src) : src);
-    } catch {
-      setAiSource(undefined);
-    }
-  };
+  // the split in progress: kept while the page is open, so it can be looked at and changed
+  const [session, setSession] = useState<SplitSessionType | null>(null);
+  const wb = useWorkbench(tab !== 'control' || session !== null);
+  useEffect(() => () => session?.dispose(), [session]);
+  const openAi = (src: Blob | string, name = 'generated') =>
+    studio.confirmReplace(async () => {
+      let blob: Blob;
+      try {
+        blob = typeof src === 'string' ? await fetchGeneratedBlob(src) : src;
+      } catch (e) {
+        studio.say(`${t('failed')}: ${(e as Error).message}`);
+        return;
+      }
+      const next = new SplitSession(blob, src instanceof File ? src.name.replace(/\.[^.]+$/, '') : name, {
+        onAssemble: (split, first) => studio.applySplit(split, first),
+        onAuthError: wb.expire,
+      });
+      setSession(next);
+      setTab('split');
+      void next.init();
+    });
 
   return (
     <Flexbox className={styles.left} gap={8}>
@@ -73,6 +84,7 @@ export function LeftPanel() {
             { icon: <SlidersHorizontal size={14} />, key: 'control', label: t('tab.control') },
             { icon: <Wand2 size={14} />, key: 'generate', label: t('wb.tabGenerate') },
             { icon: <FolderOpen size={14} />, key: 'works', label: t('tab.works') },
+            { icon: <Layers size={14} />, key: 'split', label: t('tab.split') },
             { icon: <Lightbulb size={14} />, key: 'ideas', label: t('tab.ideas') },
           ]}
           onChange={setTab}
@@ -174,10 +186,10 @@ export function LeftPanel() {
         </>
       )}
       {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} session={session} wb={wb} />}
       {tab === 'works' && <CreationsPane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 
-      <AiSplitModal onClose={() => setAiSource(undefined)} source={aiSource ?? null} wb={wb} />
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
           {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')}
