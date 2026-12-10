@@ -105,8 +105,8 @@ export type Deformer =
   | { id: string; type: 'neck' }
   | { id: string; type: 'armSwing'; param: string; sign: 1 | -1; physics: string }
   | { id: string; type: 'catEar'; physics: string; sign: 1 | -1 }
-  | { id: string; type: 'mouthOpen'; param: string; part: PartId }
-  | { id: string; type: 'mouthVariant'; param: string; kind: 'open' | 'o' | 'smile' | 'cavity' }
+  | { id: string; type: 'mouthOpen'; param: string; form?: string; part: PartId }
+  | { id: string; type: 'mouthVariant'; param: string; form?: string; kind: 'open' | 'o' | 'smile' | 'cavity' }
   | { id: string; type: 'hairSway'; physics: string; manual: string; part: string; weightPower: number }
   | { id: string; type: 'bust'; physics: string; part: string }
   | { id: string; type: 'headTurn'; paramX: string; paramY: string; paramZ: string }
