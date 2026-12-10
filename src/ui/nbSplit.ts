@@ -1,22 +1,38 @@
 import { createImageTopic, fetchGeneratedBlob, generateImage, uploadReference } from '../lib/lobehub.ts';
 import type { PartManifest } from '../core/zip.ts';
-import { LAYER_PREFIX, LAYERS, type LayerId, nearestRatio, paddedSize, type Tier } from '../lib/splitPlan.ts';
-import { blobToRaw, canvasToPngBytes, rawToCanvas } from './imageio.ts';
+import {
+  CLOSEUPS,
+  type CloseupGeom,
+  type CloseupId,
+  closeupGeom,
+  closeupToModel,
+  type CropId,
+  expandRect,
+  LAYER_PREFIX,
+  LAYERS,
+  type LayerId,
+  nearestRatio,
+  paddedSize,
+  type Ratio,
+  type Rect,
+  type Tier,
+  unionRect,
+} from '../lib/splitPlan.ts';
+import { blobToRaw, rawToCanvas } from './imageio.ts';
 import { splitLocal } from './model.ts';
+import type { RawImage } from '../core/types.ts';
 
 export interface SplitProgress {
   done: number;
-  /** layer being drawn right now */
-  doing: LayerId[];
+  /** layers being drawn right now */
+  doing: string[];
   total: number;
 }
 
 /** Layers already drawn (kept between attempts, so a retry pays only for what is missing). */
-export type LayerCache = Map<LayerId, File>;
+export type LayerCache = Map<string, File>;
 
 const MAX_REFERENCE_BYTES = 3.8 * 1024 * 1024;
-/** The local split supplies the parts the image model draws poorly at full-picture scale. */
-const LOCAL_PARTS = new Set(['face', 'eye_l', 'eye_r', 'mouth']);
 
 const toBlob = (c: HTMLCanvasElement, type: string, quality?: number): Promise<Blob> =>
   new Promise((ok, bad) => c.toBlob((b) => (b ? ok(b) : bad(new Error('encode failed'))), type, quality));
@@ -49,75 +65,153 @@ async function pool<T>(items: T[], size: number, work: (item: T) => Promise<void
   await Promise.all(Array.from({ length: Math.min(size, items.length) }, run));
 }
 
-/**
- * Splits a picture into rig layers with Nano Banana 3, on the signed-in account's credits: the model draws the hair, body and
- * arms as same-canvas transparent layers; the face, eyes and mouth are cut from the picture itself. Returns PNGs named for the
- * parts they are, ready for the layered import.
- */
-export async function runNbSplit(opts: { cache: LayerCache; onProgress: (p: SplitProgress) => void; signal: AbortSignal; source: Blob; tier: Tier }): Promise<File[]> {
-  const { cache, onProgress, signal, source, tier } = opts;
-  const ref = await prepareReference(source);
-  const missing = tier.layers.filter((id) => !cache.has(id));
-  const doing = new Set<LayerId>();
-  const report = () => onProgress({ doing: [...doing], done: tier.layers.filter((id) => cache.has(id)).length, total: tier.layers.length });
-  onProgress({ doing: [], done: tier.layers.length - missing.length, total: tier.layers.length });
+/** A close-up of `rect` on a white canvas of `ratio`, enlarged to fit, ready to upload as a reference picture. */
+async function cropCloseup(raw: RawImage, rect: Rect, ratio: Ratio): Promise<{ blob: Blob; geom: CloseupGeom }> {
+  const geom = closeupGeom(rect, ratio);
+  const c = document.createElement('canvas');
+  c.width = geom.canvasW;
+  c.height = geom.canvasH;
+  const g = c.getContext('2d')!;
+  g.fillStyle = '#fff';
+  g.fillRect(0, 0, c.width, c.height);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(rawToCanvas(raw), rect.x, rect.y, rect.w, rect.h, geom.ox, geom.oy, rect.w * geom.u, rect.h * geom.u);
+  let blob = await toBlob(c, 'image/png');
+  if (blob.size > MAX_REFERENCE_BYTES) blob = await toBlob(c, 'image/jpeg', 0.92);
+  return { blob, geom };
+}
 
-  if (missing.length) {
-    const url = await uploadReference(ref.blob, ref.blob.type === 'image/png' ? 'live2d-source.png' : 'live2d-source.jpg');
+/**
+ * Splits a picture into rig layers with Nano Banana 3, on the signed-in account's credits. The model draws the hair, body and
+ * arms as same-canvas transparent layers; with a close-up tier it also draws the face, eyes and mouth from enlarged crops of the
+ * picture, otherwise those are cut from the picture itself. Returns the layer PNGs and a manifest for the layered import.
+ */
+export async function runNbSplit(opts: { cache: LayerCache; onProgress: (p: SplitProgress) => void; signal: AbortSignal; source: Blob; tier: Tier }): Promise<{ entries: { image: RawImage; name: string }[]; manifest: PartManifest }> {
+  const { cache, onProgress, signal, source, tier } = opts;
+  const total = tier.layers.length + tier.closeups.length;
+  // `window.__splitTimes` records how long each stage took (milliseconds), for diagnosing a slow split
+  const T0 = performance.now();
+  const times: Record<string, number> = ((window as unknown as { __splitTimes?: Record<string, number> }).__splitTimes = {});
+  const mark = (k: string) => (times[k] = Math.round(performance.now() - T0));
+  const doing = new Set<string>();
+  const report = () => onProgress({ doing: [...doing], done: [...tier.layers, ...tier.closeups].filter((id) => cache.has(id)).length, total });
+  report();
+
+  // everything that can fail without costing anything happens first
+  const ref = await prepareReference(source);
+  const raw = await blobToRaw(ref.blob, 2048);
+  mark('prepare+decode');
+  const local = splitLocal('source', raw);
+  mark('splitLocal');
+  const lay = local.layout;
+  const rects = {
+    eyes: expandRect(unionRect(lay.eyeL, lay.eyeR), 0.25, 1.2, raw.width, raw.height),
+    face: expandRect(lay.face, 0.3, 0.3, raw.width, raw.height),
+  };
+  const cropRatio: Record<CropId, Ratio> = { eyes: '16:9', face: '3:4' };
+
+  const missingLayers = tier.layers.filter((id) => !cache.has(id));
+  const missingCloseups = tier.closeups.filter((id) => !cache.has(id));
+  const needed = new Set<CropId>(missingCloseups.map((id) => CLOSEUPS[id].crop));
+  const crops = new Map<CropId, { geom: CloseupGeom; url?: string }>();
+  for (const id of ['face', 'eyes'] as CropId[]) {
+    const { blob, geom } = await cropCloseup(raw, rects[id], cropRatio[id]);
+    crops.set(id, { geom, ...(needed.has(id) ? { url: await uploadReference(blob, `closeup-${id}.${blob.type === 'image/png' ? 'png' : 'jpg'}`) } : {}) });
+  }
+
+  if (missingLayers.length || missingCloseups.length) {
+    const url = missingLayers.length ? await uploadReference(ref.blob, ref.blob.type === 'image/png' ? 'live2d-source.png' : 'live2d-source.jpg') : '';
     const topicId = await createImageTopic();
-    await pool(missing, 3, async (id) => {
+    type Job = { aspectRatio: string; id: string; prompt: string; reference: string };
+    const jobs: Job[] = [
+      ...missingLayers.map((id) => ({ aspectRatio: ref.ratio, id, prompt: LAYER_PREFIX + LAYERS[id], reference: url })),
+      ...missingCloseups.map((id) => ({ aspectRatio: cropRatio[CLOSEUPS[id].crop], id, prompt: LAYER_PREFIX + CLOSEUPS[id].prompt, reference: crops.get(CLOSEUPS[id].crop)!.url! })),
+    ];
+    await pool(jobs, 3, async (job) => {
       if (signal.aborted) throw new DOMException('Aborted', 'AbortError');
-      doing.add(id);
+      doing.add(job.id);
       report();
       try {
-        const img = await generateImage({ aspectRatio: ref.ratio, imageUrls: [url], prompt: LAYER_PREFIX + LAYERS[id], resolution: '2K', topicId }, { signal });
-        cache.set(id, new File([await fetchGeneratedBlob(img.url)], `${id}.png`, { type: 'image/png' }));
+        const img = await generateImage({ aspectRatio: job.aspectRatio, imageUrls: [job.reference], prompt: job.prompt, resolution: '2K', topicId }, { signal });
+        cache.set(job.id, new File([await fetchGeneratedBlob(img.url)], `${job.id}.png`, { type: 'image/png' }));
       } finally {
-        doing.delete(id);
+        doing.delete(job.id);
         report();
       }
     });
   }
 
-  // face, eyes and mouth: cut from the picture at full resolution, then placed on the model's canvas
-  const first = cache.get(tier.layers[0])!;
-  const bmp = await createImageBitmap(first);
-  const aiW = bmp.width;
-  const aiH = bmp.height;
-  bmp.close();
-  const raw = await blobToRaw(ref.blob, 2048);
-  const local = splitLocal('source', raw);
+  mark('generated');
+  // decode every returned picture at the same time (the browser does it off the main thread), then do the pixel work one by one
+  const baseFiles = tier.layers.map((id) => cache.get(id)!);
+  const closeFiles = tier.closeups.map((id) => cache.get(id)!);
+  const decoded = await Promise.all([...baseFiles, ...closeFiles].map((f) => createImageBitmap(f)));
+  const bitmaps = new Map<string, ImageBitmap>([...tier.layers, ...tier.closeups].map((id, i) => [id, decoded[i]]));
+  mark('decoded');
+  // the model canvas is the size the model returned for the full-picture layers
+  const aiW = bitmaps.get(tier.layers[0])!.width;
+  const aiH = bitmaps.get(tier.layers[0])!.height;
   const k = aiW / raw.width;
 
   const parts: PlacedLayer[] = [];
   for (const id of tier.layers) {
-    const placed = await trimLayer(cache.get(id)!);
+    const placed = trimLayer(bitmaps.get(id)!);
     if (placed) parts.push({ ...placed, id });
   }
-  for (const part of local.parts) {
-    if (!LOCAL_PARTS.has(part.id)) continue;
+  mark('layers');
+  // face, eyes, mouth: the close-up version when the tier drew it, else cut from the picture itself
+  for (const id of ['face', 'eye_l', 'eye_r', 'mouth'] as const) {
+    const bmp = (tier.closeups as readonly string[]).includes(id) ? bitmaps.get(id) : undefined;
+    const placed = bmp ? placeCloseup(bmp, crops.get(CLOSEUPS[id as CloseupId].crop)!.geom, k) : null;
+    if (placed) { parts.push({ ...placed, id }); continue; }
+    const part = local.parts.find((p) => p.id === id);
+    if (!part) continue;
     const w = Math.max(1, Math.round(part.image.width * k));
     const h = Math.max(1, Math.round(part.image.height * k));
     const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
     c.getContext('2d')!.drawImage(rawToCanvas(part.image), 0, 0, w, h);
-    parts.push({ bytes: await canvasToPngBytes(c), h, id: part.id as LayerOrLocal, w, x: Math.round(part.x * k), y: Math.round(part.y * k) });
+    parts.push({ canvas: c, h, id, w, x: Math.round(part.x * k), y: Math.round(part.y * k) });
   }
+  for (const bmp of bitmaps.values()) bmp.close();
+  mark('placed');
   const manifest: PartManifest = {
-    name: source instanceof File ? source.name.replace(/\.[^.]+$/, '') : 'ai-split',
     canvas: { height: aiH, width: aiW },
     format: 'lobehub-live2d-studio/parts@1',
+    name: source instanceof File ? source.name.replace(/\.[^.]+$/, '') : 'ai-split',
     parts: parts.map((p) => ({ file: `${p.id}.png`, id: p.id, x: p.x, y: p.y, ...META[p.id], ...(p.id === 'arm_l' || p.id === 'arm_r' ? { pivot: shoulder(p) } : {}) })),
   };
-  return [
-    ...parts.map((p) => new File([p.bytes as BlobPart], `${p.id}.png`, { type: 'image/png' })),
-    new File([JSON.stringify(manifest)], 'manifest.json', { type: 'application/json' }),
-  ];
+  // pixels go straight to the assembler: no PNG is written and read back
+  const entries = parts.map((p) => ({ image: canvasToRaw(p.canvas), name: `${p.id}.png` }));
+  mark('raw');
+  return { entries, manifest };
 }
 
+/** A close-up layer the model returned, cropped to what is drawn and scaled to where it belongs on the model canvas. */
+function placeCloseup(bmp: ImageBitmap, geom: CloseupGeom, k: number): Omit<PlacedLayer, 'id'> | null {
+  const trimmed = trimLayer(bmp);
+  if (!trimmed) return null;
+  const q = bmp.width / geom.canvasW;
+  const box = closeupToModel(geom, k, { h: trimmed.h, w: trimmed.w, x: trimmed.x, y: trimmed.y }, q);
+  const w = Math.max(1, Math.round(box.w));
+  const h = Math.max(1, Math.round(box.h));
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  const g = c.getContext('2d')!;
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(trimmed.canvas, 0, 0, w, h);
+  return { canvas: c, h, w, x: Math.round(box.x), y: Math.round(box.y) };
+}
+
+const canvasToRaw = (c: HTMLCanvasElement): RawImage => {
+  const d = c.getContext('2d', { willReadFrequently: true })!.getImageData(0, 0, c.width, c.height);
+  return { data: d.data, height: c.height, width: c.width };
+};
+
 type LayerOrLocal = LayerId | 'face' | 'eye_l' | 'eye_r' | 'mouth';
-interface PlacedLayer { bytes: Uint8Array; h: number; id: LayerOrLocal; w: number; x: number; y: number }
+interface PlacedLayer { canvas: HTMLCanvasElement; h: number; id: LayerOrLocal; w: number; x: number; y: number }
 
 /** z order, labels and group of each part, as the sample model declares them */
 const META: Record<LayerOrLocal, { group: string; name: string; nameZh: string; z: number }> = {
@@ -139,36 +233,35 @@ const shoulder = (p: PlacedLayer): [number, number] => {
 };
 
 /** Drops the model's faint stray pixels, then crops the layer to what is really drawn. Null when nothing is left. */
-async function trimLayer(file: File): Promise<Omit<PlacedLayer, 'id'> | null> {
-  const bmp = await createImageBitmap(file);
+function trimLayer(bmp: ImageBitmap): Omit<PlacedLayer, 'id'> | null {
   const c = document.createElement('canvas');
   c.width = bmp.width;
   c.height = bmp.height;
   const g = c.getContext('2d', { willReadFrequently: true })!;
   g.drawImage(bmp, 0, 0);
-  bmp.close();
   const img = g.getImageData(0, 0, c.width, c.height);
-  const { data } = img;
-  let x0 = c.width, y0 = c.height, x1 = -1, y1 = -1;
-  for (let y = 0; y < c.height; y++) {
-    for (let x = 0; x < c.width; x++) {
-      const i = (y * c.width + x) * 4 + 3;
-      if (data[i] < NOISE_ALPHA) { data[i] = 0; continue; }
+  // one 32-bit read per pixel; the alpha byte is the top one (little-endian RGBA)
+  const px = new Uint32Array(img.data.buffer);
+  const W = c.width;
+  let x0 = W, y0 = c.height, x1 = -1, y1 = -1;
+  for (let y = 0, i = 0; y < c.height; y++) {
+    for (let x = 0; x < W; x++, i++) {
+      if (px[i] >>> 24 < NOISE_ALPHA) { px[i] = 0; continue; }
       if (x < x0) x0 = x;
       if (x > x1) x1 = x;
       if (y < y0) y0 = y;
-      if (y > y1) y1 = y;
+      y1 = y;
     }
   }
   if (x1 < 0) return null;
-  g.putImageData(img, 0, 0);
   const w = x1 - x0 + 1;
   const h = y1 - y0 + 1;
   const out = document.createElement('canvas');
   out.width = w;
   out.height = h;
-  out.getContext('2d')!.drawImage(c, x0, y0, w, h, 0, 0, w, h);
-  return { bytes: await canvasToPngBytes(out), h, w, x: x0, y: y0 };
+  // only the drawn rectangle is copied across
+  out.getContext('2d')!.putImageData(img, -x0, -y0, x0, y0, w, h);
+  return { canvas: out, h, w, x: x0, y: y0 };
 }
 
 /** alpha below this is the model's faint noise, not drawing */

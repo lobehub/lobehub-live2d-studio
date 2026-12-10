@@ -2,7 +2,7 @@ import { splitWithImageModel } from '../core/aiSplit.ts';
 import { buildRig } from '../core/rig.ts';
 import { buildParts, detectLayout, extractForeground, PART_IDS } from '../core/segmentation.ts';
 import type { Layout, Part, RawImage, Rig } from '../core/types.ts';
-import { assembleLayered, buildPartsZip, layoutFromParts, makeManifest, readZip, rigToJson } from '../core/zip.ts';
+import { assembleLayered, buildPartsZip, layoutFromParts, makeManifest, type PartManifest, readZip, rigToJson } from '../core/zip.ts';
 import { createImage } from '../core/image.ts';
 import { blobToRaw, canvasToPngBytes, rawToCanvas, rawToPngBytes } from './imageio.ts';
 
@@ -70,10 +70,14 @@ export async function importLayered(files: File[]): Promise<Model> {
       manifest = JSON.parse(await f.text());
     }
   }
+  return layeredModel(manifest?.name ?? files[0]?.name.replace(/\.[^.]+$/, '') ?? 'layered', entries, manifest);
+}
+
+/** Builds a model from layer pixels already in memory (for example straight from the Nano Banana 3 split). */
+export function layeredModel(name: string, entries: { name: string; image: RawImage }[], manifest: PartManifest | null): Model {
   const res = assembleLayered(entries, manifest);
   const layout = res.layout ?? layoutFromParts(res.parts, res.canvas);
   const source = composite(res.parts, res.canvas);
-  const name = manifest?.name ?? files[0]?.name.replace(/\.[^.]+$/, '') ?? 'layered';
   void PART_IDS;
   return makeModel(name, source, res.parts, layout, null, 'layered', res.warnings);
 }

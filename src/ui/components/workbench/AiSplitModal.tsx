@@ -39,9 +39,9 @@ export function AiSplitModal({ onClose, source, wb }: { onClose: () => void; sou
     setPhase('running');
     setError('');
     try {
-      const files = await runNbSplit({ cache: cache.current, onProgress: setProgress, signal: ctl.signal, source, tier });
+      const split = await runNbSplit({ cache: cache.current, onProgress: setProgress, signal: ctl.signal, source, tier });
       onClose();
-      await studio.loadLayered(files);
+      await studio.loadSplit(split);
     } catch (e) {
       if ((e as Error).name === 'AbortError') { setPhase('idle'); return; }
       setError((e as Error).message);
