@@ -28,7 +28,7 @@ Edit this illustration. Keep EVERYTHING exactly the same: the pose, camera angle
 - 领结：`only the black ribbon bow with the heart brooch and its hanging ribbon tails at the chest. Nothing else.`
 
 ## 脸部特写（3:4，把脸裁成特写再传）
-- 脸底（`T + ...`）：`the bare face only as a complete smooth oval: skin, blush, nose, chin and ears. No hair, no eyes, no eyebrows, no mouth, no choker, no clothes; paint smooth skin where they were and complete the forehead and temples.`
+- 脸底（`T + ...`）：`the bare face only, keeping the exact face outline, width and proportions of the picture: skin, blush, nose, chin and ears. Do NOT widen or fatten the cheeks, do NOT round it into a bun or circle; where hair covered the cheeks or jaw, continue the visible jawline and a slim tapered chin naturally. No hair, no eyes, no eyebrows, no mouth, no neck accessories, no clothes; paint smooth skin where they were and complete the forehead and temples.`
 - 嘴（`T + ...`）：`only the closed mouth line. Nothing else.`
 - 变体前缀：
 ```
