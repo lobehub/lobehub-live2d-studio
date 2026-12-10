@@ -58,3 +58,24 @@ CREATE TABLE IF NOT EXISTS live2d_drafts (
 );
 CREATE INDEX IF NOT EXISTS live2d_drafts_owner_idx ON live2d_drafts (owner_id, workspace_id, updated_at DESC);
 `;
+
+/** Creates the tables (safe to repeat). One statement per call, as the HTTP driver takes. */
+export const migrate = async (sql: Sql = getSql()): Promise<void> => {
+  for (const statement of SCHEMA.split(';').map((x) => x.trim()).filter(Boolean)) await sql.query(statement);
+};
+
+const MISSING_TABLE = '42P01';
+
+/**
+ * Runs `fn`; if the database says a table is missing (a new database, or one the migration never reached) the tables are created and
+ * `fn` runs once more. A fresh deployment against an empty database therefore works without a manual step.
+ */
+export async function withSchema<T>(fn: () => Promise<T>, create: () => Promise<void> = () => migrate()): Promise<T> {
+  try {
+    return await fn();
+  } catch (e) {
+    if ((e as { code?: string })?.code !== MISSING_TABLE) throw e;
+    await create();
+    return fn();
+  }
+}
