@@ -4,7 +4,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
-  'meshBtn': '三角网格',
+  'meshBtn': '网格',
   'stageBg': '舞台背景',
   'stageBg.grid': '格线',
   'stageBg.alpha': '透明',
