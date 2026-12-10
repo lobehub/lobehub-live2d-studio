@@ -13,7 +13,8 @@ export function depthOf(id: string): number {
   if (k.startsWith('cat_ear')) return -0.15;
   if (k.startsWith('ear_')) return 0.3;
   if (k === 'face' || k === 'face_base') return 0.5;
-  if (k === 'nose') return 0.7;
+  if (k === 'blush') return 0.55;
+  if (k === 'nose' || k === 'nose_shadow') return 0.7;
   if (k.startsWith('eye_')) return 0.95;
   if (k.startsWith('brow_')) return 1.0;
   if (k.startsWith('mouth')) return 0.9;
@@ -23,7 +24,7 @@ export function depthOf(id: string): number {
   return 0;
 }
 
-const HEAD_RE = /^(back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|nose|eye_|brow_|mouth)/i;
+const HEAD_RE = /^(back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|blush|nose|eye_|brow_|mouth)/i;
 export const HEAD_PARTS: PartId[] = ['back_hair', 'twintail_l', 'twintail_r', 'face', 'eye_l', 'eye_r', 'mouth', 'front_hair'];
 
 export function isHeadPart(id: AnyPartId): boolean {
@@ -175,8 +176,8 @@ export function buildRig(parts: Part[], layout: Layout, canvas: { width: number;
       });
     } else if (role && role.kind === 'mouthBase') {
       add(id, { id: `m_${id}`, type: 'mouthOpen', param: 'ParamMouthOpenY', part: 'mouth' });
-    } else if (role && (role.kind === 'mouthOpen' || role.kind === 'mouthA' || role.kind === 'mouthI' || role.kind === 'mouthTeeth' || role.kind === 'mouthPout' || role.kind === 'mouthSmile')) {
-      const kind = role.kind === 'mouthPout' ? 'o' : role.kind === 'mouthSmile' || role.kind === 'mouthI' ? 'smile' : 'open';
+    } else if (role && (role.kind === 'mouthOpen' || role.kind === 'mouthCavity' || role.kind === 'mouthA' || role.kind === 'mouthI' || role.kind === 'mouthTeeth' || role.kind === 'mouthPout' || role.kind === 'mouthSmile')) {
+      const kind = role.kind === 'mouthCavity' ? 'cavity' : role.kind === 'mouthPout' ? 'o' : role.kind === 'mouthSmile' || role.kind === 'mouthI' ? 'smile' : 'open';
       add(id, { id: `mv_${id}`, type: 'mouthVariant', param: 'ParamMouthOpenY', kind });
     } else if (/^brow_/i.test(id)) {
       const cxp = p.x + p.image.width / 2;

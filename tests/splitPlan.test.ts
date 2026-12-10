@@ -70,11 +70,11 @@ describe('split plan', () => {
   it('the fine tier draws every layer the sample model has for the eyes and mouth, each as one generation', () => {
     const fine = TIERS.find((t) => t.id === 'fine')!;
     expect(fine.available).toBe(true);
-    expect(tierImages(fine)).toBe(19);
+    expect(tierImages(fine)).toBe(23);
     expect(new Set(fine.closeups).size).toBe(fine.closeups.length);
     const roles = fine.closeups.flatMap((id) => { const sp = (CLOSEUPS[id] as { split?: { role: string } }).split; return sp ? [sp.role] : []; });
-    expect(roles.sort()).toEqual(['closed', 'highlight', 'iris', 'lashes', 'sclera', 'smile', 'starry']);
-    expect(fine.closeups.filter((id) => id.startsWith('mouth')).sort()).toEqual(['mouth', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_open', 'mouth_smile']);
+    expect(roles.sort()).toEqual(['brow', 'closed', 'highlight', 'iris', 'lashes', 'sclera', 'smile', 'starry']);
+    expect(fine.closeups.filter((id) => id.startsWith('mouth')).sort()).toEqual(['mouth_a', 'mouth_cavity', 'mouth_i', 'mouth_lip', 'mouth_o', 'mouth_open', 'mouth_smile']);
     // whole-eye layers belong to the standard tier: next to the split ones they would draw each eye twice
     expect(fine.closeups).not.toContain('eye_l');
   });

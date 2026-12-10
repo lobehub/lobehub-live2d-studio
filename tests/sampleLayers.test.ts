@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { buildRig } from '../src/core/rig.ts';
+import { buildRig, depthOf } from '../src/core/rig.ts';
+import { partAlpha, visibility } from '../src/core/variants.ts';
+import { CLOSEUPS, TIERS } from '../src/lib/splitPlan.ts';
 import { assembleLayered, type PartManifest } from '../src/core/zip.ts';
 
 /**
@@ -217,5 +219,60 @@ describe('built-in sample from the original overhead tweet art (Nano Banana 3 na
     // arms rotate about the shoulder pivot from the manifest, not about the top of their box
     const armL = rig.parts.find((q) => q.id === 'arm_l')!;
     expect(armL.anchor.y).toBeGreaterThan(armL.bounds.y);
+  });
+});
+
+/** The face features that sit on top of an intact round face base: brows, nose shadow, blush, and the mouth as cavity + lips. */
+describe('face features are separate layers over a complete face base', () => {
+  const blank = (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) });
+  const mk = (id: string, x: number, y: number, w: number, h: number, z: number) => ({ id, name: id, image: blank(w, h), x, y, z });
+  const parts = [
+    mk('face', 300, 100, 260, 300, 7), mk('nose_shadow', 420, 290, 20, 24, 7.6), mk('blush', 330, 300, 200, 40, 7.5),
+    mk('brow_l', 340, 210, 70, 20, 9.6), mk('brow_r', 450, 210, 70, 20, 9.6),
+    mk('mouth_cavity', 405, 330, 50, 36, 8.8), mk('mouth_lip', 400, 328, 60, 40, 9.4),
+  ];
+  const layout = { bounds: { x: 0, y: 0, w: 860, h: 1100 }, axisX: 430, face: { x: 300, y: 100, w: 260, h: 300 }, eyeL: { x: 340, y: 245, w: 70, h: 50 }, eyeR: { x: 450, y: 245, w: 70, h: 50 }, mouth: { x: 400, y: 328, w: 60, h: 40 }, neckY: 400 };
+  const rig = buildRig(parts, layout, { width: 860, height: 1100 });
+  const part = (id: string) => rig.parts.find((p) => p.id === id)!;
+  const dfm = (id: string) => rig.deformers.filter((d) => part(id).deformers.includes(d.id));
+  const ids = parts.map((p) => p.id);
+
+  it('every feature turns with the head and sits in front of the face plane (blush, then nose shadow, then brows)', () => {
+    for (const id of ids) expect(part(id).deformers).toContain('headTurn');
+    expect(depthOf('blush')).toBeGreaterThan(depthOf('face'));
+    expect(depthOf('nose_shadow')).toBeGreaterThan(depthOf('blush'));
+    expect(depthOf('brow_l')).toBeGreaterThan(depthOf('nose_shadow'));
+  });
+
+  it('the brows are two layers that raise and tilt mirrored; blush and nose shadow need no expression deformer', () => {
+    const l = dfm('brow_l').find((d) => d.type === 'brow') as { sign: number };
+    const r = dfm('brow_r').find((d) => d.type === 'brow') as { sign: number };
+    expect(l.sign).toBe(-r.sign);
+    for (const id of ['blush', 'nose_shadow']) expect(dfm(id).filter((d) => d.type !== 'headTurn' && d.type !== 'breath' && d.type !== 'bodyRotate')).toEqual([]);
+  });
+
+  it('the cavity is a mouth variant that opens with ParamMouthOpenY; the lips are the closed mouth and stretch with it', () => {
+    expect((dfm('mouth_cavity').find((d) => d.type === 'mouthVariant') as { kind: string }).kind).toBe('cavity');
+    expect(dfm('mouth_lip').map((d) => d.type)).toContain('mouthOpen');
+  });
+
+  it('at run time the cavity fades in with the opening while the lips stay: a closed mouth shows lips only', () => {
+    const has = new Set(ids);
+    const at = (open: number) => { const v = { ParamMouthOpenY: open }; const vis = visibility(v, has); return { cavity: partAlpha('mouth_cavity', v, vis), lip: partAlpha('mouth_lip', v, vis) }; };
+    expect(at(0)).toEqual({ cavity: 0, lip: 1 });
+    expect(at(0.3).cavity).toBeGreaterThan(0.3);
+    expect(at(0.3).lip).toBe(1);
+    expect(at(0.9)).toEqual({ cavity: 1, lip: 1 });
+    expect(at(0.3).cavity).toBeGreaterThan(at(0.15).cavity);
+  });
+
+  it('the split plan draws the face as a clean complete head and the cavity as a dark-red fill without teeth or tongue', () => {
+    expect(CLOSEUPS.face.prompt).toMatch(/complete round head/);
+    expect(CLOSEUPS.face.prompt).toMatch(/no blush, no nose shadow/);
+    expect(CLOSEUPS.mouth_cavity.prompt).toMatch(/dark red/);
+    expect(CLOSEUPS.mouth_cavity.prompt).toMatch(/NO teeth, NO tongue/);
+    expect((CLOSEUPS.brow as { split: { part: string } }).split.part).toBe('brow');
+    const fine = TIERS.find((t) => t.id === 'fine')!.closeups as readonly string[];
+    for (const id of ['face', 'brow', 'nose_shadow', 'blush', 'mouth_cavity', 'mouth_lip']) expect(fine).toContain(id);
   });
 });

@@ -136,6 +136,7 @@ const SUPERSEDES: Record<string, string[]> = {
   face: ['face'],
   front_hair: ['front_hair'],
   mouth: ['mouth'],
+  mouth_lip: ['mouth'],
 };
 
 /**
@@ -181,8 +182,9 @@ export async function assembleSplit(ctx: SplitCtx, name: string, ids: SplitLayer
       const placed = placeCloseup(bmp, ctx.crops.get(spec.crop)!.geom, k);
       if (placed && spec.split) {
         const [left, right] = cutAt(placed, axisX);
-        if (left) parts.push({ ...left, id: `eye_l_${spec.split.role}` });
-        if (right) parts.push({ ...right, id: `eye_r_${spec.split.role}` });
+        const name = (side: 'l' | 'r') => (spec.split!.part === 'brow' ? `brow_${side}` : `eye_${side}_${spec.split!.role}`);
+        if (left) parts.push({ ...left, id: name('l') });
+        if (right) parts.push({ ...right, id: name('r') });
       } else if (placed) {
         parts.push({ ...placed, id });
       }
@@ -298,6 +300,12 @@ const BASE_META: Record<string, Meta> = {
   body: { group: 'body', name: 'Body & Legs', nameZh: '身体与双腿', z: 3 },
   eye_l: { group: 'face', name: 'Left Eye', nameZh: '左眼', z: 9 },
   eye_r: { group: 'face', name: 'Right Eye', nameZh: '右眼', z: 9 },
+  blush: { group: 'face', name: 'Blush', nameZh: '腮红', z: 7.5 },
+  brow_l: { group: 'face', name: 'Left Brow', nameZh: '左眉', z: 9.6 },
+  brow_r: { group: 'face', name: 'Right Brow', nameZh: '右眉', z: 9.6 },
+  mouth_cavity: { group: 'face', name: 'Mouth Cavity', nameZh: '口腔', z: 8.8 },
+  mouth_lip: { group: 'face', name: 'Lips', nameZh: '嘴唇', z: 9.4 },
+  nose_shadow: { group: 'face', name: 'Nose Shadow', nameZh: '鼻影', z: 7.6 },
   face: { group: 'head', name: 'Face Base', nameZh: '脸底', z: 7 },
   front_hair: { group: 'hair', name: 'Front Hair', nameZh: '前发', z: 11 },
   mouth: { group: 'face', name: 'Mouth', nameZh: '嘴', z: 9 },
