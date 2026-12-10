@@ -35,7 +35,10 @@ interface Hooks {
   onAuthError: () => void;
 }
 
-const PARALLEL = 3;
+/** Five at once: the five full-canvas layers go out together, the close-ups follow while the first result is already on stage. */
+const PARALLEL = 5;
+/** A failed draw is tried once more (transient upstream errors, rate limits); a sign-in problem or a stop is not retried. */
+const RETRIES = 1;
 
 /**
  * One picture being split with Nano Banana 3, kept open so it can be looked at and changed: layers are drawn one at a time or
@@ -185,7 +188,15 @@ export class SplitSession {
   private async draw(id: SplitLayerId): Promise<void> {
     try {
       const signal = this.abort.signal;
-      const file = await drawLayer(this.ctx!, id, this.state(id).prompt, signal);
+      let file: File;
+      for (let attempt = 0; ; attempt++) {
+        try {
+          file = await drawLayer(this.ctx!, id, this.state(id).prompt, signal);
+          break;
+        } catch (e) {
+          if (attempt >= RETRIES || signal.aborted || (e as Error).name === 'AbortError' || e instanceof NotSignedInError) throw e;
+        }
+      }
       if (signal.aborted) return;
       const prev = this.state(id);
       if (prev.thumb) URL.revokeObjectURL(prev.thumb);
