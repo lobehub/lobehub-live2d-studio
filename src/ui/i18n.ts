@@ -4,6 +4,8 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'proj.saveShort': '保存',
+  'proj.updateShort': '更新',
   'draft.saved': '草稿已自动保存',
   'draft.pending': '修改后几秒内自动保存草稿',
   'draft.title': '未保存的草稿',
@@ -298,6 +300,8 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'proj.saveShort': '保存',
+  'proj.updateShort': '更新',
   'draft.saved': '下書きを自動保存しました',
   'draft.pending': '変更の数秒後に下書きを自動保存します',
   'draft.title': '未保存の下書き',
@@ -568,6 +572,8 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'proj.saveShort': 'Save',
+  'proj.updateShort': 'Update',
   'draft.saved': 'Draft saved automatically',
   'draft.pending': 'A draft is saved automatically a few seconds after a change',
   'draft.title': 'Unsaved drafts',
