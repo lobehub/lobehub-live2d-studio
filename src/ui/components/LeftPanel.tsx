@@ -221,7 +221,7 @@ export function LeftPanel() {
           <Button block data-testid="save-project" disabled={!!s.saving} icon={Save} loading={!!s.saving} onClick={() => (s.projectId ? void studio.saveProject(s.projectName || s.model!.name) : setNaming(true))} variant={s.unsaved ? 'primary' : 'outline'}>
             {s.saving ? t('proj.saving').replace('{done}', String(s.saving.done)).replace('{total}', String(s.saving.total)) : s.projectId ? t('proj.update') : t('proj.save')}
           </Button>
-          <NameModal busy={!!s.saving} initial={s.model.name} onClose={() => setNaming(false)} onOk={(name) => { void studio.saveProject(name).then((ok) => ok && setNaming(false)); }} open={naming} title={t('proj.save')} />
+          <NameModal busy={!!s.saving} initial={s.model.name} note onClose={() => setNaming(false)} onOk={(name, note) => { void studio.saveProject(name, note).then((ok) => ok && setNaming(false)); }} open={naming} title={t('proj.save')} />
         </>
       )}
       {s.unsaved && (

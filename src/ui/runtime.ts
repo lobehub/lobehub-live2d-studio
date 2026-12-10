@@ -282,7 +282,7 @@ export class Studio {
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
   loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
   /** Stores the model on the account (its part pictures and a record), as a new project or over the one it already is. */
-  saveProject = async (name: string): Promise<boolean> => {
+  saveProject = async (name: string, note = ''): Promise<boolean> => {
     const m = this.snap.model;
     if (!m) return false;
     this.set({ saving: { done: 0, total: m.parts.length + 1 } });
@@ -291,8 +291,9 @@ export class Studio {
       const row = await saveProject({
         files,
         id: this.snap.projectId ?? undefined,
-        manifest: projectManifest({ ...m, name }),
+        manifest: projectManifest({ ...m, name }) as never,
         name,
+        note,
         onProgress: (done, total) => this.set({ saving: { done, total } }),
         thumb: await projectThumbnail(m),
       });
@@ -307,10 +308,10 @@ export class Studio {
   };
 
   /** Opens a saved project: its pictures come back from the account and the model is rebuilt from them. */
-  openProject = (id: string): Promise<void> =>
+  openProject = (id: string, version?: number): Promise<void> =>
     this.ask(() => this.guard('', async () => {
-      const detail = await getProject(id);
-      const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file), 4096), name: p.file })));
+      const detail = await getProject(id, version);
+      const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, version), 4096), name: p.file })));
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;
     }, false, true, (m) => this.set({ projectId: id, projectName: m.name })));
@@ -319,6 +320,9 @@ export class Studio {
     await deleteProject(id);
     this.set({ projectsRev: this.snap.projectsRev + 1, ...(this.snap.projectId === id ? { projectId: null, projectName: '' } : {}) });
   };
+
+  /** Tells the lists a project changed (a version was added, restored or removed). */
+  touchProjects = (): void => this.set({ projectsRev: this.snap.projectsRev + 1 });
 
   /** Runs `run` now, or first asks what to do with a model that was never exported. */
   confirmReplace = (run: () => Promise<void> | void): Promise<void> => this.ask(async () => { await run(); });

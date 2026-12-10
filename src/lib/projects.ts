@@ -1,16 +1,27 @@
-import { getWorkspaceHeaders, getActiveWorkspaceId } from './workspace.ts';
+import { getActiveWorkspaceId, getWorkspaceHeaders } from './workspace.ts';
 
 export interface ProjectRow {
   createdAt: string;
   id: string;
   name: string;
   parts: number;
+  /** the hash of the version's thumbnail picture (served as the file `thumb.png`), or null */
   thumb: string | null;
   updatedAt: string;
+  version: number;
 }
 
 export interface ProjectDetail extends ProjectRow {
   manifest: { canvas: { height: number; width: number }; parts: { file: string; id: string }[] } & Record<string, unknown>;
+}
+
+export interface VersionRow {
+  createdAt: string;
+  note: string;
+  parts: number;
+  pinned: boolean;
+  thumb: string | null;
+  version: number;
 }
 
 export class ProjectError extends Error {
@@ -25,60 +36,81 @@ const request = async <T>(url: string, init: RequestInit = {}): Promise<T> => {
     const body = (await res.json().catch(() => null)) as { error?: string } | null;
     throw new ProjectError(body?.error ?? `request failed (${res.status})`, res.status);
   }
-  return (res.status === 204 ? undefined : await res.json()) as T;
+  return (await res.json()) as T;
 };
+const send = <T>(url: string, body: unknown, method = 'POST'): Promise<T> => request<T>(url, { body: JSON.stringify(body), headers: { 'content-type': 'application/json' }, method });
 
 export const newProjectId = (): string => {
   const bytes = crypto.getRandomValues(new Uint8Array(12));
   return `prj_${[...bytes].map((b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('')}`;
 };
 
+export const sha256Hex = async (bytes: ArrayBuffer): Promise<string> =>
+  [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
 export const listProjects = async (): Promise<ProjectRow[]> => (await request<{ projects: ProjectRow[] }>('/api/projects')).projects;
-export const getProject = (id: string): Promise<ProjectDetail> => request<ProjectDetail>(`/api/projects?${new URLSearchParams({ id })}`);
+export const getProject = (id: string, version?: number): Promise<ProjectDetail> => request<ProjectDetail>(`/api/projects?${new URLSearchParams({ id, ...(version ? { version: String(version) } : {}) })}`);
 export const deleteProject = (id: string): Promise<void> => request(`/api/projects?${new URLSearchParams({ id })}`, { method: 'DELETE' });
 
+export const listVersions = async (id: string): Promise<VersionRow[]> => (await request<{ versions: VersionRow[] }>(`/api/project-versions?${new URLSearchParams({ id })}`)).versions;
+export const restoreVersion = (id: string, version: number): Promise<ProjectRow> => send('/api/project-versions', { action: 'restore', id, version });
+export const pinVersion = (id: string, version: number, pinned: boolean): Promise<void> => send('/api/project-versions', { action: pinned ? 'pin' : 'unpin', id, version });
+export const noteVersion = (id: string, version: number, note: string): Promise<void> => send('/api/project-versions', { action: 'note', id, note, version });
+export const removeVersion = (id: string, version: number): Promise<void> => request(`/api/project-versions?${new URLSearchParams({ id, version: String(version) })}`, { method: 'DELETE' });
+
 /** A link for a stored picture, usable in an image tag (which cannot send the workspace header, so the link names it). */
-export const projectFileUrl = (id: string, name: string): string => {
+export const projectFileUrl = (id: string, name: string, version?: number): string => {
   const ws = getActiveWorkspaceId();
-  return `/api/project-file?${new URLSearchParams({ id, name, ...(ws ? { ws } : {}) })}`;
+  return `/api/project-file?${new URLSearchParams({ id, name, ...(version ? { version: String(version) } : {}), ...(ws ? { ws } : {}) })}`;
 };
 
-export const fetchProjectFile = async (id: string, name: string): Promise<Blob> => {
-  const res = await fetch(projectFileUrl(id, name), { credentials: 'same-origin' });
+export const fetchProjectFile = async (id: string, name: string, version?: number): Promise<Blob> => {
+  const res = await fetch(projectFileUrl(id, name, version), { credentials: 'same-origin' });
   if (!res.ok) throw new ProjectError(`file ${name}: ${res.status}`, res.status);
   return res.blob();
 };
 
-const putFile = (id: string, name: string, blob: Blob): Promise<void> =>
-  request(`/api/project-file?${new URLSearchParams({ id, name })}`, { body: blob, headers: { 'content-type': 'image/png' }, method: 'PUT' });
-
 export interface SaveInput {
   files: { blob: Blob; name: string }[];
   id?: string;
-  manifest: unknown;
+  /** a manifest whose parts name their pictures by file; the hashes are added here */
+  manifest: { parts: { file: string }[] } & Record<string, unknown>;
   name: string;
+  note?: string;
+  /** called with how many pictures still had to be uploaded, and how many have been */
   onProgress?: (done: number, total: number) => void;
   thumb: Blob;
 }
 
-/** Stores the part pictures first and the record last, so a record never points at pictures that are not there yet. */
+/**
+ * Stores what changed and then adds a version. Every picture is named by the hash of its bytes, so the pictures an earlier version
+ * already has are not uploaded again; the version record is written last so it never points at a picture that is not there yet.
+ */
 export async function saveProject(input: SaveInput): Promise<ProjectRow> {
   const id = input.id ?? newProjectId();
-  const all = [...input.files, { blob: input.thumb, name: 'thumb.png' }];
+  const hashed = await Promise.all([...input.files, { blob: input.thumb, name: 'thumb.png' }].map(async (f) => ({ ...f, hash: await sha256Hex(await f.blob.arrayBuffer()) })));
+  const byName = new Map(hashed.map((f) => [f.name, f.hash]));
+  const thumbHash = byName.get('thumb.png')!;
+  const manifest = { ...input.manifest, parts: input.manifest.parts.map((p) => ({ ...p, hash: byName.get(p.file) })) };
+  const unique = [...new Set(hashed.map((f) => f.hash))];
+  const { missing } = await send<{ missing: string[] }>('/api/project-file', { hashes: unique });
+  const todo = hashed.filter((f, i) => missing.includes(f.hash) && hashed.findIndex((g) => g.hash === f.hash) === i);
   let done = 0;
   let next = 0;
+  input.onProgress?.(0, todo.length);
   const work = async () => {
-    while (next < all.length) {
-      const f = all[next++];
-      await putFile(id, f.name, f.blob);
-      input.onProgress?.(++done, all.length);
+    while (next < todo.length) {
+      const f = todo[next++];
+      await request(`/api/project-file?${new URLSearchParams({ hash: f.hash })}`, { body: f.blob, headers: { 'content-type': 'image/png' }, method: 'PUT' });
+      input.onProgress?.(++done, todo.length);
     }
   };
-  await Promise.all(Array.from({ length: Math.min(4, all.length) }, work));
-  return request<ProjectRow>('/api/projects', { body: JSON.stringify({ id, manifest: input.manifest, name: input.name, thumb: 'thumb.png' }), headers: { 'content-type': 'application/json' }, method: 'POST' });
+  await Promise.all(Array.from({ length: Math.min(4, todo.length) }, work));
+  return send<ProjectRow>('/api/projects', { id, manifest, name: input.name, note: input.note ?? '', thumb: thumbHash });
 }
 
 export async function renameProject(id: string, name: string): Promise<ProjectRow> {
   const p = await getProject(id);
-  return request<ProjectRow>('/api/projects', { body: JSON.stringify({ id, manifest: p.manifest, name, thumb: p.thumb }), headers: { 'content-type': 'application/json' }, method: 'POST' });
+  // the same pictures under a new name: a new version that differs only by the name
+  return send<ProjectRow>('/api/projects', { id, manifest: p.manifest, name, note: 'Renamed', thumb: p.thumb });
 }

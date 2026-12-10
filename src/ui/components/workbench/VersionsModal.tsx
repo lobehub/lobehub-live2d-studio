@@ -1,0 +1,86 @@
+import { Button, DropdownMenu, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
+import { MoreHorizontal, Pencil, Pin, PinOff, RotateCcw, Trash2 } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+
+import { listVersions, noteVersion, type ProjectRow, pinVersion, projectFileUrl, removeVersion, restoreVersion, type VersionRow } from '../../../lib/projects.ts';
+import { t } from '../../i18n.ts';
+import { useStudio } from '../../store.tsx';
+import { NameModal } from '../NameModal.tsx';
+
+const when = (iso: string) => new Date(iso).toLocaleString();
+
+/** The saved versions of one project: open any of them, make an old one the current again, pin the ones to keep, add a note. */
+export function VersionsModal({ onClose, project }: { onClose: () => void; project: ProjectRow | null }) {
+  const studio = useStudio();
+  const [rows, setRows] = useState<VersionRow[] | null>(null);
+  const [error, setError] = useState('');
+  const [noting, setNoting] = useState<VersionRow | null>(null);
+  const id = project?.id;
+
+  const load = useCallback(() => {
+    if (!id) return;
+    setError('');
+    listVersions(id).then(setRows, (e: Error) => { setError(e.message); setRows([]); });
+  }, [id]);
+  useEffect(() => { setRows(null); load(); }, [load]);
+
+  const run = async (job: () => Promise<unknown>) => {
+    try {
+      await job();
+      studio.touchProjects();
+      load();
+    } catch (e) {
+      setError((e as Error).message);
+    }
+  };
+
+  return (
+    <Modal footer={null} onCancel={onClose} open={project !== null} title={project ? `${project.name} · ${t('ver.title')}` : ''} width={460}>
+      <Flexbox data-testid="versions" gap={8}>
+        {error && <Text type={'danger'}>{error}</Text>}
+        {rows === null && <Text fontSize={12} type={'secondary'}>{t('proj.loading')}</Text>}
+        {project && rows?.map((v) => {
+          const current = v.version === project.version;
+          return (
+            <Flexbox align={'center'} data-version={v.version} gap={10} horizontal key={v.version} style={{ borderBottom: '1px solid rgba(128,128,128,.2)', paddingBottom: 8 }}>
+              <div style={{ background: '#fff', borderRadius: 6, flex: 'none', height: 56, overflow: 'hidden', width: 42 }}>
+                {v.thumb && <img alt="" loading="lazy" src={projectFileUrl(project.id, 'thumb.png', v.version)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
+              </div>
+              <Flexbox flex={1} gap={2} style={{ minWidth: 0 }}>
+                <Flexbox align={'center'} gap={6} horizontal>
+                  <Text weight={600}>v{v.version}</Text>
+                  {current && <Tag color={'success'} size={'small'}>{t('ver.current')}</Tag>}
+                  {v.pinned && <Tag size={'small'}>{t('ver.pinned')}</Tag>}
+                </Flexbox>
+                {v.note && <Text ellipsis fontSize={12}>{v.note}</Text>}
+                <Text fontSize={12} type={'secondary'}>{when(v.createdAt)} · {t('proj.meta').replace('{n}', String(v.parts)).replace(' · {ago}', '')}</Text>
+              </Flexbox>
+              <Button data-testid={`open-version-${v.version}`} onClick={() => { onClose(); void studio.openProject(project.id, v.version); }} size={'small'}>{t('proj.open')}</Button>
+              <DropdownMenu
+                items={[
+                  ...(current ? [] : [{ icon: RotateCcw, key: 'restore', label: t('ver.restore'), onClick: () => void run(() => restoreVersion(project.id, v.version)) }]),
+                  { icon: Pencil, key: 'note', label: t('ver.editNote'), onClick: () => setNoting(v) },
+                  { icon: v.pinned ? PinOff : Pin, key: 'pin', label: v.pinned ? t('ver.unpin') : t('ver.pin'), onClick: () => void run(() => pinVersion(project.id, v.version, !v.pinned)) },
+                  ...(current ? [] : [{ type: 'divider' as const }, { danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => void run(() => removeVersion(project.id, v.version)) }]),
+                ]}
+                placement={'bottomRight'}
+              >
+                <Button aria-label={t('art.more')} icon={MoreHorizontal} size={'small'} variant={'text'} />
+              </DropdownMenu>
+            </Flexbox>
+          );
+        })}
+        <Text fontSize={12} type={'secondary'}>{t('ver.limit')}</Text>
+      </Flexbox>
+      <NameModal
+        initial={project?.name ?? ''}
+        initialNote={noting?.note ?? ''}
+        note
+        onClose={() => setNoting(null)}
+        onOk={(_name, note) => { const v = noting; setNoting(null); if (v && project) void run(() => noteVersion(project.id, v.version, note)); }}
+        open={noting !== null}
+        title={t('ver.editNote')}
+      />
+    </Modal>
+  );
+}

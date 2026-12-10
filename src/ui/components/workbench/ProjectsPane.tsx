@@ -1,11 +1,12 @@
 import { Button, DropdownMenu, Flexbox, Text } from '@lobehub/ui';
-import { MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
+import { History, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { listProjects, type ProjectRow, projectFileUrl, renameProject } from '../../../lib/projects.ts';
 import { t } from '../../i18n.ts';
 import { useSnapshot, useStudio } from '../../store.tsx';
 import { NameModal } from '../NameModal.tsx';
+import { VersionsModal } from './VersionsModal.tsx';
 import { PanelBlock } from '../PanelBlock.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
@@ -25,6 +26,7 @@ function Projects() {
   const [items, setItems] = useState<ProjectRow[] | null>(null);
   const [error, setError] = useState('');
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
+  const [versionsOf, setVersionsOf] = useState<ProjectRow | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
 
   const load = useCallback(() => {
@@ -42,16 +44,17 @@ function Projects() {
         <PanelBlock data-project={p.id} data-current={p.id === projectId || undefined} gap={6} key={p.id} padding={8}>
           <Flexbox align={'center'} gap={10} horizontal>
             <div style={{ background: '#fff', borderRadius: 6, flex: 'none', height: 64, overflow: 'hidden', width: 48 }}>
-              {p.thumb && <img alt="" loading="lazy" src={projectFileUrl(p.id, p.thumb)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
+              {p.thumb && <img alt="" loading="lazy" src={projectFileUrl(p.id, 'thumb.png', p.version)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
             </div>
             <Flexbox flex={1} gap={2} style={{ minWidth: 0 }}>
               <Text ellipsis weight={600}>{p.name}</Text>
-              <Text fontSize={12} type={'secondary'}>{t('proj.meta').replace('{n}', String(p.parts)).replace('{ago}', ago(p.updatedAt))}</Text>
+              <Text fontSize={12} type={'secondary'}>{t('proj.meta').replace('{n}', String(p.parts)).replace('{ago}', ago(p.updatedAt))} · v{p.version}</Text>
               {p.id === projectId && <Text fontSize={12} type={'success'}>{t('proj.current')}</Text>}
             </Flexbox>
             <Button data-testid={`open-${p.id}`} onClick={() => void studio.openProject(p.id)} size={'small'} variant={'primary'}>{t('proj.open')}</Button>
             <DropdownMenu
               items={[
+                { icon: History, key: 'versions', label: t('ver.history'), onClick: () => setVersionsOf(p) },
                 { icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(p) },
                 { type: 'divider' },
                 { danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setConfirming(p.id) },
@@ -70,6 +73,7 @@ function Projects() {
           )}
         </PanelBlock>
       ))}
+      <VersionsModal onClose={() => setVersionsOf(null)} project={versionsOf ? (items.find((x) => x.id === versionsOf.id) ?? versionsOf) : null} />
       <NameModal
         initial={renaming?.name ?? ''}
         onClose={() => setRenaming(null)}
