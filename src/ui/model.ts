@@ -51,9 +51,20 @@ export function splitLocal(name: string, source: RawImage): Model {
   return makeModel(name, source, r.parts, r.layout, r.owner, 'local');
 }
 
-export function rebuildFromLayout(m: Model, layout: Layout): Model {
+/**
+ * What a model is made of after its face, eye or mouth boxes are moved. A layered model (the Nano Banana 3 split, an imported set of
+ * layers) already has its own part pictures, so they are kept and only the rig is rebuilt around the new boxes. Re-splitting the
+ * flattened picture instead would throw those layers away and fill every hidden area by smearing edge pixels: vertical streaks.
+ */
+export function relayoutPlan(m: Pick<Model, 'mode' | 'notes' | 'owner' | 'parts' | 'source'>, layout: Layout): { layout: Layout; mode: SplitMode; notes: string[]; owner: Uint8Array | null; parts: Part[] } {
+  if (m.mode === 'layered') return { layout, mode: 'layered', notes: m.notes, owner: m.owner, parts: m.parts };
   const r = buildParts(m.source, layout);
-  return makeModel(m.name, m.source, r.parts, r.layout, r.owner, m.mode === 'ai' ? 'local' : m.mode);
+  return { layout: r.layout, mode: m.mode === 'ai' ? 'local' : m.mode, notes: [], owner: r.owner, parts: r.parts };
+}
+
+export function rebuildFromLayout(m: Model, layout: Layout): Model {
+  const plan = relayoutPlan(m, layout);
+  return makeModel(m.name, m.source, plan.parts, plan.layout, plan.owner, plan.mode, plan.notes);
 }
 
 export async function importLayered(files: File[]): Promise<Model> {
