@@ -91,7 +91,7 @@ export const CLOSEUPS = {
   },
   face: {
     crop: 'face',
-    prompt: 'the bare face only as a complete smooth oval: skin, blush, nose, chin and ears. No hair, no eyes, no eyebrows, no mouth, no neck accessories, no clothes; paint smooth skin where they were and complete the forehead and temples.',
+    prompt: 'the bare face only, keeping the exact face outline, width and proportions of the picture: skin, blush, nose, chin and ears. Do NOT widen or fatten the cheeks, do NOT round it into a bun or circle; where hair covered the cheeks or jaw, continue the visible jawline and a slim tapered chin naturally. No hair, no eyes, no eyebrows, no mouth, no neck accessories, no clothes; paint smooth skin where they were and complete the forehead and temples.',
   },
   mouth: { crop: 'face', prompt: 'only the closed mouth line. Nothing else.' },
   mouth_a: { crop: 'face', prompt: same("only the mouth, opened WIDE as if shouting 'ahh': a large open mouth with a visible pink tongue and upper teeth.") },
