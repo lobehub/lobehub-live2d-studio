@@ -417,8 +417,16 @@ export class Studio {
   /** Puts the layers of a split in progress on the stage, keeping the pose; the first one also fits the view. */
   applySplit = (split: { entries: { image: RawImage; name: string }[]; manifest: PartManifest }, first: boolean): void => {
     try {
-      // every assembly can change the canvas size and the extent of the drawing, so the view follows it until the person takes it over
-      this.setModel(layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest), first || !this.viewTouched, true, !first);
+      // The view is fitted once, on the first assembly. Later assemblies may change the canvas size (the image model answers at its own
+      // size) and the extent of the drawing; fitting again would make the character jump in size and position every time a layer lands.
+      // So the view is only compensated for the canvas size change, and the character stays where it is on the screen.
+      const prevW = this.snap.model?.canvas.width;
+      const next = layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest);
+      this.setModel(next, first, true, !first);
+      if (!first && prevW && next.canvas.width !== prevW) {
+        // screen = world * scale + translate: a world scaled by k keeps its place on screen when scale / k and the translate stay
+        this.view = { ...this.view, scale: this.view.scale * (prevW / next.canvas.width) };
+      }
     } catch (e) {
       this.say(`${t('failed')}: ${(e as Error).message}`);
     }
