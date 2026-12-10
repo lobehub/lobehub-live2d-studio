@@ -41,11 +41,11 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
         {image ? (
           <Flexbox gap={10}>
             <img alt="" data-testid="wb-image" src={proxied(image.url)} style={{ borderRadius: 8, maxHeight: 360, objectFit: 'contain', width: '100%' }} />
-            <Button block disabled={busy} icon={ScanFace} id="wb-use" loading={phase === 'loading'} onClick={() => void wb.rig(image)} variant={'primary'}>
-              {t('wb.useThis')}
-            </Button>
-            <Button block disabled={busy} icon={Wand2} id="wb-ai-split" onClick={() => onAiSplit(image.url)}>
+            <Button block disabled={busy} icon={Wand2} id="wb-ai-split" onClick={() => onAiSplit(image.url)} variant={'primary'}>
               {t('split.open')}
+            </Button>
+            <Button block disabled={busy} icon={ScanFace} id="wb-use" loading={phase === 'loading'} onClick={() => void wb.rig(image)} size={'small'} variant={'text'}>
+              {t('wb.useThis')}
             </Button>
             <Button block href={proxied(image.url)} icon={Download} target="_blank">
               {t('wb.download')}

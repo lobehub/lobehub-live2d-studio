@@ -4,6 +4,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'split.short': 'Nano Banana 3 拆件',
   'split.title': '用 Nano Banana 3 拆件',
   'split.intro': '让 Nano Banana 3 把这张图画成分层的透明图（头发、身体、手臂），脸、眼睛和嘴从原图里裁出。拆好后直接载入，可以动起来。',
   'split.tier.basic': '基础',
@@ -70,7 +71,7 @@ const zh: Dict = {
   'wb.generate': '生成原型图',
   'wb.regenerate': '重新生成',
   'wb.generating': '生成中…',
-  'wb.useThis': '用这张图拆件',
+  'wb.useThis': '快速拆件（本地，精度较低）',
   'wb.download': '下载',
   'wb.credit': '每次生成会扣一次你的 LobeHub 生图额度。',
   'wb.unreachable': '连不上 LobeHub，请稍后再试。',
@@ -129,7 +130,7 @@ const zh: Dict = {
   'group.body': '身体',
   layers: '部件图层',
   source: '输入 / 导出',
-  upload: '上传立绘 (PNG/JPG)',
+  upload: '上传立绘，本地快速拆件 (PNG/JPG)',
   sample2: '示例角色',
   importLayered: '导入分层 PNG / ZIP',
   inspector: '拆件结果 / 微调',
@@ -177,6 +178,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'split.short': 'Nano Banana 3 で分割',
   'split.title': 'Nano Banana 3 でパーツ分け',
   'split.intro': 'Nano Banana 3 に髪・体・腕を透明な分層画像として描かせ、顔・目・口は元の画像から切り出します。完成したらそのまま読み込まれ、動かせます。',
   'split.tier.basic': 'ベーシック',
@@ -244,7 +246,7 @@ const ja: Dict = {
   'wb.generate': 'プロトタイプを生成',
   'wb.regenerate': '再生成',
   'wb.generating': '生成中…',
-  'wb.useThis': 'この画像でパーツ分け',
+  'wb.useThis': '簡易分割（ローカル・精度低め）',
   'wb.download': 'ダウンロード',
   'wb.credit': '生成のたびに LobeHub の画像生成クレジットを 1 回分消費します。',
   'wb.unreachable': 'LobeHub に接続できません。後でもう一度お試しください。',
@@ -303,7 +305,7 @@ const ja: Dict = {
   'group.body': '体',
   layers: 'パーツレイヤー',
   source: '入力 / 書き出し',
-  upload: '立ち絵をアップロード',
+  upload: '立ち絵をアップロード（ローカル簡易分割）',
   sample2: 'サンプルキャラ',
   importLayered: '分割済み PNG / ZIP',
   inspector: 'パーツ分割 / 微調整',
@@ -326,6 +328,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'split.short': 'Nano Banana 3 split',
   'split.title': 'Split with Nano Banana 3',
   'split.intro': 'Nano Banana 3 draws the hair, body and arms as separate transparent layers; the face, eyes and mouth are cut from your picture. The result loads straight into the studio and can move.',
   'split.tier.basic': 'Basic',
@@ -393,7 +396,7 @@ const en: Dict = {
   'wb.generate': 'Generate prototype',
   'wb.regenerate': 'Regenerate',
   'wb.generating': 'Generating…',
-  'wb.useThis': 'Rig this image',
+  'wb.useThis': 'Quick split (local, lower accuracy)',
   'wb.download': 'Download',
   'wb.credit': 'Each generation uses one of your LobeHub image credits.',
   'wb.unreachable': 'Cannot reach LobeHub. Try again in a moment.',
@@ -452,7 +455,7 @@ const en: Dict = {
   'group.body': 'Body',
   layers: 'Part layers',
   source: 'Input / Export',
-  upload: 'Upload illustration (PNG/JPG)',
+  upload: 'Upload illustration, quick local split (PNG/JPG)',
   sample2: 'Sample character',
   importLayered: 'Import layered PNG / ZIP',
   inspector: 'Split result / adjust',

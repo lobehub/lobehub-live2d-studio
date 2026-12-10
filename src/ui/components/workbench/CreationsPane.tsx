@@ -1,5 +1,5 @@
 import { Button, Flexbox, Text } from '@lobehub/ui';
-import { Download, Trash2, Wand2 } from 'lucide-react';
+import { Download, ScanFace, Trash2, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { type Creation, deleteCreation, listCreations } from '../../../lib/lobehub.ts';
@@ -42,8 +42,8 @@ function Creations({ onAiSplit, onRig, refreshKey }: { onAiSplit: (c: Creation) 
           <Text ellipsis={{ rows: 2 }} fontSize={12} title={c.description}>{c.description}</Text>
           <Text fontSize={12} type={'secondary'}>{timeAgo(c.createdAt)}</Text>
           <Flexbox gap={4} horizontal>
-            <Button onClick={() => onRig(c)} size={'small'} style={{ flex: 1 }} variant={'primary'}>{t('wb.useThis')}</Button>
-            <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} title={t('split.open')} />
+            <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} style={{ flex: 1 }} variant={'primary'}>{t('split.short')}</Button>
+            <Button icon={ScanFace} onClick={() => onRig(c)} size={'small'} title={t('wb.useThis')} />
             <Button href={proxied(c.url)} icon={Download} size={'small'} target="_blank" title={t('wb.download')} />
             {confirming === c.batchId ? (
               <Button danger onClick={async () => { await deleteCreation(c.batchId).catch(() => undefined); setConfirming(null); load(); }} size={'small'}>{t('wb.confirmDelete')}</Button>
