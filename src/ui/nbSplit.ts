@@ -15,6 +15,7 @@ import {
   nearestRatio,
   opaqueShare,
   paddedSize,
+  scaleLayout,
   type Ratio,
   type Rect,
   unionRect,
@@ -233,6 +234,8 @@ export async function assembleSplit(ctx: SplitCtx, name: string, ids: SplitLayer
     canvas: { height: aiH, width: aiW },
     format: 'lobehub-live2d-studio/parts@1',
     name,
+    // the positions found in the picture itself, scaled to this canvas: they do not depend on which layers happen to be drawn yet
+    layout: scaleLayout(local.layout, k),
     parts: parts.map((p) => {
       const m = p.meta ?? metaOf(p.id);
       const pivot = p.meta?.pivot ?? (p.id === 'arm_l' || p.id === 'arm_r' ? shoulder(p) : undefined);

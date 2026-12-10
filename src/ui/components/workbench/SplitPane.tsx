@@ -1,5 +1,5 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { AlertTriangle, Check, Loader2, Pencil, RefreshCw, Sparkles, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Check, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
@@ -87,10 +87,11 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
   const readOnly = !!wb.readOnly;
   const perImage = imageCredits(wb.pricing, { inputImages: 1, resolution: '2K' });
   const pending = snap.layers.filter((l) => l.status === 'idle' || l.status === 'error').length;
+  const todo = snap.layers.filter((l) => l.status !== 'done').length;
   const running = snap.layers.filter((l) => l.status === 'running').length;
   const doneCount = snap.layers.filter((l) => l.status === 'done').length;
   const tier = TIERS.find((x) => x.id === snap.tierId)!;
-  const cost = perImage === undefined ? undefined : perImage * pending;
+  const cost = perImage === undefined ? undefined : perImage * todo;
 
   return (
     <Flexbox data-testid="split-session" gap={12}>
@@ -123,12 +124,15 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
 
           <PanelBlock gap={6} padding={10}>
             <Text data-testid="split-cost" fontSize={12}>
-              {pending === 0
+              {todo === 0
                 ? t('sp.allDone')
                 : cost === undefined
-                  ? t('sp.pendingNoPrice').replace('{n}', String(pending))
-                  : t('sp.pending').replace('{n}', String(pending)).replace('{usd}', formatUsd(cost)).replace('{credits}', formatCredits(cost))}
+                  ? t('sp.pendingNoPrice').replace('{n}', String(todo))
+                  : t('sp.pending').replace('{n}', String(todo)).replace('{usd}', formatUsd(cost)).replace('{credits}', formatCredits(cost))}
             </Text>
+            {running > 0 && (
+              <Button block data-testid="split-stop" icon={Square} onClick={() => session.stop()}>{t('sp.stop')}</Button>
+            )}
             <Button block disabled={pending === 0 || readOnly} icon={Sparkles} id="split-run" loading={running > 0} onClick={() => session.run()} variant={'primary'}>
               {running > 0 ? t('sp.running').replace('{done}', String(doneCount)).replace('{total}', String(snap.layers.length)) : t('sp.run').replace('{n}', String(pending))}
             </Button>

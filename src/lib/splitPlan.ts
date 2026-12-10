@@ -216,3 +216,9 @@ export const tierForLayers = (ids: string[]): Tier['id'] => {
   const std = new Set(TIERS.find((t) => t.id === 'standard')!.closeups as readonly string[]);
   return ids.some((id) => id in CLOSEUPS && !std.has(id)) ? 'fine' : ids.some((id) => id in CLOSEUPS) ? 'standard' : 'basic';
 };
+
+/** A layout (face, eyes, mouth and the drawing's extent) scaled from one canvas to another. */
+export const scaleLayout = <L extends { axisX: number; bounds: Rect; eyeL: Rect; eyeR: Rect; face: Rect; mouth: Rect; neckY: number }>(l: L, k: number): L => {
+  const box = (r: Rect): Rect => ({ h: r.h * k, w: r.w * k, x: r.x * k, y: r.y * k });
+  return { ...l, axisX: l.axisX * k, bounds: box(l.bounds), eyeL: box(l.eyeL), eyeR: box(l.eyeR), face: box(l.face), mouth: box(l.mouth), neckY: l.neckY * k };
+};
