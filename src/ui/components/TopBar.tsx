@@ -1,6 +1,6 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { ChevronDown, Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
+import { Check, ChevronDown, Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -26,7 +26,7 @@ export function TopBar() {
   return (
     <Flexbox className={styles.top} horizontal>
       <DropdownMenu
-        items={KEYS.map((k) => ({ checked: s.toggles[k], closeOnClick: false, key: k, label: t(k), onCheckedChange: (v: boolean) => studio.setToggle(k, v), type: 'checkbox' as const }))}
+        items={KEYS.map((k) => ({ closeOnClick: false, key: k, label: (<span aria-checked={s.toggles[k]} role="menuitemcheckbox" style={{ alignItems: 'center', display: 'flex', gap: 24, justifyContent: 'space-between', minWidth: 140 }}><span>{t(k)}</span><span style={{ display: 'inline-flex', width: 14 }}>{s.toggles[k] && <Check size={14} />}</span></span>), onClick: () => studio.setToggle(k, !s.toggles[k]) }))}
         placement={'bottomLeft'}
       >
         <Button data-testid="behaviors" shape={'round'} size={'small'} variant={'outline'}>
