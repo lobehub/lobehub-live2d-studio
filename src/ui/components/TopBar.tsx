@@ -1,6 +1,11 @@
 import { Button, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { RotateCcw } from 'lucide-react';
+import { Monitor, Moon, RotateCcw, Sun } from 'lucide-react';
+
+import type { ThemeMode } from '../themeMode.ts';
+
+const NEXT: Record<ThemeMode, ThemeMode> = { dark: 'system', light: 'dark', system: 'light' };
+const ICON = { dark: Moon, light: Sun, system: Monitor } as const;
 
 import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
@@ -23,6 +28,9 @@ export function TopBar() {
       <ToggleButton data-toggle="mesh" onClick={() => studio.setMesh(!s.mesh)} pressed={s.mesh} shape={'round'} size={'small'}>
         {t('mesh')}
       </ToggleButton>
+      <Button data-toggle="bg" icon={ICON[s.themeMode]} onClick={() => studio.setThemeMode(NEXT[s.themeMode])} shape={'round'} size={'small'} title={t('theme')} variant={'outline'}>
+        {t('theme')}: {t(`theme.${s.themeMode}`)}
+      </Button>
       <Button data-toggle="view" icon={RotateCcw} onClick={studio.fitView} shape={'round'} size={'small'} variant={'outline'}>
         {t('resetView')}
       </Button>
