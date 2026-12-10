@@ -1,7 +1,7 @@
 {
-  "label": "改动前基线（复跑校验）",
-  "commit": "f64e974",
-  "date": "2026-12-10T19:01:48.234Z",
+  "label": "T-15513 网格与转头",
+  "commit": "2ec8660",
+  "date": "2026-12-10T19:07:36.028Z",
   "scores": {
     "vsHD": 27,
     "vsMid": 59
@@ -15,8 +15,8 @@
     "motions": 5
   },
   "extra": {
-    "meshVertices": 9237,
-    "meshTriangles": 11878,
+    "meshVertices": 11573,
+    "meshTriangles": 14802,
     "deformerTypes": 10,
     "textures": 33,
     "warnings": 0,

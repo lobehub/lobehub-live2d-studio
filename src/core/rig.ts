@@ -58,29 +58,89 @@ const SWAY: SwayRule[] = [
   { re: /^(hip_pouch_ribbon_[lr]|ribbon_[lr]|ribbon_bow|strap_[lr])$/i, physics: 'ribbon', name: 'Ribbon / pouch', gain: 'ParamSkirtSway', stiffness: 55, damping: 3, inertia: 12, idle: 0.5, weightPower: 1.2, manual: '' },
 ];
 
-/** regular grid mesh over the texture; cells with no visible pixels are dropped */
+/**
+ * Grid lines along one axis, spaced by outline activity: `edge[i]` counts silhouette pixels in texture row/column i and
+ * `solid[i]` the opaque ones. Lines crowd where the outline runs (edge) and thin out inside flat fill and empty space,
+ * so a bend or squash has vertices where the contour is. Returns n + 1 increasing positions from 0 to `len`.
+ */
+function adaptiveLines(edge: Float32Array, solid: Float32Array, len: number, n: number): number[] {
+  const win = Math.max(1, Math.round(len / n / 2));
+  const sm = (a: Float32Array) => {
+    const o = new Float32Array(len);
+    for (let i = 0; i < len; i++) {
+      let t = 0;
+      let c = 0;
+      for (let j = Math.max(0, i - win); j <= Math.min(len - 1, i + win); j++) {
+        t += a[j];
+        c++;
+      }
+      o[i] = t / c;
+    }
+    return o;
+  };
+  const e = sm(edge);
+  const so = sm(solid);
+  let emax = 1e-6;
+  for (let i = 0; i < len; i++) emax = Math.max(emax, e[i]);
+  // weight: 3x denser at the outline than in the interior, and empty spans get only a trickle
+  const cum = new Float32Array(len + 1);
+  for (let i = 0; i < len; i++) {
+    const w = (so[i] > 0 ? 1 : 0.15) + 3 * (e[i] / emax);
+    cum[i + 1] = cum[i] + w;
+  }
+  const total = cum[len];
+  const lines = [0];
+  let j = 0;
+  for (let k = 1; k < n; k++) {
+    const target = (k / n) * total;
+    while (j < len && cum[j + 1] < target) j++;
+    const frac = (target - cum[j]) / Math.max(1e-6, cum[j + 1] - cum[j]);
+    // never closer than one pixel to the previous line
+    lines.push(Math.min(len - (n - k), Math.max(lines[k - 1] + 1, j + frac)));
+  }
+  lines.push(len);
+  return lines;
+}
+
+/** contour-adaptive grid mesh: same row/column topology as a regular grid, but the lines follow the silhouette; empty cells are dropped */
 export function buildMesh(part: Part): MeshData {
   const { width: w, height: h, data } = part.image;
-  const cols = Math.max(3, Math.min(28, Math.round(w / 22)));
-  const rows = Math.max(3, Math.min(28, Math.round(h / 22)));
+  const cols = Math.max(3, Math.min(32, Math.round(w / 20)));
+  const rows = Math.max(3, Math.min(32, Math.round(h / 20)));
+  const opaque = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && data[(y * w + x) * 4 + 3] > 8;
+  const exE = new Float32Array(w);
+  const exS = new Float32Array(w);
+  const eyE = new Float32Array(h);
+  const eyS = new Float32Array(h);
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      if (!opaque(x, y)) continue;
+      exS[x]++;
+      eyS[y]++;
+      if (!opaque(x - 1, y) || !opaque(x + 1, y) || !opaque(x, y - 1) || !opaque(x, y + 1)) {
+        exE[x]++;
+        eyE[y]++;
+      }
+    }
+  }
+  const xs = adaptiveLines(exE, exS, w, cols);
+  const ys = adaptiveLines(eyE, eyS, h, rows);
   const vertices: number[] = [];
   const uvs: number[] = [];
   for (let r = 0; r <= rows; r++) {
     for (let c = 0; c <= cols; c++) {
-      const u = (c / cols) * w;
-      const v = (r / rows) * h;
-      uvs.push(u, v);
-      vertices.push(part.x + u, part.y + v);
+      uvs.push(xs[c], ys[r]);
+      vertices.push(part.x + xs[c], part.y + ys[r]);
     }
   }
   const triangles: number[] = [];
   const stride = cols + 1;
   for (let r = 0; r < rows; r++) {
     for (let c = 0; c < cols; c++) {
-      const x0 = Math.floor((c / cols) * w);
-      const x1 = Math.min(w, Math.ceil(((c + 1) / cols) * w));
-      const y0 = Math.floor((r / rows) * h);
-      const y1 = Math.min(h, Math.ceil(((r + 1) / rows) * h));
+      const x0 = Math.floor(xs[c]);
+      const x1 = Math.min(w, Math.ceil(xs[c + 1]));
+      const y0 = Math.floor(ys[r]);
+      const y1 = Math.min(h, Math.ceil(ys[r + 1]));
       let visible = false;
       for (let y = y0; y < y1 && !visible; y++) {
         for (let x = x0; x < x1; x++) {
@@ -175,10 +235,10 @@ export function buildRig(parts: Part[], layout: Layout, canvas: { width: number;
         brow: hasBrows ? '' : 'ParamBrowY', masked: clippedByEyeball(id, parts), jelly: /highlight/i.test(id), part: id, pivot: { x: (u.x0 + u.x1) / 2, y: u.y0 + (u.y1 - u.y0) * 0.45 }, eyeW: u.x1 - u.x0, gazeGain,
       });
     } else if (role && role.kind === 'mouthBase') {
-      add(id, { id: `m_${id}`, type: 'mouthOpen', param: 'ParamMouthOpenY', part: 'mouth' });
+      add(id, { id: `m_${id}`, type: 'mouthOpen', param: 'ParamMouthOpenY', form: 'ParamMouthForm', part: 'mouth' });
     } else if (role && (role.kind === 'mouthOpen' || role.kind === 'mouthCavity' || role.kind === 'mouthA' || role.kind === 'mouthI' || role.kind === 'mouthTeeth' || role.kind === 'mouthPout' || role.kind === 'mouthSmile')) {
       const kind = role.kind === 'mouthCavity' ? 'cavity' : role.kind === 'mouthPout' ? 'o' : role.kind === 'mouthSmile' || role.kind === 'mouthI' ? 'smile' : 'open';
-      add(id, { id: `mv_${id}`, type: 'mouthVariant', param: 'ParamMouthOpenY', kind });
+      add(id, { id: `mv_${id}`, type: 'mouthVariant', param: 'ParamMouthOpenY', form: 'ParamMouthForm', kind });
     } else if (/^brow_/i.test(id)) {
       const cxp = p.x + p.image.width / 2;
       add(id, { id: `brow_${id}`, type: 'brow', y: 'ParamBrowY', angle: 'ParamBrowAngle', sign: cxp < layout.axisX ? 1 : -1 });

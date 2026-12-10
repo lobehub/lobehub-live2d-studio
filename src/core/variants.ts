@@ -11,6 +11,7 @@ export const VARIANT_IDS = ['eye_l_closed', 'eye_l_smile', 'eye_r_closed', 'eye_
 export type VariantId = (typeof VARIANT_IDS)[number];
 
 const c01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
+const ss = (t: number) => t * t * (3 - 2 * t);
 
 export type Side = 'L' | 'R';
 
@@ -97,7 +98,8 @@ export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
     const hasClosed = h(`eye_${p}_closed`);
     // a smile layer shows by itself; without one a wide smile reads as closed eyes
     const smile = hasSmile ? smileRaw : 0;
-    const ze = Math.max(open < 0.32 ? (0.32 - open) / 0.32 : 0, hasSmile ? 0 : c01((smileRaw - 0.55) / 0.3));
+    // the closed layer takes over only once the open eye has bent shut (narrow hand-over window) rather than cross-fading over a wide range
+    const ze = Math.max(c01((0.14 - open) / 0.08), hasSmile ? 0 : c01((smileRaw - 0.55) / 0.3));
     return { closed: hasClosed ? c01(ze) : 0, smile };
   };
   const L = side('L');
@@ -107,7 +109,7 @@ export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
   const funnel = c01(v.ParamMouthFunnel ?? 0);
   const pucker = c01(v.ParamMouthPucker ?? 0);
   const la = c01(Math.max((pucker - 0.3) * 2.2, (funnel - 0.42) * 2.1));
-  const da = c01((open - 0.06) * 6.5);
+  const da = ss(c01((open - 0.04) * 5));
   const hasOpen = anyOf('mouth_open', 'mouth_lip_open');
   const hasPout = anyOf('mouth_o', 'mouth_pout');
   const pout = hasPout ? da * la : 0;
@@ -115,10 +117,10 @@ export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
   const hasI = !!lc && lc.has('mouth_i');
   const rawOpen = hasOpen ? da * (1 - (hasPout ? la * 0.96 : 0)) : 0;
   // the wide 'ah' takes over from the medium mouth as it opens; the teeth 'ee' shows for a wide, half-open mouth
-  const aAmt = hasA ? c01((open - 0.6) * 4) * (1 - la) : 0;
+  const aAmt = hasA ? ss(c01((open - 0.55) * 3)) * (1 - la) : 0;
   const iAmt = hasI ? c01((form - 0.5) * 3) * c01((open - 0.1) * 8) * (1 - c01((open - 0.65) * 6)) * (1 - la) : 0;
   const openAmt = rawOpen * (1 - aAmt) * (1 - iAmt);
-  const sm = !lc || lc.has('mouth_smile') ? c01((form - 0.45) * 2.2) * (1 - Math.max(openAmt, pout, aAmt, iAmt)) : 0;
+  const sm = !lc || lc.has('mouth_smile') ? ss(c01((form - 0.4) * 2)) * (1 - Math.max(openAmt, pout, aAmt, iAmt)) : 0;
   const closedFade = hasOpen || hasPout || hasA ? c01(1 - (open - 0.04) * 7) : 1;
   return {
     closed: { L: L.closed, R: R.closed },
@@ -146,7 +148,7 @@ export function partAlpha(id: string, v: Values, vis: Visibility = visibility(v)
     // sparkles only show on an open eye: a smiling or closed eye must not get a ghost of them on top
     case 'eyeStarry': return vis.starry * Math.max(0, 1 - vis.closed[r.side] * 1.2) * (1 - vis.smile[r.side]);
     case 'eyeCrease': return Math.max(0.28, 1 - vis.closed[r.side] * 0.7) * (1 - vis.smile[r.side]);
-    case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side] * 1.15, vis.smile[r.side]));
+    case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side], vis.smile[r.side]));
     case 'mouthBase': return vis.mouthBase;
     case 'mouthOpen': return vis.mouthOpen;
     case 'mouthCavity': return vis.cavity;

@@ -12,6 +12,8 @@ export interface FrameCtx {
   deformerById: Map<string, Deformer>;
   S: number;
   axis: number;
+  faceCx: number;
+  faceCy: number;
   neckY: number;
   bottomY: number;
   hipY: number;
@@ -29,6 +31,8 @@ export function makeCtx(rig: Rig, v: Values, phys: Record<string, number> = {}, 
     deformerById: new Map(rig.deformers.map((d) => [d.id, d])),
     S: L.face.w,
     axis: L.axisX,
+    faceCx: L.face.x + L.face.w / 2,
+    faceCy: L.face.y + L.face.h / 2,
     neckY: L.neckY,
     bottomY: L.bounds.y + L.bounds.h,
     hipY: L.bounds.y + L.bounds.h * 0.85,
@@ -61,6 +65,11 @@ function applyDeformer(ctx: FrameCtx, d: Deformer, part: RigPart, x: number, y: 
       const o = Math.max(0.04, clamp01(v[d.param] ?? 1) * (1 - 0.35 * smile));
       const pivotY = d.pivot ? d.pivot.y : b.y + b.h * 0.45;
       out[1] = pivotY + (y - pivotY) * o;
+      if (d.pivot) {
+        // lids and lashes bend as they close: the middle sags below the corners (a ‿ curve) instead of staying a straight squash
+        const c = Math.min(1, Math.abs(x - d.pivot.x) / Math.max(1, (d.eyeW ?? b.w) / 2));
+        out[1] += (1 - o) * (1 - c * c) * (d.eyeW ?? b.w) * 0.025;
+      }
       const g = d.gazeGain ?? 1;
       const ew = d.eyeW ?? b.w;
       // with a stencil mask the eyeball clips the iris, so it can travel much further without leaving the eye
@@ -112,18 +121,27 @@ function applyDeformer(ctx: FrameCtx, d: Deformer, part: RigPart, x: number, y: 
       return;
     }
     case 'mouthOpen': {
+      // two parameters: open (vertical stretch) and form (corners widen and lift into a smile / drop into a frown); both continuous
       const m = clamp01(v[d.param] ?? 0);
+      const f = d.form ? Math.max(-1, Math.min(1, v[d.form] ?? 0.25)) - 0.25 : 0;
+      const cx = b.x + b.w / 2;
       const pivotY = b.y + b.h * 0.3;
+      const nx = Math.max(-1, Math.min(1, (x - cx) / Math.max(1, b.w / 2)));
       out[1] = pivotY + (y - pivotY) * (1 + m * 1.5);
-      out[0] = b.x + b.w / 2 + (x - (b.x + b.w / 2)) * (1 - m * 0.08);
+      out[1] -= f * nx * nx * b.h * 0.22 * (1 - m * 0.5);
+      out[0] = cx + (x - cx) * (1 - m * 0.08 + f * 0.12);
       return;
     }
     case 'mouthVariant': {
       const m = clamp01(v[d.param] ?? 0);
+      const f = d.form ? Math.max(-1, Math.min(1, v[d.form] ?? 0.25)) - 0.25 : 0;
+      const cx = b.x + b.w / 2;
       const pivotY = b.y + b.h * 0.15;
       // the cavity opens with the mouth from a thin slit (almost fully behind the lips) to full height
       const sy = d.kind === 'cavity' ? 0.35 + 0.75 * m : d.kind === 'open' ? 0.7 + 0.4 * m : d.kind === 'o' ? 0.9 + 0.15 * m : 1;
-      out[1] = pivotY + (y - pivotY) * sy;
+      const nx = Math.max(-1, Math.min(1, (x - cx) / Math.max(1, b.w / 2)));
+      out[1] = pivotY + (y - pivotY) * sy - f * nx * nx * b.h * 0.18 * (d.kind === 'o' ? 0.3 : 1);
+      out[0] = cx + (x - cx) * (1 + f * (d.kind === 'o' ? 0.03 : 0.1));
       return;
     }
     case 'hairSway': {
@@ -145,10 +163,17 @@ function applyDeformer(ctx: FrameCtx, d: Deformer, part: RigPart, x: number, y: 
       const ay = (v[d.paramY] ?? 0) / 30;
       const az = v[d.paramZ] ?? 0;
       const dep = part.depth;
-      let nx = x + ax * dep * 0.1 * S;
-      let ny = y - ay * dep * 0.06 * S;
-      // yaw also squeezes the face plane slightly
-      nx = axis + (nx - axis) * (1 - Math.abs(ax) * 0.03 * Math.max(0, dep));
+      // three-axis parallax per point: the nearer a point is to the face centre, the more it bulges out of the face plane,
+      // so one layer bends with the turn instead of sliding as a flat card (depth <= 0 parts keep their flat depth)
+      const r = Math.min(1.2, Math.hypot(x - ctx.faceCx, (y - ctx.faceCy) * 0.8) / (S * 0.6));
+      const pd = dep > 0 ? dep * (1 + 0.3 * (1 - r / 1.2)) : dep;
+      let nx = x + ax * pd * 0.1 * S;
+      let ny = y - ay * pd * 0.06 * S;
+      // yaw also squeezes the face plane slightly; pitch squeezes it vertically about the face centre
+      nx = axis + (nx - axis) * (1 - Math.abs(ax) * 0.03 * Math.max(0, pd));
+      if (dep > 0) ny = ctx.faceCy + (ny - ctx.faceCy) * (1 - Math.abs(ay) * 0.02 * pd);
+      // roll: points in front of the plane also slide sideways a little as the head tilts
+      nx += az * DEG * pd * 0.05 * S;
       rot(nx, ny, axis, ctx.neckY, az * (dep < 0 ? 0.7 : 1), out);
       return;
     }
