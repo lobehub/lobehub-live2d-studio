@@ -4,6 +4,13 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'wb.reference': '参考图（可选，图生图）',
+  'wb.reference.pick': '上传参考图',
+  'wb.reference.remove': '移除参考图',
+  'wb.reference.style': '参考画风',
+  'wb.reference.character': '参考角色',
+  'wb.reference.style.hint': '学它的画风、线条和上色，画你描述的新角色。',
+  'wb.reference.character.hint': '画图里这个角色，但改成适合拆件的姿势和白底。使用他人作品前请确认你有权使用。',
   'account.workspacesFailed': '无法读取工作区列表',
   'account.retry': '重试',
   'tab.split': '拆件',
@@ -247,6 +254,13 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'wb.reference': '参考画像（任意・画像から生成）',
+  'wb.reference.pick': '参考画像をアップロード',
+  'wb.reference.remove': '参考画像を外す',
+  'wb.reference.style': '画風を参考',
+  'wb.reference.character': 'キャラを参考',
+  'wb.reference.style.hint': '画風・線・塗りを真似て、説明した新しいキャラを描きます。',
+  'wb.reference.character.hint': '画像のキャラを、パーツ分けに向くポーズと白背景で描き直します。他人の作品を使う前に、使用権があることを確認してください。',
   'account.workspacesFailed': 'ワークスペース一覧を読み込めません',
   'account.retry': '再試行',
   'tab.split': '分割',
@@ -466,6 +480,13 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'wb.reference': 'Reference picture (optional, image-to-image)',
+  'wb.reference.pick': 'Upload a reference picture',
+  'wb.reference.remove': 'Remove the reference',
+  'wb.reference.style': 'Style',
+  'wb.reference.character': 'Character',
+  'wb.reference.style.hint': 'Copies its art style, line and colouring, and draws the new character you describe.',
+  'wb.reference.character.hint': 'Draws the character in the picture, redrawn in a pose that splits well on a white background. Make sure you have the right to use the artwork of others.',
   'account.workspacesFailed': 'Could not load your workspaces',
   'account.retry': 'Retry',
   'tab.split': 'Split',

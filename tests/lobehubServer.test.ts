@@ -210,3 +210,16 @@ describe('upload to LobeHub files', () => {
     await expect(uploadToLobehub({ ...base, bytes: new ArrayBuffer(MAX_UPLOAD_BYTES + 1), contentType: 'image/png' }, nofetch)).rejects.toThrow('4 MB');
   });
 });
+
+describe('reference picture in the prototype prompt', () => {
+  it('adds nothing without a reference, and keeps the description readable with one', () => {
+    expect(buildPrototypePrompt('a witch')).not.toMatch(/attached picture/);
+    for (const mode of ['style', 'character'] as const) {
+      const p = buildPrototypePrompt('a witch', mode);
+      expect(p).toMatch(/attached picture/);
+      expect(descriptionFromPrompt(p)).toBe('a witch');
+    }
+    expect(buildPrototypePrompt('x', 'style')).toMatch(/style reference only/);
+    expect(buildPrototypePrompt('x', 'character')).toMatch(/keep her face/);
+  });
+});
