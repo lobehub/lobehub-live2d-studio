@@ -51,10 +51,10 @@ function ParamsTab() {
   const [closed, setClosed] = useState<Set<string>>(new Set());
   return (
     <Flexbox gap={8}>
-      <Flexbox align={'center'} horizontal justify={'space-between'} style={{ paddingInline: 4 }}>
+      <PanelBlock align={'center'} horizontal justify={'space-between'} padding={'6px 8px 6px 12px'}>
         <Text fontSize={12} type={'secondary'}>{t('dblReset')}</Text>
         <Button icon={RotateCcw} id="btn-reset" onClick={studio.resetParams} size={'small'}>{t('reset')}</Button>
-      </Flexbox>
+      </PanelBlock>
       {GROUPS.map((g) => {
         const defs = PARAMS.filter((p) => p.group === g);
         if (!defs.length) return null;
