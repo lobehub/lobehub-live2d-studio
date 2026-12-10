@@ -1,6 +1,6 @@
-import { Button, Flexbox } from '@lobehub/ui';
+import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
+import { ChevronDown, Monitor, Moon, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -21,17 +21,18 @@ export function TopBar() {
   const account = useAccount();
   const [naming, setNaming] = useState(false);
   const canSave = !!s.model && !!account.user && !account.readOnly;
-  const toggle = (key: 'follow' | 'blink' | 'breath' | 'physics', label: string) => (
-    <ToggleButton data-toggle={key} key={key} onClick={() => studio.setToggle(key, !s.toggles[key])} pressed={s.toggles[key]} shape={'round'} size={'small'}>
-      {label}
-    </ToggleButton>
-  );
+  const KEYS = ['follow', 'blink', 'breath', 'physics'] as const;
+  const on = KEYS.filter((k) => s.toggles[k]).length;
   return (
     <Flexbox className={styles.top} horizontal>
-      {toggle('follow', t('follow'))}
-      {toggle('blink', t('blink'))}
-      {toggle('breath', t('breath'))}
-      {toggle('physics', t('physics'))}
+      <DropdownMenu
+        items={KEYS.map((k) => ({ checked: s.toggles[k], closeOnClick: false, key: k, label: t(k), onCheckedChange: (v: boolean) => studio.setToggle(k, v), type: 'checkbox' as const }))}
+        placement={'bottomLeft'}
+      >
+        <Button data-testid="behaviors" shape={'round'} size={'small'} variant={'outline'}>
+          {t('behaviors')} {on}/{KEYS.length} <ChevronDown size={12} />
+        </Button>
+      </DropdownMenu>
       <ToggleButton data-toggle="mesh" onClick={() => studio.setMesh(!s.mesh)} pressed={s.mesh} shape={'round'} size={'small'}>
         {t('mesh')}
       </ToggleButton>
