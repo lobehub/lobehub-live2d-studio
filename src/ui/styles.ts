@@ -33,9 +33,10 @@ export const styles = createStaticStyles(({ css, cssVar }) => ({
     position: absolute;
     inset-block: 12px;
     inset-inline-start: 12px;
-    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
     width: 288px;
-    scrollbar-width: none;
 
     &::-webkit-scrollbar {
       display: none;

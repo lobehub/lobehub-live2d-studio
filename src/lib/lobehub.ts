@@ -1,4 +1,5 @@
 import type { ModelPricing } from './imageCost.ts';
+import { getWorkspaceHeaders, type Workspace } from './workspace.ts';
 import superjson from 'superjson';
 
 export interface LobehubUser {
@@ -38,12 +39,14 @@ export async function signOut(): Promise<void> {
 /** tRPC wire format (batched, superjson), without pulling in the whole client. */
 export const encodeTrpcInput = (input: unknown): string => JSON.stringify({ 0: superjson.serialize(input) });
 
-export async function trpc<T>(path: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
+/** `personal` makes the call outside any workspace (the list of workspaces belongs to the account, not to one of them). */
+export async function trpc<T>(path: string, input: unknown, kind: 'query' | 'mutation', opts: { personal?: boolean } = {}): Promise<T> {
   const base = `/api/trpc/lambda/${path}?batch=1`;
+  const space = opts.personal ? {} : getWorkspaceHeaders();
   const res =
     kind === 'query'
-      ? await fetch(`${base}&input=${encodeURIComponent(encodeTrpcInput(input))}`, { credentials: 'same-origin' })
-      : await fetch(base, { body: encodeTrpcInput(input), credentials: 'same-origin', headers: { 'content-type': 'application/json' }, method: 'POST' });
+      ? await fetch(`${base}&input=${encodeURIComponent(encodeTrpcInput(input))}`, { credentials: 'same-origin', headers: space })
+      : await fetch(base, { body: encodeTrpcInput(input), credentials: 'same-origin', headers: { 'content-type': 'application/json', ...space }, method: 'POST' });
   if (res.status === 401) throw new NotSignedInError();
   const body = (await res.json().catch(() => null)) as { error?: unknown }[] | { error?: unknown } | null;
   const item = Array.isArray(body) ? body[0] : body;
@@ -97,7 +100,7 @@ export const createImageTopic = (): Promise<string> => trpc<string>('generationT
 
 /** Stores a picture in the signed-in LobeHub account (through our server) and returns a link image models can use as a reference. */
 export async function uploadReference(blob: Blob, fileName: string): Promise<string> {
-  const res = await fetch('/api/upload', { body: blob, credentials: 'same-origin', headers: { 'content-type': blob.type, 'x-file-name': encodeURIComponent(fileName) }, method: 'POST' });
+  const res = await fetch('/api/upload', { body: blob, credentials: 'same-origin', headers: { 'content-type': blob.type, 'x-file-name': encodeURIComponent(fileName), ...getWorkspaceHeaders() }, method: 'POST' });
   const body = (await res.json().catch(() => null)) as { error?: string; url?: string } | null;
   if (res.status === 401) throw new NotSignedInError();
   if (!res.ok || !body?.url) throw new Error(body?.error ?? `upload failed (${res.status})`);
@@ -222,3 +225,6 @@ export async function fetchImagePricing(): Promise<ModelPricing | null> {
   const found = state.enabledAiModels?.find((m) => m.id === DEFAULT_MODEL.model && m.providerId === DEFAULT_MODEL.provider);
   return found?.pricing ?? null;
 }
+
+/** The workspaces this account belongs to, from LobeHub itself. */
+export const fetchWorkspaces = (): Promise<Workspace[]> => trpc<Workspace[]>('workspace.list', undefined, 'query', { personal: true });

@@ -1,4 +1,4 @@
-import { Button, Flexbox, Segmented, Tabs, Tag, Text } from '@lobehub/ui';
+import { Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
 import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Lightbulb, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
 import { useRef, useState } from 'react';
@@ -6,24 +6,19 @@ import { useRef, useState } from 'react';
 import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
+import { AccountMenu } from './AccountMenu.tsx';
 import { AiSplitModal } from './workbench/AiSplitModal.tsx';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import { IdeasPane } from './workbench/IdeasPane.tsx';
 import { useWorkbench } from './workbench/useWorkbench.ts';
 
 import { EXPRESSIONS, MOTION_DURATION, type ExpressionId, type MotionId } from '../../core/controller.ts';
-import type { Lang } from '../i18n.ts';
 import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
 import { styles } from '../styles.ts';
 
 const REPO_URL = 'https://github.com/lobehub/lobehub-live2d-studio';
 
-const LANGS: { label: string; value: Lang }[] = [
-  { label: '中文', value: 'zh' },
-  { label: '日本語', value: 'ja' },
-  { label: 'English', value: 'en' },
-];
 
 function Section({ children, title }: { children: React.ReactNode; title: string }) {
   return (
@@ -58,6 +53,7 @@ export function LeftPanel() {
 
   return (
     <Flexbox className={styles.left} gap={8}>
+      <Flexbox gap={8} style={{ flex: 1, minHeight: 0, overflowY: 'auto', scrollbarWidth: 'none' }}>
       <PanelBlock align={'center'} horizontal justify={'space-between'} padding={12}>
         <Text fontSize={16} style={{ whiteSpace: 'nowrap' }} weight={600}>
           {t('title')}
@@ -182,7 +178,6 @@ export function LeftPanel() {
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 
       <AiSplitModal onClose={() => setAiSource(undefined)} source={aiSource ?? null} wb={wb} />
-      <Segmented block id="lang" onChange={(v) => studio.setLanguage(v as Lang)} options={LANGS} size={'small'} value={s.lang} />
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
           {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')}
@@ -194,6 +189,10 @@ export function LeftPanel() {
           <Text fontSize={12} type={'secondary'}>{t('unsaved.note')}</Text>
         </Flexbox>
       )}
+      </Flexbox>
+      <PanelBlock padding={4}>
+        <AccountMenu />
+      </PanelBlock>
     </Flexbox>
   );
 }
