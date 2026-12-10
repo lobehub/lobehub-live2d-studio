@@ -1,0 +1,381 @@
+{
+  "format": "lobehub-live2d-studio/parts@1",
+  "canvas": {
+    "width": 1664,
+    "height": 2432
+  },
+  "parts": [
+    {
+      "id": "back_hair",
+      "file": "back_hair.png",
+      "x": 259,
+      "y": 4,
+      "z": 1,
+      "name": "Back Hair",
+      "nameZh": "后发",
+      "group": "hair"
+    },
+    {
+      "id": "back_hair_low",
+      "file": "back_hair_low.png",
+      "x": 51,
+      "y": 943,
+      "z": 1,
+      "name": "Back Hair Tips",
+      "nameZh": "后发发梢",
+      "group": "hair"
+    },
+    {
+      "id": "twintail_l",
+      "file": "twintail_l.png",
+      "x": 380,
+      "y": 133,
+      "z": 2,
+      "name": "Left Twin Tail",
+      "nameZh": "左双马尾",
+      "group": "hair"
+    },
+    {
+      "id": "twintail_l_low",
+      "file": "twintail_l_low.png",
+      "x": 51,
+      "y": 522,
+      "z": 2,
+      "name": "Left Twin Tail Tip",
+      "nameZh": "左双马尾发梢",
+      "group": "hair"
+    },
+    {
+      "id": "twintail_r",
+      "file": "twintail_r.png",
+      "x": 1138,
+      "y": 158,
+      "z": 2,
+      "name": "Right Twin Tail",
+      "nameZh": "右双马尾",
+      "group": "hair"
+    },
+    {
+      "id": "twintail_r_low",
+      "file": "twintail_r_low.png",
+      "x": 1112,
+      "y": 522,
+      "z": 2,
+      "name": "Right Twin Tail Tip",
+      "nameZh": "右双马尾发梢",
+      "group": "hair"
+    },
+    {
+      "id": "body",
+      "file": "body.png",
+      "x": 447,
+      "y": 691,
+      "z": 3,
+      "name": "Torso & Legs",
+      "nameZh": "躯干与双腿",
+      "group": "body"
+    },
+    {
+      "id": "skirt",
+      "file": "skirt.png",
+      "x": 455,
+      "y": 1260,
+      "z": 4,
+      "name": "Skirt",
+      "nameZh": "裙子",
+      "group": "body"
+    },
+    {
+      "id": "arm_l",
+      "file": "arm_l.png",
+      "x": 101,
+      "y": 722,
+      "z": 4.5,
+      "name": "Left Arm",
+      "nameZh": "左臂",
+      "group": "body",
+      "pivot": [
+        567.2,
+        803.12
+      ]
+    },
+    {
+      "id": "arm_r",
+      "file": "arm_r.png",
+      "x": 1092,
+      "y": 717,
+      "z": 4.5,
+      "name": "Right Arm",
+      "nameZh": "右臂",
+      "group": "body",
+      "pivot": [
+        1143.3,
+        798.24
+      ]
+    },
+    {
+      "id": "ribbon_bow",
+      "file": "ribbon_bow.png",
+      "x": 672,
+      "y": 969,
+      "z": 5,
+      "name": "Bow & Heart Brooch",
+      "nameZh": "领结与爱心胸针",
+      "group": "accessory"
+    },
+    {
+      "id": "face",
+      "file": "face.png",
+      "x": 612,
+      "y": 382,
+      "z": 7,
+      "name": "Face Base",
+      "nameZh": "脸底",
+      "group": "head"
+    },
+    {
+      "id": "mouth",
+      "file": "mouth.png",
+      "x": 813,
+      "y": 764,
+      "z": 9,
+      "name": "Mouth",
+      "nameZh": "嘴",
+      "group": "face"
+    },
+    {
+      "id": "front_hair",
+      "file": "front_hair.png",
+      "x": 506,
+      "y": 2,
+      "z": 11,
+      "name": "Front Hair & Crown",
+      "nameZh": "前发与头顶",
+      "group": "hair"
+    },
+    {
+      "id": "eye_l_sclera",
+      "file": "eye_l_sclera.png",
+      "x": 674,
+      "y": 597,
+      "z": 9,
+      "name": "Left Eyeball",
+      "nameZh": "左眼球",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_sclera",
+      "file": "eye_r_sclera.png",
+      "x": 929,
+      "y": 604,
+      "z": 9,
+      "name": "Right Eyeball",
+      "nameZh": "右眼球",
+      "group": "face"
+    },
+    {
+      "id": "eye_l_iris",
+      "file": "eye_l_iris.png",
+      "x": 702,
+      "y": 589,
+      "z": 9.1,
+      "name": "Left Iris",
+      "nameZh": "左虹膜",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_iris",
+      "file": "eye_r_iris.png",
+      "x": 937,
+      "y": 595,
+      "z": 9.1,
+      "name": "Right Iris",
+      "nameZh": "右虹膜",
+      "group": "face"
+    },
+    {
+      "id": "eye_l_highlight",
+      "file": "eye_l_highlight.png",
+      "x": 733,
+      "y": 601,
+      "z": 9.2,
+      "name": "Left Eye Highlight",
+      "nameZh": "左眼睛高光",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_highlight",
+      "file": "eye_r_highlight.png",
+      "x": 961,
+      "y": 608,
+      "z": 9.2,
+      "name": "Right Eye Highlight",
+      "nameZh": "右眼睛高光",
+      "group": "face"
+    },
+    {
+      "id": "eye_l_lashes",
+      "file": "eye_l_lashes.png",
+      "x": 656,
+      "y": 575,
+      "z": 9.3,
+      "name": "Left Lashes & Lid",
+      "nameZh": "左睫毛与眼睑",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_lashes",
+      "file": "eye_r_lashes.png",
+      "x": 917,
+      "y": 582,
+      "z": 9.3,
+      "name": "Right Lashes & Lid",
+      "nameZh": "右睫毛与眼睑",
+      "group": "face"
+    },
+    {
+      "id": "eye_l_closed",
+      "file": "eye_l_closed.png",
+      "x": 622,
+      "y": 550,
+      "z": 10,
+      "name": "Left Closed Eye",
+      "nameZh": "左闭眼",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_closed",
+      "file": "eye_r_closed.png",
+      "x": 882,
+      "y": 557,
+      "z": 10,
+      "name": "Right Closed Eye",
+      "nameZh": "右闭眼",
+      "group": "face"
+    },
+    {
+      "id": "eye_l_smile",
+      "file": "eye_l_smile.png",
+      "x": 622,
+      "y": 550,
+      "z": 10,
+      "name": "Left Smiling Eye",
+      "nameZh": "左笑眼",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_smile",
+      "file": "eye_r_smile.png",
+      "x": 882,
+      "y": 557,
+      "z": 10,
+      "name": "Right Smiling Eye",
+      "nameZh": "右笑眼",
+      "group": "face"
+    },
+    {
+      "id": "eye_l_starry",
+      "file": "eye_l_starry.png",
+      "x": 622,
+      "y": 550,
+      "z": 10,
+      "name": "Left Starry Eye",
+      "nameZh": "左星星眼",
+      "group": "face"
+    },
+    {
+      "id": "eye_r_starry",
+      "file": "eye_r_starry.png",
+      "x": 882,
+      "y": 557,
+      "z": 10,
+      "name": "Right Starry Eye",
+      "nameZh": "右星星眼",
+      "group": "face"
+    },
+    {
+      "id": "mouth_open",
+      "file": "mouth_open.png",
+      "x": 764,
+      "y": 710,
+      "z": 10,
+      "name": "Mouth Open",
+      "nameZh": "张嘴",
+      "group": "face"
+    },
+    {
+      "id": "mouth_a",
+      "file": "mouth_a.png",
+      "x": 764,
+      "y": 710,
+      "z": 10,
+      "name": "Mouth Ah",
+      "nameZh": "大张嘴",
+      "group": "face"
+    },
+    {
+      "id": "mouth_i",
+      "file": "mouth_i.png",
+      "x": 764,
+      "y": 710,
+      "z": 10,
+      "name": "Mouth Ee",
+      "nameZh": "龇牙嘴",
+      "group": "face"
+    },
+    {
+      "id": "mouth_o",
+      "file": "mouth_o.png",
+      "x": 764,
+      "y": 710,
+      "z": 10,
+      "name": "Mouth O",
+      "nameZh": "圆口",
+      "group": "face"
+    },
+    {
+      "id": "mouth_smile",
+      "file": "mouth_smile.png",
+      "x": 764,
+      "y": 710,
+      "z": 10,
+      "name": "Mouth Smile",
+      "nameZh": "微笑嘴",
+      "group": "face"
+    }
+  ],
+  "layout": {
+    "bounds": {
+      "x": 51,
+      "y": 2,
+      "w": 1591,
+      "h": 2430
+    },
+    "axisX": 855,
+    "face": {
+      "x": 612,
+      "y": 382,
+      "w": 486,
+      "h": 458
+    },
+    "eyeL": {
+      "x": 656,
+      "y": 575,
+      "w": 137,
+      "h": 94
+    },
+    "eyeR": {
+      "x": 917,
+      "y": 582,
+      "w": 136,
+      "h": 93
+    },
+    "mouth": {
+      "x": 813,
+      "y": 764,
+      "w": 77,
+      "h": 23
+    },
+    "neckY": 840
+  }
+}

@@ -1,0 +1,153 @@
+import type { Values } from './params.ts';
+
+/**
+ * Parameter-driven visibility of alternative face layers (closed / smiling / starry eyes, mouth shapes).
+ * Layer roles are recognised from part ids, so both the generator's own parts (`eye_l_closed`, `mouth_open` …)
+ * and fine-grained Live2D layer sets (`eye_L_sclera`, `eye_R_closed`, `mouth_lip_open`, `mouth_pout` …) work.
+ * A base layer only fades out when the layer that replaces it exists in the rig.
+ */
+
+export const VARIANT_IDS = ['eye_l_closed', 'eye_l_smile', 'eye_r_closed', 'eye_r_smile', 'mouth_open', 'mouth_o', 'mouth_smile'] as const;
+export type VariantId = (typeof VARIANT_IDS)[number];
+
+const c01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
+
+export type Side = 'L' | 'R';
+
+export type FaceRole =
+  | { kind: 'eyeBase'; side: Side }
+  | { kind: 'eyeClosed'; side: Side }
+  | { kind: 'eyeSmile'; side: Side }
+  | { kind: 'eyeStarry'; side: Side }
+  | { kind: 'eyeCrease'; side: Side }
+  | { kind: 'mouthBase' }
+  | { kind: 'mouthOpen' }
+  | { kind: 'mouthA' }
+  | { kind: 'mouthI' }
+  | { kind: 'mouthTeeth' }
+  | { kind: 'mouthPout' }
+  | { kind: 'mouthSmile' };
+
+/** which face-layer role a part id plays (null = not a swappable face layer) */
+export function faceRole(id: string): FaceRole | null {
+  const m = /^eye_([lr])(?:_(.+))?$/i.exec(id);
+  if (m) {
+    const side = m[1].toUpperCase() as Side;
+    const what = (m[2] ?? '').toLowerCase();
+    if (what === 'closed') return { kind: 'eyeClosed', side };
+    if (what === 'smile') return { kind: 'eyeSmile', side };
+    if (what === 'starry') return { kind: 'eyeStarry', side };
+    if (what === 'crease') return { kind: 'eyeCrease', side };
+    return { kind: 'eyeBase', side }; // eye_l, eye_L_sclera, iris, highlight_*, lashes_*
+  }
+  switch (id.toLowerCase()) {
+    case 'mouth':
+    case 'mouth_closed': return { kind: 'mouthBase' };
+    case 'mouth_open':
+    case 'mouth_lip_open':
+    case 'mouth_cavity':
+    case 'mouth_tongue': return { kind: 'mouthOpen' };
+    case 'mouth_teeth': return { kind: 'mouthTeeth' };
+    case 'mouth_a': return { kind: 'mouthA' };
+    case 'mouth_i': return { kind: 'mouthI' };
+    case 'mouth_o':
+    case 'mouth_pout': return { kind: 'mouthPout' };
+    case 'mouth_smile': return { kind: 'mouthSmile' };
+  }
+  return null;
+}
+
+export const isVariant = (id: string): boolean => {
+  const r = faceRole(id);
+  return !!r && r.kind !== 'eyeBase' && r.kind !== 'mouthBase' && id !== 'eye_l' && id !== 'eye_r';
+};
+
+export interface Visibility {
+  /** closedness per eye (0 open … 1 closed) */
+  closed: Record<Side, number>;
+  smile: Record<Side, number>;
+  starry: number;
+  /** open-mouth layers (shown when the mouth opens without a rounded shape) */
+  mouthOpen: number;
+  /** wide-open 'ah' and teeth 'ee' mouths */
+  mouthA: number;
+  mouthI: number;
+  /** rounded 'o' / pout layers */
+  mouthPout: number;
+  mouthSmile: number;
+  mouthBase: number;
+  teeth: number;
+  has: ReadonlySet<string> | undefined;
+}
+
+/** compute the per-frame layer visibility; `has` = ids of the parts that exist in the rig */
+export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
+  const lc = has ? new Set([...has].map((i) => i.toLowerCase())) : null;
+  const h = (id: string) => !lc || lc.has(id);
+  const anyOf = (...ids: string[]) => !lc || ids.some((i) => lc.has(i));
+  const side = (s: Side) => {
+    const p = s.toLowerCase();
+    const open = v[`ParamEye${s}Open`] ?? 1;
+    const smileRaw = c01(v[`ParamEye${s}Smile`] ?? 0);
+    const hasSmile = h(`eye_${p}_smile`);
+    const hasClosed = h(`eye_${p}_closed`);
+    // a smile layer shows by itself; without one a wide smile reads as closed eyes
+    const smile = hasSmile ? smileRaw : 0;
+    const ze = Math.max(open < 0.32 ? (0.32 - open) / 0.32 : 0, hasSmile ? 0 : c01((smileRaw - 0.55) / 0.3));
+    return { closed: hasClosed ? c01(ze) : 0, smile };
+  };
+  const L = side('L');
+  const R = side('R');
+  const open = c01(v.ParamMouthOpenY ?? 0);
+  const form = v.ParamMouthForm ?? 0.25;
+  const funnel = c01(v.ParamMouthFunnel ?? 0);
+  const pucker = c01(v.ParamMouthPucker ?? 0);
+  const la = c01(Math.max((pucker - 0.3) * 2.2, (funnel - 0.42) * 2.1));
+  const da = c01((open - 0.06) * 6.5);
+  const hasOpen = anyOf('mouth_open', 'mouth_lip_open');
+  const hasPout = anyOf('mouth_o', 'mouth_pout');
+  const pout = hasPout ? da * la : 0;
+  const hasA = !!lc && lc.has('mouth_a'); // only when the rig really has them
+  const hasI = !!lc && lc.has('mouth_i');
+  const rawOpen = hasOpen ? da * (1 - (hasPout ? la * 0.96 : 0)) : 0;
+  // the wide 'ah' takes over from the medium mouth as it opens; the teeth 'ee' shows for a wide, half-open mouth
+  const aAmt = hasA ? c01((open - 0.6) * 4) * (1 - la) : 0;
+  const iAmt = hasI ? c01((form - 0.5) * 3) * c01((open - 0.1) * 8) * (1 - c01((open - 0.65) * 6)) * (1 - la) : 0;
+  const openAmt = rawOpen * (1 - aAmt) * (1 - iAmt);
+  const sm = !lc || lc.has('mouth_smile') ? c01((form - 0.45) * 2.2) * (1 - Math.max(openAmt, pout, aAmt, iAmt)) : 0;
+  const closedFade = hasOpen || hasPout || hasA ? c01(1 - (open - 0.04) * 7) : 1;
+  return {
+    closed: { L: L.closed, R: R.closed },
+    smile: { L: L.smile, R: R.smile },
+    starry: c01(v.ParamEyeStarry ?? 0),
+    mouthOpen: openAmt,
+    mouthA: aAmt,
+    mouthI: iAmt,
+    mouthPout: pout,
+    mouthSmile: sm,
+    mouthBase: closedFade * (1 - sm),
+    teeth: Math.max(0.18, 1 - pucker * 0.65 - funnel * 0.35),
+    has,
+  };
+}
+
+/** opacity of a part for the given parameter values */
+export function partAlpha(id: string, v: Values, vis: Visibility = visibility(v)): number {
+  const r = faceRole(id);
+  if (!r) return 1;
+  switch (r.kind) {
+    case 'eyeClosed': return vis.closed[r.side] * (1 - vis.smile[r.side]);
+    case 'eyeSmile': return vis.smile[r.side];
+    // sparkles only show on an open eye: a smiling or closed eye must not get a ghost of them on top
+    case 'eyeStarry': return vis.starry * Math.max(0, 1 - vis.closed[r.side] * 1.2) * (1 - vis.smile[r.side]);
+    case 'eyeCrease': return Math.max(0.28, 1 - vis.closed[r.side] * 0.7) * (1 - vis.smile[r.side]);
+    case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side] * 1.15, vis.smile[r.side]));
+    case 'mouthBase': return vis.mouthBase;
+    case 'mouthOpen': return vis.mouthOpen;
+    case 'mouthA': return vis.mouthA;
+    case 'mouthI': return vis.mouthI;
+    case 'mouthTeeth': return vis.mouthOpen * vis.teeth;
+    case 'mouthPout': return vis.mouthPout;
+    case 'mouthSmile': return vis.mouthSmile;
+  }
+}

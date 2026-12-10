@@ -1,0 +1,56 @@
+import { Block, Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
+import { Download, RefreshCw, ScanFace, Sparkles } from 'lucide-react';
+
+import { DEFAULT_MODEL } from '../../../lib/lobehub.ts';
+import { t } from '../../i18n.ts';
+import { Gate } from './Gate.tsx';
+import type { Workbench } from './useWorkbench.ts';
+
+const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
+
+export function GeneratePane({ wb }: { wb: Workbench }) {
+  const { busy, description, error, image, phase, quality, ratio, status } = wb;
+  return (
+    <Gate wb={wb}>
+      <Flexbox gap={6}>
+        <Text weight={600}>{t('wb.prompt')}</Text>
+        <TextArea autoSize={{ maxRows: 8, minRows: 4 }} id="wb-prompt" onChange={(e) => wb.setDescription(e.target.value)} value={description} />
+        <Text fontSize={12} type={'secondary'}>{t('wb.promptHint')}</Text>
+      </Flexbox>
+      <Flexbox gap={4}>
+        <Text fontSize={12} type={'secondary'}>{t('wb.ratio')}</Text>
+        <Segmented block onChange={(v) => wb.setRatio(v as string)} options={['3:4', '2:3', '1:1']} size={'small'} value={ratio} />
+      </Flexbox>
+      <Flexbox gap={4}>
+        <Text fontSize={12} type={'secondary'}>{t('wb.quality')}</Text>
+        <Segmented block onChange={(v) => wb.setQuality(v as '1K' | '2K')} options={['1K', '2K']} size={'small'} value={quality} />
+      </Flexbox>
+      <Flexbox align={'center'} gap={8} horizontal justify={'space-between'}>
+        <Text fontSize={12} type={'secondary'}>{t('wb.model')}</Text>
+        <Tag data-model={DEFAULT_MODEL.model} icon={<Sparkles size={12} />}>Nano Banana 3</Tag>
+      </Flexbox>
+      <Button block disabled={!description.trim() || busy} icon={image ? RefreshCw : Sparkles} id="wb-generate" loading={phase === 'generating'} onClick={() => void wb.run()} variant={'primary'}>
+        {phase === 'generating' ? t('wb.generating') : image ? t('wb.regenerate') : t('wb.generate')}
+      </Button>
+      <Text fontSize={12} type={'secondary'}>{t('wb.credit')}</Text>
+      {phase === 'generating' && status && <Text className="mono" fontSize={12} type={'secondary'}>{status}</Text>}
+      {phase === 'error' && <Text data-testid="wb-error" type={'danger'}>{error}</Text>}
+      <Block gap={10} padding={10} variant={'filled'}>
+        <Text fontSize={12} type={'secondary'} weight={600}>{t('wb.result')}</Text>
+        {image ? (
+          <Flexbox gap={10}>
+            <img alt="" data-testid="wb-image" src={proxied(image.url)} style={{ borderRadius: 8, maxHeight: 360, objectFit: 'contain', width: '100%' }} />
+            <Button block disabled={busy} icon={ScanFace} id="wb-use" loading={phase === 'loading'} onClick={() => void wb.rig(image)} variant={'primary'}>
+              {t('wb.useThis')}
+            </Button>
+            <Button block href={proxied(image.url)} icon={Download} target="_blank">
+              {t('wb.download')}
+            </Button>
+          </Flexbox>
+        ) : (
+          <Text fontSize={12} type={'secondary'}>{t('wb.empty')}</Text>
+        )}
+      </Block>
+    </Gate>
+  );
+}

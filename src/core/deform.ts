@@ -1,0 +1,211 @@
+import type { Deformer, Rig, RigPart } from './types.ts';
+import { isHeadPart } from './rig.ts';
+import type { Values } from './params.ts';
+
+const DEG = Math.PI / 180;
+
+export interface FrameCtx {
+  rig: Rig;
+  v: Values;
+  /** physics outputs: chain id → sway (deg for hair, normalised for bust) */
+  phys: Record<string, number>;
+  deformerById: Map<string, Deformer>;
+  S: number;
+  axis: number;
+  neckY: number;
+  bottomY: number;
+  hipY: number;
+  jumpPx: number;
+  /** the renderer clips eye contents with a stencil mask, so the iris may travel further */
+  stencil: boolean;
+}
+
+export function makeCtx(rig: Rig, v: Values, phys: Record<string, number> = {}, opts: { stencil?: boolean } = {}): FrameCtx {
+  const L = rig.layout;
+  return {
+    rig,
+    v,
+    phys,
+    deformerById: new Map(rig.deformers.map((d) => [d.id, d])),
+    S: L.face.w,
+    axis: L.axisX,
+    neckY: L.neckY,
+    bottomY: L.bounds.y + L.bounds.h,
+    hipY: L.bounds.y + L.bounds.h * 0.85,
+    jumpPx: (v._jump ?? 0) * L.face.w * 0.12,
+    stencil: !!opts.stencil,
+  };
+}
+
+function rot(x: number, y: number, px: number, py: number, deg: number, out: number[]): void {
+  const a = deg * DEG;
+  const c = Math.cos(a);
+  const s = Math.sin(a);
+  const dx = x - px;
+  const dy = y - py;
+  out[0] = px + dx * c - dy * s;
+  out[1] = py + dx * s + dy * c;
+}
+
+const clamp01 = (n: number) => (n < 0 ? 0 : n > 1 ? 1 : n);
+
+/** Apply one deformer to a point. `out` receives the new position. */
+function applyDeformer(ctx: FrameCtx, d: Deformer, part: RigPart, x: number, y: number, out: number[]): void {
+  const { v, S, axis } = ctx;
+  const b = part.bounds;
+  out[0] = x;
+  out[1] = y;
+  switch (d.type) {
+    case 'eyeOpen': {
+      const smile = d.smile ? clamp01(v[d.smile] ?? 0) : 0;
+      const o = Math.max(0.04, clamp01(v[d.param] ?? 1) * (1 - 0.35 * smile));
+      const pivotY = d.pivot ? d.pivot.y : b.y + b.h * 0.45;
+      out[1] = pivotY + (y - pivotY) * o;
+      const g = d.gazeGain ?? 1;
+      const ew = d.eyeW ?? b.w;
+      // with a stencil mask the eyeball clips the iris, so it can travel much further without leaving the eye
+      const reach = d.masked && ctx.stencil ? 0.2 : 0.09;
+      out[0] = x + (v[d.gazeX] ?? 0) * reach * ew * g;
+      out[1] += (v[d.gazeY] ?? 0) * -reach * (d.eyeW ? d.eyeW * 0.5 : b.h) * g;
+      if (d.jelly) {
+        out[0] += (v._jellyX ?? 0) * ew;
+        out[1] += (v._jellyY ?? 0) * ew;
+      }
+      if (d.brow) out[1] -= (v[d.brow] ?? 0) * 0.06 * b.h;
+      return;
+    }
+    case 'brow': {
+      const dy = (v[d.y] ?? 0) * -0.9 * b.h;
+      const ang = (v[d.angle] ?? 0) * 12 * d.sign;
+      rot(x, y + dy, b.x + b.w / 2, b.y + b.h / 2 + dy, ang, out);
+      return;
+    }
+    case 'neck': {
+      // The neck and choker live in the torso layer. When the head tilts or turns they must follow it, more near the chin and
+      // not at all at the shoulders, or the chin swings off the neck and a wedge of skin shows (a bendy neck, not a hinge).
+      const L = ctx.rig.layout;
+      const top = L.face.y + L.face.h * 0.55;
+      const bottom = L.neckY + L.face.h * 0.25;
+      const k = Math.max(0, Math.min(1, (bottom - y) / (bottom - top)));
+      const w = k * k * (3 - 2 * k);
+      if (w <= 0) return;
+      const az = v.ParamAngleZ ?? 0;
+      const ax = (v.ParamAngleX ?? 0) / 30;
+      // the head slides sideways by ax * depth * 0.1 * S; the neck follows about half as far
+      rot(x + ax * 0.03 * S * w, y, axis, bottom, az * 0.6 * w, out);
+      return;
+    }
+    case 'catEar': {
+      // rigid tilt about the ear's base: physics sway + smile tilt + manual bounce; ears also stretch a little with the bounce
+      const bounce = v.ParamCatEarBounce ?? 0;
+      const smile = ((v.ParamEyeLSmile ?? 0) + (v.ParamEyeRSmile ?? 0)) * 0.5;
+      const rad = ((ctx.phys[d.physics] ?? 0) * 0.014 + smile * 0.12 + bounce * 0.17) * d.sign;
+      const px = b.x + b.w / 2;
+      const py = b.y + b.h * 0.95;
+      rot(x, py + (y - py) * (1 + bounce * 0.055), px, py, rad / DEG, out);
+      return;
+    }
+    case 'armSwing': {
+      // about the shoulder: the arm slider, breathing, body lean and a little inertia
+      const rad = d.sign * ((v[d.param] ?? 0) * 0.25 + ((v.ParamBreath ?? 0) - 0.5) * 0.048) + 0.25 * (v.ParamBodyAngleZ ?? 0) * DEG + (ctx.phys[d.physics] ?? 0) * 0.012 * d.sign;
+      rot(x, y, part.anchor.x, part.anchor.y, rad / DEG, out);
+      return;
+    }
+    case 'mouthOpen': {
+      const m = clamp01(v[d.param] ?? 0);
+      const pivotY = b.y + b.h * 0.3;
+      out[1] = pivotY + (y - pivotY) * (1 + m * 1.5);
+      out[0] = b.x + b.w / 2 + (x - (b.x + b.w / 2)) * (1 - m * 0.08);
+      return;
+    }
+    case 'mouthVariant': {
+      const m = clamp01(v[d.param] ?? 0);
+      const pivotY = b.y + b.h * 0.15;
+      const sy = d.kind === 'open' ? 0.7 + 0.4 * m : d.kind === 'o' ? 0.9 + 0.15 * m : 1;
+      out[1] = pivotY + (y - pivotY) * sy;
+      return;
+    }
+    case 'hairSway': {
+      const ang = (ctx.phys[d.physics] ?? 0) + (v[d.manual] ?? 0) * 12;
+      const t = Math.max(0, Math.min(1, (y - part.anchor.y) / Math.max(1, b.h)));
+      const w = Math.pow(t, d.weightPower);
+      rot(x, y, part.anchor.x, part.anchor.y, ang * w, out);
+      return;
+    }
+    case 'bust': {
+      const chestY = b.y + b.h * 0.2;
+      const k = (y - chestY) / (b.h * 0.18);
+      const w = Math.exp(-k * k);
+      out[1] = y + (ctx.phys[d.physics] ?? 0) * S * 0.03 * w;
+      return;
+    }
+    case 'headTurn': {
+      const ax = (v[d.paramX] ?? 0) / 30;
+      const ay = (v[d.paramY] ?? 0) / 30;
+      const az = v[d.paramZ] ?? 0;
+      const dep = part.depth;
+      let nx = x + ax * dep * 0.1 * S;
+      let ny = y - ay * dep * 0.06 * S;
+      // yaw also squeezes the face plane slightly
+      nx = axis + (nx - axis) * (1 - Math.abs(ax) * 0.03 * Math.max(0, dep));
+      rot(nx, ny, axis, ctx.neckY, az * (dep < 0 ? 0.7 : 1), out);
+      return;
+    }
+    case 'breath': {
+      const br = clamp01(v[d.param] ?? 0);
+      if (part.head ?? isHeadPart(part.id)) {
+        out[1] = y - (ctx.bottomY - ctx.neckY) * 0.014 * br;
+      } else {
+        out[1] = ctx.bottomY + (y - ctx.bottomY) * (1 + 0.014 * br);
+        out[0] = axis + (x - axis) * (1 + 0.006 * br);
+      }
+      return;
+    }
+    case 'bodyRotate': {
+      const bx = v[d.paramX] ?? 0;
+      const bz = v[d.paramZ] ?? 0;
+      rot(x, y, axis, ctx.hipY, bz * 0.4, out);
+      out[0] += bx * 0.006 * S;
+      out[1] -= ctx.jumpPx;
+      return;
+    }
+  }
+}
+
+const tmp = [0, 0];
+
+/** transform a point in canvas space through the part's deformer chain */
+export function transformPoint(ctx: FrameCtx, part: RigPart, x: number, y: number, out: number[] = [0, 0]): number[] {
+  let cx = x;
+  let cy = y;
+  for (const id of part.deformers) {
+    const d = ctx.deformerById.get(id);
+    if (!d) continue;
+    applyDeformer(ctx, d, part, cx, cy, tmp);
+    cx = tmp[0];
+    cy = tmp[1];
+  }
+  out[0] = cx;
+  out[1] = cy;
+  return out;
+}
+
+/** deform every mesh vertex of a part; returns [x0,y0,x1,y1,...] */
+export function deformPart(ctx: FrameCtx, part: RigPart, into?: Float32Array): Float32Array {
+  const src = part.mesh.vertices;
+  const out = into && into.length === src.length ? into : new Float32Array(src.length);
+  const p = [0, 0];
+  for (let i = 0; i < src.length; i += 2) {
+    transformPoint(ctx, part, src[i], src[i + 1], p);
+    out[i] = p[0];
+    out[i + 1] = p[1];
+  }
+  return out;
+}
+
+export function deformRig(rig: Rig, v: Values, phys: Record<string, number> = {}): { ctx: FrameCtx; positions: Map<string, Float32Array> } {
+  const ctx = makeCtx(rig, v, phys);
+  const positions = new Map<string, Float32Array>();
+  for (const part of rig.parts) positions.set(part.id, deformPart(ctx, part));
+  return { ctx, positions };
+}

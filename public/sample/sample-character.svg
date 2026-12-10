@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 768 1024" width="768" height="1024">
+  <defs>
+    <linearGradient id="hairG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2133"/>
+      <stop offset="1" stop-color="#1d1724"/>
+    </linearGradient>
+    <g id="tail">
+      <path d="M190,232 C140,236 104,320 102,440 C100,580 118,720 146,830 C150,845 172,845 174,830 C192,720 198,580 192,440 C190,340 194,280 196,250 Z" fill="#231c2b"/>
+      <path d="M150,300 C128,420 132,600 160,810" stroke="#ff5fa8" stroke-width="12" fill="none" stroke-linecap="round"/>
+      <path d="M170,330 C160,420 166,560 176,700" stroke="#ff8ec4" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.8"/>
+      <g fill="#15101a">
+        <path d="M178,236 L132,214 L132,262 Z"/>
+        <path d="M178,236 L226,212 L226,260 Z"/>
+        <rect x="168" y="224" width="20" height="24" rx="5"/>
+      </g>
+    </g>
+    <g id="arm">
+      <path d="M262,480 C232,520 200,640 206,730 L252,734 C252,640 280,560 300,510 Z" fill="#e9a9be"/>
+      <path d="M262,482 C236,530 212,640 216,722" stroke="#c97c98" stroke-width="3" fill="none"/>
+      <ellipse cx="229" cy="746" rx="26" ry="22" fill="#f3d2c2"/>
+    </g>
+  </defs>
+
+  <!-- twintails (behind) -->
+  <use href="#tail"/>
+  <g transform="translate(768,0) scale(-1,1)"><use href="#tail"/></g>
+
+  <!-- back hair -->
+  <path d="M236,330 C226,520 246,640 300,704 L468,704 C522,640 542,520 532,330 C532,190 460,150 384,150 C308,150 236,190 236,330 Z" fill="url(#hairG)"/>
+  <path d="M236,300 C222,280 206,262 200,244 L232,236 Z" fill="#231c2b"/>
+  <path d="M532,300 C546,280 562,262 568,244 L536,236 Z" fill="#231c2b"/>
+
+  <!-- arms -->
+  <use href="#arm"/>
+  <g transform="translate(768,0) scale(-1,1)"><use href="#arm"/></g>
+
+  <!-- neck + body -->
+  <rect x="350" y="430" width="68" height="64" fill="#f3d3c3"/>
+  <path d="M258,490 Q384,436 510,490 L548,722 L220,722 Z" fill="#e9a9be"/>
+  <path d="M300,520 Q384,488 468,520" stroke="#c97c98" stroke-width="3" fill="none"/>
+  <ellipse cx="384" cy="476" rx="64" ry="22" fill="#fbe4ee"/>
+  <path d="M336,468 Q384,500 432,468" stroke="#d99bb3" stroke-width="3" fill="none"/>
+  <path d="M384,512 L328,490 L328,534 Z" fill="#1a1420"/>
+  <path d="M384,512 L440,490 L440,534 Z" fill="#1a1420"/>
+  <rect x="374" y="500" width="20" height="24" rx="6" fill="#241a2c"/>
+  <path d="M370,524 L352,600 L376,590 Z" fill="#1a1420"/>
+  <path d="M398,524 L416,600 L392,590 Z" fill="#1a1420"/>
+  <circle cx="384" cy="560" r="5" fill="#ff7fb0"/>
+  <circle cx="384" cy="620" r="5" fill="#ff7fb0"/>
+  <rect x="226" y="702" width="316" height="22" fill="#33283f"/>
+  <path d="M226,722 L542,722 L586,918 L182,918 Z" fill="#4a3f5a"/>
+  <path d="M300,722 L282,918 M384,722 L384,918 M468,722 L486,918" stroke="#3a3048" stroke-width="3" fill="none"/>
+  <rect x="182" y="906" width="404" height="12" fill="#ff7fb0" opacity="0.9"/>
+
+  <!-- face -->
+  <path d="M266,320 C266,420 330,462 384,466 C438,462 502,420 502,320 C502,236 450,204 384,204 C318,204 266,236 266,320 Z" fill="#f6d9ca"/>
+  <ellipse cx="318" cy="398" rx="28" ry="13" fill="#f4a3a8" opacity="0.55"/>
+  <ellipse cx="450" cy="398" rx="28" ry="13" fill="#f4a3a8" opacity="0.55"/>
+  <path d="M380,376 Q384,382 390,376" stroke="#e5b2a2" stroke-width="3" fill="none" stroke-linecap="round"/>
+
+  <!-- eyes -->
+  <g id="eyeL">
+    <ellipse cx="324" cy="346" rx="31" ry="21" fill="#ffffff"/>
+    <ellipse cx="324" cy="347" rx="18" ry="20" fill="#d6325d"/>
+    <ellipse cx="324" cy="349" rx="9" ry="12" fill="#3a0f1c"/>
+    <circle cx="317" cy="339" r="5.5" fill="#ffffff"/>
+    <circle cx="331" cy="356" r="2.5" fill="#ffd0de"/>
+    <path d="M290,346 Q322,314 360,344" stroke="#1e1822" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M296,362 Q324,374 352,362" stroke="#4a3340" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  </g>
+  <g transform="translate(768,0) scale(-1,1)">
+    <ellipse cx="324" cy="346" rx="31" ry="21" fill="#ffffff"/>
+    <ellipse cx="324" cy="347" rx="18" ry="20" fill="#d6325d"/>
+    <ellipse cx="324" cy="349" rx="9" ry="12" fill="#3a0f1c"/>
+    <circle cx="317" cy="339" r="5.5" fill="#ffffff"/>
+    <circle cx="331" cy="356" r="2.5" fill="#ffd0de"/>
+    <path d="M290,346 Q322,314 360,344" stroke="#1e1822" stroke-width="7" fill="none" stroke-linecap="round"/>
+    <path d="M296,362 Q324,374 352,362" stroke="#4a3340" stroke-width="2.5" fill="none" stroke-linecap="round"/>
+  </g>
+  <!-- brows -->
+  <path d="M296,304 Q324,292 356,302" stroke="#3a2b33" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M472,304 Q444,292 412,302" stroke="#3a2b33" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <!-- mouth -->
+  <path d="M368,420 Q384,432 400,420 Q384,424 368,420 Z" fill="#c0566a" stroke="#a0405a" stroke-width="3" stroke-linejoin="round"/>
+
+  <!-- front hair -->
+  <path d="M258,330 C240,210 318,160 384,160 C450,160 528,210 510,330 L486,252 L454,306 L420,226 L384,290 L348,226 L314,306 L282,252 Z" fill="#231c2b"/>
+  <path d="M262,236 C250,330 258,420 285,446 L298,430 C284,380 288,300 302,250 Z" fill="#231c2b"/>
+  <path d="M506,236 C518,330 510,420 483,446 L470,430 C484,380 480,300 466,250 Z" fill="#231c2b"/>
+  <path d="M332,226 C336,250 342,270 350,284" stroke="#ff5fa8" stroke-width="5" fill="none" stroke-linecap="round" opacity="0.9"/>
+</svg>
