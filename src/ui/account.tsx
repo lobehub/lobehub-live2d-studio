@@ -28,6 +28,9 @@ export interface Account {
   /** go to another space (a workspace slug, or null for the personal one): the page reloads in it */
   switchSpace: (slug: string | null) => void;
   user: LobehubUser | null;
+  /** the workspace list could not be read (the message), so only the personal space is offered */
+  workspacesError: string;
+  retryWorkspaces: () => void;
   workspaces: Workspace[];
 }
 
@@ -47,6 +50,8 @@ export const useAccount = (): Account => {
 export function AccountProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<SessionState>('loading');
   const [workspaces, setWorkspaces] = useState<Workspace[] | null>(null);
+  const [workspacesError, setWorkspacesError] = useState('');
+  const [attempt, setAttempt] = useState(0);
   const [slug] = useState(() => (typeof window === 'undefined' ? null : readWorkspaceSlug(window.location.pathname)));
   const [remembered] = useState(() => (typeof window === 'undefined' || slug ? null : readLastWorkspaceSlug()));
 
@@ -57,21 +62,27 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!user) return;
     // a failed list proves nothing about any workspace, so it is read as "none known" only for the personal space
-    fetchWorkspaces().then(setWorkspaces, () => setWorkspaces(null));
-  }, [user]);
+    setWorkspacesError('');
+    fetchWorkspaces().then(setWorkspaces, (e: Error) => { setWorkspaces(null); setWorkspacesError(e.message || 'failed'); });
+  }, [user, attempt]);
+  const retryWorkspaces = useCallback(() => setAttempt((n) => n + 1), []);
 
   const space = useMemo<SpaceState>(() => {
     if (session === 'loading') return slug || remembered ? { status: 'resolving' } : { status: 'ready', workspace: null };
     if (session === 'down') return slug ? { status: 'unreachable' } : { status: 'ready', workspace: null };
     if (!user) return slug ? { status: 'signin' } : { status: 'ready', workspace: null };
-    if (workspaces === null) return slug || remembered ? { status: 'resolving' } : { status: 'ready', workspace: null };
+    if (workspaces === null) {
+      // the list failed: a workspace in the address cannot be checked, but the personal space still works
+      if (workspacesError) return slug ? { status: 'unreachable' } : { status: 'ready', workspace: null };
+      return slug || remembered ? { status: 'resolving' } : { status: 'ready', workspace: null };
+    }
     if (slug) {
       const w = workspaces.find((x) => x.slug === slug);
       return w ? { status: 'ready', workspace: w } : { status: 'missing' };
     }
     const back = remembered ? workspaces.find((x) => x.slug === remembered && !x.lockedOut) : undefined;
     return back ? { status: 'resolving' } : { status: 'ready', workspace: null };
-  }, [session, slug, remembered, user, workspaces]);
+  }, [session, slug, remembered, user, workspaces, workspacesError]);
 
   // set while rendering (not in an effect) so the children's first LobeHub calls already carry the workspace
   setActiveWorkspaceId(space.status === 'ready' ? (space.workspace?.id ?? null) : null);
@@ -109,10 +120,12 @@ export function AccountProvider({ children }: { children: ReactNode }) {
       signOutNow,
       space,
       switchSpace,
+      retryWorkspaces,
       user,
       workspaces: workspaces ?? [],
+      workspacesError,
     }),
-    [expire, session, signOutNow, space, switchSpace, user, workspaces],
+    [expire, retryWorkspaces, session, signOutNow, space, switchSpace, user, workspaces, workspacesError],
   );
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

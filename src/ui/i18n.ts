@@ -4,6 +4,8 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'account.workspacesFailed': '无法读取工作区列表',
+  'account.retry': '重试',
   'tab.split': '拆件',
   'sp.empty': '还没有拆件任务',
   'sp.emptyBody': '在“生成”或“作品”里选一张图，或上传自己的图。Nano Banana 3 会一层一层画出来，舞台上的预览实时更新，随时可以重画某一层。',
@@ -245,6 +247,8 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'account.workspacesFailed': 'ワークスペース一覧を読み込めません',
+  'account.retry': '再試行',
   'tab.split': '分割',
   'sp.empty': '分割タスクはまだありません',
   'sp.emptyBody': '「生成」か「作品」で画像を選ぶか、自分の画像をアップロードしてください。Nano Banana 3 が 1 層ずつ描き、ステージのプレビューがリアルタイムで更新されます。いつでも 1 層だけ描き直せます。',
@@ -462,6 +466,8 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'account.workspacesFailed': 'Could not load your workspaces',
+  'account.retry': 'Retry',
   'tab.split': 'Split',
   'sp.empty': 'No split in progress',
   'sp.emptyBody': 'Pick a picture in Generate or Works, or upload your own. Nano Banana 3 draws it layer by layer, the stage preview updates as each one arrives, and you can redraw any single layer.',

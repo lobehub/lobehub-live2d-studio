@@ -45,7 +45,8 @@ export async function trpc<T>(path: string, input: unknown, kind: 'query' | 'mut
   const space = opts.personal ? {} : getWorkspaceHeaders();
   const res =
     kind === 'query'
-      ? await fetch(`${base}&input=${encodeURIComponent(encodeTrpcInput(input))}`, { credentials: 'same-origin', headers: space })
+      ? // a call with no input sends an empty batch input, as LobeHub's own client does
+        await fetch(`${base}&input=${encodeURIComponent(input === undefined ? '{}' : encodeTrpcInput(input))}`, { credentials: 'same-origin', headers: space })
       : await fetch(base, { body: encodeTrpcInput(input), credentials: 'same-origin', headers: { 'content-type': 'application/json', ...space }, method: 'POST' });
   if (res.status === 401) throw new NotSignedInError();
   const body = (await res.json().catch(() => null)) as { error?: unknown }[] | { error?: unknown } | null;

@@ -1,5 +1,5 @@
 import { Avatar, Flexbox, Popover, Text } from '@lobehub/ui';
-import { Check, ChevronsUpDown, LogIn, LogOut, Settings } from 'lucide-react';
+import { Check, ChevronsUpDown, LogIn, LogOut, RefreshCw, Settings } from 'lucide-react';
 import { useState } from 'react';
 
 import { signInUrl } from '../../lib/lobehub.ts';
@@ -27,7 +27,7 @@ function Row({ active, hint, icon, image, name, onClick }: { active?: boolean; h
  */
 export function AccountMenu() {
   const account = useAccount();
-  const { space, user, workspaces } = account;
+  const { space, user, workspaces, workspacesError } = account;
   const [open, setOpen] = useState(false);
   const [settings, setSettings] = useState(false);
   const current: Workspace | null = space.status === 'ready' ? space.workspace : null;
@@ -35,7 +35,7 @@ export function AccountMenu() {
   const spaceName = current?.name ?? t('account.personal');
 
   const content = (
-    <Flexbox data-testid="account-menu" gap={2} style={{ minWidth: 240 }}>
+    <Flexbox data-testid="account-menu" gap={2} style={{ width: 276 }}>
       {user ? (
         <>
           <Flexbox style={{ padding: '4px 8px' }}>
@@ -44,6 +44,13 @@ export function AccountMenu() {
           </Flexbox>
           <Text fontSize={12} style={{ padding: '6px 8px 2px' }} type={'secondary'}>{t('account.workspaces')}</Text>
           <Row active={!current} image={user.image} name={t('account.personal')} onClick={() => { setOpen(false); account.switchSpace(null); }} />
+          {workspacesError && (
+            <Flexbox data-testid="workspaces-error" gap={4} style={{ padding: '2px 8px' }}>
+              <Text fontSize={12} type={'danger'}>{t('account.workspacesFailed')}</Text>
+              <Text fontSize={11} type={'secondary'}>{workspacesError}</Text>
+              <Row icon={<RefreshCw size={14} />} name={t('account.retry')} onClick={account.retryWorkspaces} />
+            </Flexbox>
+          )}
           {workspaces.map((w) => (
             <Row active={current?.id === w.id} hint={readOnlyReason(w) ? t('account.readOnly') : undefined} image={w.avatar} key={w.id} name={w.name} onClick={() => { setOpen(false); account.switchSpace(w.slug); }} />
           ))}
@@ -60,11 +67,11 @@ export function AccountMenu() {
   return (
     <>
       <Popover content={content} onOpenChange={setOpen} open={open} placement={'topLeft'} trigger={'click'}>
-        <button aria-label={`${name} · ${spaceName}`} data-testid="account-trigger" style={{ ...row, padding: '8px', gap: 10 }} type="button">
-          {user ? <Avatar avatar={user.image ?? undefined} shape={'circle'} size={32} title={name} /> : <Settings size={18} />}
-          <span style={{ flex: 1, minWidth: 0 }}>
-            <Text ellipsis weight={600}>{user ? name : t('account.settings')}</Text>
-            {user && <Text ellipsis fontSize={12} type={'secondary'}>{spaceName}</Text>}
+        <button aria-label={`${name} · ${spaceName}`} data-testid="account-trigger" style={{ ...row, gap: 8, padding: '5px 8px' }} type="button">
+          {user ? <Avatar avatar={user.image ?? undefined} shape={'circle'} size={26} title={name} /> : <Settings size={16} />}
+          <span style={{ flex: 1, lineHeight: 1.25, minWidth: 0 }}>
+            <Text ellipsis fontSize={13} weight={600}>{user ? name : t('account.settings')}</Text>
+            {user && <Text ellipsis fontSize={11} type={'secondary'}>{spaceName}</Text>}
           </span>
           <ChevronsUpDown size={14} style={{ opacity: 0.6 }} />
         </button>
