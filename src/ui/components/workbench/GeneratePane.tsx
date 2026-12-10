@@ -1,5 +1,5 @@
 import { Block, Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { Download, RefreshCw, ScanFace, Sparkles } from 'lucide-react';
+import { Download, RefreshCw, ScanFace, Sparkles, Wand2 } from 'lucide-react';
 
 import { DEFAULT_MODEL } from '../../../lib/lobehub.ts';
 import { formatCredits, formatUsd } from '../../../lib/imageCost.ts';
@@ -9,7 +9,7 @@ import type { Workbench } from './useWorkbench.ts';
 
 const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
 
-export function GeneratePane({ wb }: { wb: Workbench }) {
+export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
   const { busy, creditsPerImage, description, error, image, phase, quality, ratio, status } = wb;
   return (
     <Gate wb={wb}>
@@ -43,6 +43,9 @@ export function GeneratePane({ wb }: { wb: Workbench }) {
             <img alt="" data-testid="wb-image" src={proxied(image.url)} style={{ borderRadius: 8, maxHeight: 360, objectFit: 'contain', width: '100%' }} />
             <Button block disabled={busy} icon={ScanFace} id="wb-use" loading={phase === 'loading'} onClick={() => void wb.rig(image)} variant={'primary'}>
               {t('wb.useThis')}
+            </Button>
+            <Button block disabled={busy} icon={Wand2} id="wb-ai-split" onClick={() => onAiSplit(image.url)}>
+              {t('split.open')}
             </Button>
             <Button block href={proxied(image.url)} icon={Download} target="_blank">
               {t('wb.download')}

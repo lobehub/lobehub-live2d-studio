@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import superjson from 'superjson';
+import { MAX_UPLOAD_BYTES, uploadToLobehub } from '../src/server/lobehub/upload.ts';
 import { isSameOriginRequest } from '../src/server/lobehub/cookies.ts';
 import { isAllowedImageHost, proxyImage } from '../src/server/lobehub/imageProxy.ts';
 import { ALLOWED_PROCEDURES, parseProcedures, proxyTrpc } from '../src/server/lobehub/proxy.ts';
@@ -138,5 +140,46 @@ describe('prototype prompt and creations', () => {
     const wire = JSON.parse(encodeTrpcInput({ at: new Date('2026-01-01T00:00:00Z') }));
     expect(wire['0'].json.at).toBe('2026-01-01T00:00:00.000Z');
     expect(wire['0'].meta.values.at[0]).toBe('Date');
+  });
+});
+
+describe('upload to LobeHub files', () => {
+  const trpcOk = (data: unknown) => new Response(JSON.stringify([{ result: { data: superjson.serialize(data) } }]), { headers: { 'content-type': 'application/json' } });
+  it('looks the bytes up, signs a storage URL, puts them and creates the file record with the account cookie', async () => {
+    const seen: { body?: unknown; cookie?: string; method?: string; url: string }[] = [];
+    const fetchImpl = (async (url: URL | string, init: RequestInit) => {
+      const u = String(url);
+      seen.push({ body: init.body && typeof init.body === 'string' ? JSON.parse(init.body) : undefined, cookie: (init.headers as Record<string, string>)?.cookie, method: init.method, url: u });
+      if (u.includes('file.checkFileHash')) return trpcOk({ isExist: false });
+      if (u.includes('upload.createS3PreSignedUrl')) return trpcOk('https://bucket.r2.cloudflarestorage.com/files/x?sig=1');
+      if (u.startsWith('https://bucket.')) return new Response(null, { status: 200 });
+      return trpcOk({ id: 'file_abc' });
+    }) as never;
+    const out = await uploadToLobehub({ bytes: new Uint8Array([1, 2, 3]).buffer, contentType: 'image/png', cookie: 'session=1', fileName: 'my pic.png' }, fetchImpl, 'https://app.lobehub.com');
+    expect(out).toEqual({ id: 'file_abc', url: 'https://app.lobehub.com/f/file_abc' });
+    expect(seen.map((s) => new URL(s.url).pathname)).toEqual(['/trpc/lambda/file.checkFileHash', '/trpc/lambda/upload.createS3PreSignedUrl', '/files/x', '/trpc/lambda/file.createFile']);
+    expect(seen[0].cookie).toBe('session=1');
+    expect(seen[2].cookie).toBeUndefined();
+    const created = superjson.deserialize((seen[3].body as { 0: never })[0]) as { name: string; size: number; url: string };
+    expect(created.name).toBe('my pic.png');
+    expect(created.size).toBe(3);
+    expect(created.url).toMatch(/^files\/\d{4}-\d{2}-\d{2}\/[0-9a-f]{64}\.png$/);
+  });
+  it('skips the storage upload when LobeHub already holds the same bytes', async () => {
+    const paths: string[] = [];
+    const fetchImpl = (async (url: URL | string) => {
+      paths.push(new URL(String(url)).pathname);
+      return String(url).includes('checkFileHash') ? trpcOk({ isExist: true, url: 'files/2026-01-01/abc.png' }) : trpcOk({ id: 'file_same' });
+    }) as never;
+    const out = await uploadToLobehub({ bytes: new Uint8Array([9]).buffer, contentType: 'image/png', cookie: 'c', fileName: 'a.png' }, fetchImpl, 'https://app.lobehub.com');
+    expect(out.id).toBe('file_same');
+    expect(paths).toEqual(['/trpc/lambda/file.checkFileHash', '/trpc/lambda/file.createFile']);
+  });
+  it('refuses other file types, empty files and pictures over the function body limit', async () => {
+    const nofetch = (() => { throw new Error('no call'); }) as never;
+    const base = { cookie: 'c', fileName: 'a' };
+    await expect(uploadToLobehub({ ...base, bytes: new Uint8Array([1]).buffer, contentType: 'application/pdf' }, nofetch)).rejects.toThrow('Only PNG');
+    await expect(uploadToLobehub({ ...base, bytes: new ArrayBuffer(0), contentType: 'image/png' }, nofetch)).rejects.toThrow('Empty');
+    await expect(uploadToLobehub({ ...base, bytes: new ArrayBuffer(MAX_UPLOAD_BYTES + 1), contentType: 'image/png' }, nofetch)).rejects.toThrow('4 MB');
   });
 });

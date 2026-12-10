@@ -1,5 +1,5 @@
 import { Button, Flexbox, Text } from '@lobehub/ui';
-import { Download, Trash2 } from 'lucide-react';
+import { Download, Trash2, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { type Creation, deleteCreation, listCreations } from '../../../lib/lobehub.ts';
@@ -20,7 +20,7 @@ function timeAgo(ts: number): string {
 }
 
 /** What the signed-in account has already generated here: LobeHub's own history, filtered to this studio's prototypes. */
-function Creations({ onRig, refreshKey }: { onRig: (c: Creation) => void; refreshKey: number }) {
+function Creations({ onAiSplit, onRig, refreshKey }: { onAiSplit: (c: Creation) => void; onRig: (c: Creation) => void; refreshKey: number }) {
   const [items, setItems] = useState<Creation[] | null>(null);
   const [error, setError] = useState('');
   const [confirming, setConfirming] = useState<string | null>(null);
@@ -43,6 +43,7 @@ function Creations({ onRig, refreshKey }: { onRig: (c: Creation) => void; refres
           <Text fontSize={12} type={'secondary'}>{timeAgo(c.createdAt)}</Text>
           <Flexbox gap={4} horizontal>
             <Button onClick={() => onRig(c)} size={'small'} style={{ flex: 1 }} variant={'primary'}>{t('wb.useThis')}</Button>
+            <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} title={t('split.open')} />
             <Button href={proxied(c.url)} icon={Download} size={'small'} target="_blank" title={t('wb.download')} />
             {confirming === c.batchId ? (
               <Button danger onClick={async () => { await deleteCreation(c.batchId).catch(() => undefined); setConfirming(null); load(); }} size={'small'}>{t('wb.confirmDelete')}</Button>
@@ -56,10 +57,10 @@ function Creations({ onRig, refreshKey }: { onRig: (c: Creation) => void; refres
   );
 }
 
-export function CreationsPane({ wb }: { wb: Workbench }) {
+export function CreationsPane({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
   return (
     <Gate wb={wb}>
-      <Creations onRig={(c) => void wb.rig(c)} refreshKey={wb.refreshKey} />
+      <Creations onAiSplit={(c) => onAiSplit(c.url)} onRig={(c) => void wb.rig(c)} refreshKey={wb.refreshKey} />
     </Gate>
   );
 }

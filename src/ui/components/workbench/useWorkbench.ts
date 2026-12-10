@@ -94,7 +94,7 @@ export function useWorkbench(active: boolean) {
 
   const creditsPerImage = imageCredits(pricing, { resolution: quality });
 
-  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, rig, run, session, setDescription, setQuality, setRatio, status, user };
+  return { busy: phase === 'generating' || phase === 'loading', description, error, image, leave, phase, quality, ratio, refreshKey, creditsPerImage, pricing, rig, run, session, setDescription, setQuality, setRatio, status, user };
 }
 
 export type Workbench = ReturnType<typeof useWorkbench>;

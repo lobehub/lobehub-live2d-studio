@@ -4,7 +4,9 @@ import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Lightbulb, ScanFa
 import { useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
+import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
+import { AiSplitModal } from './workbench/AiSplitModal.tsx';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import { IdeasPane } from './workbench/IdeasPane.tsx';
 import { useWorkbench } from './workbench/useWorkbench.ts';
@@ -41,7 +43,18 @@ export function LeftPanel() {
   const layerRef = useRef<HTMLInputElement>(null);
   const hasModel = !!s.model;
   const [tab, setTab] = useState('control');
-  const wb = useWorkbench(tab !== 'control');
+  const aiRef = useRef<HTMLInputElement>(null);
+  // the Nano Banana 3 split dialog: closed (undefined), loading its picture (null) or open on a picture
+  const [aiSource, setAiSource] = useState<Blob | null | undefined>(undefined);
+  const wb = useWorkbench(tab !== 'control' || aiSource !== undefined);
+  const openAi = async (src: Blob | string) => {
+    setAiSource(null);
+    try {
+      setAiSource(typeof src === 'string' ? await fetchGeneratedBlob(src) : src);
+    } catch {
+      setAiSource(undefined);
+    }
+  };
 
   return (
     <Flexbox className={styles.left} gap={8}>
@@ -102,6 +115,9 @@ export function LeftPanel() {
         <Button block icon={Wand2} id="btn-workbench" onClick={() => setTab('generate')} variant={'primary'}>
           {t('wb.open')}
         </Button>
+        <Button block icon={Wand2} id="btn-ai-upload" onClick={() => aiRef.current?.click()}>
+          {t('split.pick')}
+        </Button>
         <Button block icon={ImagePlus} id="btn-upload" onClick={() => fileRef.current?.click()}>
           {t('upload')}
         </Button>
@@ -133,6 +149,18 @@ export function LeftPanel() {
           type="file"
         />
         <input
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+          id="ai-input"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void openAi(f);
+            e.target.value = '';
+          }}
+          ref={aiRef}
+          type="file"
+        />
+        <input
           accept=".zip,image/png,application/json"
           hidden
           id="layered-input"
@@ -149,10 +177,11 @@ export function LeftPanel() {
 
         </>
       )}
-      {tab === 'generate' && <GeneratePane wb={wb} />}
-      {tab === 'works' && <CreationsPane wb={wb} />}
+      {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
+      {tab === 'works' && <CreationsPane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 
+      <AiSplitModal onClose={() => setAiSource(undefined)} source={aiSource ?? null} wb={wb} />
       <Segmented block id="lang" onChange={(v) => studio.setLanguage(v as Lang)} options={LANGS} size={'small'} value={s.lang} />
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>

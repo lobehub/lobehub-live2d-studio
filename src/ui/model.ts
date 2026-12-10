@@ -73,7 +73,7 @@ export async function importLayered(files: File[]): Promise<Model> {
   const res = assembleLayered(entries, manifest);
   const layout = res.layout ?? layoutFromParts(res.parts, res.canvas);
   const source = composite(res.parts, res.canvas);
-  const name = files[0]?.name.replace(/\.[^.]+$/, '') ?? 'layered';
+  const name = manifest?.name ?? files[0]?.name.replace(/\.[^.]+$/, '') ?? 'layered';
   void PART_IDS;
   return makeModel(name, source, res.parts, layout, null, 'layered', res.warnings);
 }

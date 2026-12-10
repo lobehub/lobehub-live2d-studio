@@ -5,6 +5,8 @@ import { createImage } from './image.ts';
 
 export interface PartManifest {
   format: 'lobehub-live2d-studio/parts@1';
+  /** shown as the model's name when given */
+  name?: string;
   canvas: { width: number; height: number };
   layout?: Layout;
   parts: { id: AnyPartId; file: string; x: number; y: number; z: number; depth?: number; head?: boolean; pivot?: [number, number]; name?: string; nameZh?: string; group?: string }[];
