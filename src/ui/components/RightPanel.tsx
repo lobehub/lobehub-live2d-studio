@@ -1,0 +1,214 @@
+import { ActionIcon, Button, Flexbox, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
+import { PanelBlock } from './PanelBlock';
+import { ChevronDown, Download, Eye, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
+import { memo, useEffect, useRef, useState } from 'react';
+
+import type { Controller } from '../../core/controller.ts';
+import { formatParam } from '../../core/format.ts';
+import { LAYER_GROUPS, layerGroup, prettyId, type LayerGroup } from '../../core/layers.ts';
+import { PARAMS } from '../../core/params.ts';
+import { DEFAULT_SETTINGS, type PhysicsSettings } from '../../core/physics.ts';
+import type { ParamDef, RigPart } from '../../core/types.ts';
+import { getLang, paramLabel, partLabel, t } from '../i18n.ts';
+import { useLiveValues, useSnapshot, useStudio } from '../store.tsx';
+import { styles } from '../styles.ts';
+
+const GROUPS = ['head', 'eyes', 'brows', 'mouth', 'body', 'physics'] as const;
+
+/** one parameter: label + value badge on a row, slider below; double-click resets */
+const ParamRow = memo(function ParamRow({ def, value }: { def: ParamDef; lang: string; value: number }) {
+  const studio = useStudio();
+  const dragging = useRef(false);
+  const [local, setLocal] = useState<number | null>(null);
+  const shown = local ?? value;
+  const set = (v: number) => {
+    studio.controller.setBase(def.id, v);
+    if (def.id === 'ParamBreath') studio.syncToggles();
+  };
+  return (
+    <Flexbox data-prow={def.id} gap={4} onDoubleClick={() => { set(def.default); setLocal(null); }} title={t('dblReset')}>
+      <Flexbox align={'center'} horizontal justify={'space-between'}>
+        <Text>{paramLabel(def.id)}</Text>
+        <Tag className={styles.mono}>{formatParam(def, shown)}</Tag>
+      </Flexbox>
+      <Slider
+        data-param={def.id}
+        max={def.max}
+        min={def.min}
+        onChange={(v) => { dragging.current = true; setLocal(v); set(v); }}
+        onChangeComplete={() => { dragging.current = false; setLocal(null); }}
+        step={def.step}
+        value={shown}
+      />
+    </Flexbox>
+  );
+});
+
+function ParamsTab() {
+  const studio = useStudio();
+  const { lang } = useSnapshot();
+  const values = useLiveValues();
+  const [closed, setClosed] = useState<Set<string>>(new Set());
+  return (
+    <Flexbox gap={8}>
+      <Flexbox align={'center'} horizontal justify={'space-between'} style={{ paddingInline: 4 }}>
+        <Text fontSize={12} type={'secondary'}>{t('dblReset')}</Text>
+        <Button icon={RotateCcw} id="btn-reset" onClick={studio.resetParams} size={'small'}>{t('reset')}</Button>
+      </Flexbox>
+      {GROUPS.map((g) => {
+        const defs = PARAMS.filter((p) => p.group === g);
+        if (!defs.length) return null;
+        const open = !closed.has(g);
+        return (
+          <PanelBlock data-group={g} key={g}>
+            <Button
+              block
+              data-group-toggle={g}
+              iconPosition={'end'}
+              icon={<ChevronDown size={14} style={{ transform: open ? undefined : 'rotate(-90deg)', transition: 'transform .2s' }} />}
+              onClick={() => setClosed((c) => { const n = new Set(c); if (n.has(g)) n.delete(g); else n.add(g); return n; })}
+              style={{ height: 40, justifyContent: 'space-between', paddingInline: 12 }}
+              variant={'text'}
+            >
+              <Text weight={600}>{t(`group.${g}`)}</Text>
+            </Button>
+            {open && (
+              <Flexbox gap={12} padding={12} paddingBlock={'4px 12px'}>
+                {defs.map((d) => <ParamRow def={d} key={d.id} lang={lang} value={values[d.id] ?? d.default} />)}
+              </Flexbox>
+            )}
+          </PanelBlock>
+        );
+      })}
+    </Flexbox>
+  );
+}
+
+function Thumb({ part }: { part: { id: string } }) {
+  const s = useSnapshot();
+  const ref = useRef<HTMLCanvasElement>(null);
+  const src = s.model?.parts.find((p) => p.id === part.id);
+  const tex = s.model?.textures.get(part.id);
+  useEffect(() => {
+    const c = ref.current;
+    if (!c || !src || !tex) return;
+    const ctx = c.getContext('2d')!;
+    ctx.clearRect(0, 0, 36, 36);
+    const k = Math.min(36 / src.image.width, 36 / src.image.height);
+    ctx.drawImage(tex, (36 - src.image.width * k) / 2, (36 - src.image.height * k) / 2, src.image.width * k, src.image.height * k);
+  }, [src, tex]);
+  return <canvas className={styles.checker} height={36} ref={ref} width={36} />;
+}
+
+function layerName(rp: RigPart): string {
+  if (partLabel(rp.id) !== rp.id) return partLabel(rp.id);
+  if (getLang() === 'zh' && rp.nameZh) return rp.nameZh;
+  return rp.name && rp.name !== rp.id ? rp.name : prettyId(rp.id);
+}
+
+function LayersTab() {
+  const studio = useStudio();
+  const s = useSnapshot();
+  const [filter, setFilter] = useState<LayerGroup | 'all'>('all');
+  const parts = s.model ? [...s.model.rig.parts].reverse() : [];
+  const options = (['all', ...LAYER_GROUPS] as const).map((f) => ({ label: t(`filter.${f}`), value: f }));
+  return (
+    <Flexbox gap={8}>
+      <Flexbox align={'center'} horizontal justify={'space-between'} style={{ paddingInline: 4 }}>
+        <Text weight={600}>{t('layers')} ({parts.length})</Text>
+        <Button icon={Download} id="btn-layers-export" onClick={() => void studio.exportZip()} size={'small'}>{t('export')}</Button>
+      </Flexbox>
+      <Segmented block data-filters onChange={(v) => setFilter(v as LayerGroup | 'all')} options={options} size={'small'} value={filter} />
+      <Flexbox gap={8}>
+        {parts.filter((rp) => filter === 'all' || layerGroup(rp.id, rp.group) === filter).map((rp) => {
+          const op = s.opacity.get(rp.id) ?? 1;
+          const visible = !s.hidden.has(rp.id);
+          return (
+            <PanelBlock data-part={rp.id} gap={8} key={rp.id} padding={'8px 12px'} variant={s.solo === rp.id ? 'filled' : 'outlined'}>
+              <Flexbox align={'center'} gap={8} horizontal>
+                <Thumb part={rp} />
+                <Flexbox flex={1} style={{ minWidth: 0 }}>
+                  <Text ellipsis weight={600}>{layerName(rp)}</Text>
+                  <Text className={styles.mono} fontSize={12} type={'secondary'}>{rp.mesh.cols}×{rp.mesh.rows}</Text>
+                </Flexbox>
+                <Text className={styles.mono} fontSize={12} type={'secondary'}>Z{rp.z}</Text>
+                <ActionIcon active={s.solo === rp.id} data-solo={rp.id} icon={ScanSearch} onClick={() => studio.setSolo(s.solo === rp.id ? null : rp.id)} size={'small'} title={t('solo')} />
+                <ActionIcon active={visible} data-layer={rp.id} icon={visible ? Eye : EyeOff} onClick={() => studio.toggleHidden(rp.id)} size={'small'} title={t('visible')} />
+              </Flexbox>
+              <Slider data-opacity={rp.id} max={100} min={0} onChange={(v) => studio.setOpacity(rp.id, v / 100)} step={1} unit={'%'} value={Math.round(op * 100)} />
+            </PanelBlock>
+          );
+        })}
+      </Flexbox>
+    </Flexbox>
+  );
+}
+
+const SETTINGS: { key: keyof PhysicsSettings; max: number; min: number; step: number; unit?: string }[] = [
+  { key: 'eyeJelly', max: 2, min: 0, step: 0.01 },
+  { key: 'clothSway', max: 2, min: 0, step: 0.01 },
+  { key: 'hairSpring', max: 2, min: 0.2, step: 0.01 },
+  { key: 'damping', max: 2, min: 0.2, step: 0.01 },
+  { key: 'accBounce', max: 2, min: 0, step: 0.01 },
+  { key: 'breathRate', max: 2.5, min: 0.3, step: 0.01 },
+  { key: 'blinkInterval', max: 8, min: 1, step: 0.1, unit: 's' },
+];
+
+function SettingRow({ def }: { def: (typeof SETTINGS)[number] }) {
+  const studio = useStudio();
+  const c = studio.controller;
+  const [v, setV] = useState(c.settings[def.key]);
+  const set = (n: number) => { c.settings[def.key] = n; setV(n); };
+  return (
+    <Flexbox data-setting={def.key} gap={4} onDoubleClick={() => set(DEFAULT_SETTINGS[def.key])} title={t('dblReset')}>
+      <Flexbox align={'center'} horizontal justify={'space-between'}>
+        <Text>{t(`set.${def.key}`)}</Text>
+        <Tag className={styles.mono}>{def.unit ? `${v.toFixed(2)}${def.unit}` : v.toFixed(2)}</Tag>
+      </Flexbox>
+      <Slider max={def.max} min={def.min} onChange={set} step={def.step} value={v} />
+    </Flexbox>
+  );
+}
+
+function PhysicsTab() {
+  const studio = useStudio();
+  const s = useSnapshot();
+  const rows: [keyof Controller['toggles'], string][] = [['physics', t('physics')], ['breath', t('breath')], ['blink', t('blink')], ['glow', t('glow')]];
+  return (
+    <Flexbox gap={8}>
+      <PanelBlock padding={'0 12px'}>
+        {rows.map(([key, label], i) => (
+          <Flexbox align={'center'} horizontal justify={'space-between'} key={key} paddingBlock={12} style={i ? { borderBlockStart: '1px solid var(--lobe-color-border-secondary, rgba(128,128,128,.2))' } : undefined}>
+            <Text>{label}</Text>
+            <Switch checked={s.toggles[key]} data-switch={key} onChange={(on) => studio.setToggle(key, on)} />
+          </Flexbox>
+        ))}
+      </PanelBlock>
+      <PanelBlock gap={12} padding={12}>
+        {SETTINGS.map((d) => <SettingRow def={d} key={d.key} />)}
+      </PanelBlock>
+    </Flexbox>
+  );
+}
+
+export function RightPanel() {
+  const [tab, setTab] = useState('params');
+  return (
+    <Flexbox className={styles.right} gap={8}>
+      <PanelBlock className={styles.sticky} padding={4}>
+        <Tabs
+          activeKey={tab}
+          items={[
+            { icon: <SlidersHorizontal size={14} />, key: 'params', label: t('tab.params') },
+            { icon: <Layers size={14} />, key: 'layers', label: t('tab.layers') },
+            { icon: <Wind size={14} />, key: 'physics', label: t('tab.physics') },
+          ]}
+          onChange={setTab}
+          size={'small'}
+          variant={'rounded'}
+        />
+      </PanelBlock>
+      {tab === 'params' ? <ParamsTab /> : tab === 'layers' ? <LayersTab /> : <PhysicsTab />}
+    </Flexbox>
+  );
+}

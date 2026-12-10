@@ -1,0 +1,321 @@
+import { Controller, type ExpressionId, type MotionId } from '../core/controller.ts';
+import { PhysicsSimulator } from '../core/physics.ts';
+import { detectLayout } from '../core/segmentation.ts';
+import type { Layout } from '../core/types.ts';
+import { GLRenderer } from '../render/gl.ts';
+import { Renderer } from '../render/renderer.ts';
+import type { MeshRenderer, View } from '../render/types.ts';
+import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
+import { blobToRaw, downloadBytes } from './imageio.ts';
+import { exportPartsZip, exportRigJson, importLayered, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
+
+export type Theme = 'dark' | 'light';
+
+/** everything the React tree needs to re-render on; replaced (never mutated) so useSyncExternalStore sees a change */
+export interface Snapshot {
+  lang: Lang;
+  theme: Theme;
+  model: Model | null;
+  /** bumps when the model's layers change (re-draw thumbnails) */
+  modelId: number;
+  toggles: Controller['toggles'];
+  mesh: boolean;
+  expression: ExpressionId;
+  playing: MotionId[];
+  fps: number;
+  triangles: number;
+  loading: boolean;
+  message: { text: string; id: number } | null;
+  inspector: boolean;
+  /** layer view state */
+  hidden: ReadonlySet<string>;
+  opacity: ReadonlyMap<string, number>;
+  solo: string | null;
+  rev: number;
+}
+
+const SAMPLE_URL = `${import.meta.env.BASE_URL}sample/nanobanana/`;
+
+/** The studio: controller + physics + renderer + model + render loop. No React in here. */
+export class Studio {
+  readonly controller = new Controller();
+  private physics = new PhysicsSimulator();
+  private renderer: MeshRenderer | null = null;
+  private canvas: HTMLCanvasElement | null = null;
+  private view: View = { scale: 1, tx: 0, ty: 0 };
+  private hidden = new Set<string>();
+  private opacity = new Map<string, number>();
+  private solo: string | null = null;
+  private listeners = new Set<() => void>();
+  private valueListeners = new Set<() => void>();
+  private raf = 0;
+  private snap: Snapshot;
+  private msgId = 0;
+  private modelId = 0;
+  private frames = 0;
+  private fpsAt = 0;
+  private tick = 0;
+  private disposed = false;
+
+  constructor() {
+    initLang();
+    const light = typeof matchMedia === 'function' && matchMedia('(prefers-color-scheme: light)').matches;
+    this.snap = {
+      lang: getLang(), theme: light ? 'light' : 'dark', model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false,
+      hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
+    };
+  }
+
+  // ---- store -------------------------------------------------------------------------
+  subscribe = (cb: () => void): (() => void) => {
+    this.listeners.add(cb);
+    return () => this.listeners.delete(cb);
+  };
+  getSnapshot = (): Snapshot => this.snap;
+  /** continuously changing parameter values (sliders), ticked a few times a second */
+  subscribeValues = (cb: () => void): (() => void) => {
+    this.valueListeners.add(cb);
+    return () => this.valueListeners.delete(cb);
+  };
+
+  private set(patch: Partial<Snapshot>): void {
+    this.snap = { ...this.snap, ...patch, rev: this.snap.rev + 1 };
+    for (const l of this.listeners) l();
+  }
+
+  say(text: string): void {
+    this.set({ message: { text, id: ++this.msgId } });
+  }
+
+  // ---- canvas / loop -----------------------------------------------------------------
+  attach(canvas: HTMLCanvasElement): () => void {
+    this.canvas = canvas;
+    try {
+      if (new URLSearchParams(location.search).get('renderer') === '2d') throw new Error('forced 2d');
+      this.renderer = new GLRenderer(canvas);
+    } catch {
+      this.renderer = new Renderer(canvas);
+    }
+    const onResize = () => {
+      this.resize();
+      if (this.snap.model) this.fitView();
+    };
+    window.addEventListener('resize', onResize);
+    let last = performance.now();
+    this.fpsAt = last;
+    const loop = (now: number) => {
+      if (this.disposed) return;
+      const dt = (now - last) / 1000;
+      last = now;
+      this.resize();
+      const v = this.controller.update(dt);
+      const m = this.snap.model;
+      if (m && this.renderer) {
+        const ph = this.physics.step(dt, m.rig.physics, v, this.controller.toggles.physics, this.controller.settings);
+        this.renderer.render(v, ph, { view: this.view, mesh: this.snap.mesh, hidden: this.hidden, opacity: this.opacity, solo: this.solo });
+      }
+      this.frames++;
+      if (now - this.fpsAt >= 500) {
+        this.set({ fps: Math.round((this.frames * 1000) / (now - this.fpsAt)), triangles: this.renderer?.triangleCount ?? 0 });
+        this.frames = 0;
+        this.fpsAt = now;
+      }
+      if (++this.tick % 3 === 0) {
+        for (const l of this.valueListeners) l();
+        const act = this.controller.activeMotions();
+        const cur = this.snap.playing;
+        if (act.length !== cur.length || act.some((a, i) => a !== cur[i])) this.set({ playing: act });
+      }
+      this.raf = requestAnimationFrame(loop);
+    };
+    this.raf = requestAnimationFrame(loop);
+    const self = this;
+    (window as unknown as Record<string, unknown>).__live2d = {
+      controller: self.controller,
+      studio: self,
+      get model() { return self.snap.model; },
+      get values() { return self.controller.values; },
+      get fps() { return self.snap.fps; },
+    };
+    return () => {
+      this.disposed = true;
+      cancelAnimationFrame(this.raf);
+      window.removeEventListener('resize', onResize);
+    };
+  }
+
+  private resize(): void {
+    const c = this.canvas;
+    if (!c) return;
+    const dpr = window.devicePixelRatio || 1;
+    const w = Math.round(c.clientWidth * dpr);
+    const h = Math.round(c.clientHeight * dpr);
+    if (c.width !== w || c.height !== h) {
+      c.width = w;
+      c.height = h;
+    }
+  }
+
+  fitView = (): void => {
+    if (this.canvas && this.renderer) this.view = this.renderer.fitView(this.canvas.clientWidth, this.canvas.clientHeight);
+  };
+
+  // pointer / wheel handlers for the stage
+  private panning = false;
+  private last = { x: 0, y: 0 };
+  private downAt = { x: 0, y: 0 };
+  onPointerMove = (e: PointerEvent): void => {
+    const c = this.canvas!;
+    const r = c.getBoundingClientRect();
+    if (this.panning) {
+      this.view.tx += e.clientX - this.last.x;
+      this.view.ty += e.clientY - this.last.y;
+      this.last = { x: e.clientX, y: e.clientY };
+      return;
+    }
+    this.controller.pointer = {
+      x: Math.max(-1, Math.min(1, ((e.clientX - r.left) / r.width - 0.5) * 2)),
+      y: Math.max(-1, Math.min(1, ((e.clientY - r.top) / r.height - 0.5) * 2)),
+    };
+  };
+  onPointerLeave = (): void => {
+    if (!this.panning) this.controller.pointer = null;
+  };
+  onPointerDown = (e: PointerEvent): void => {
+    this.canvas!.setPointerCapture(e.pointerId);
+    this.downAt = { x: e.clientX, y: e.clientY };
+    if (e.button === 2) {
+      this.panning = true;
+      this.last = { x: e.clientX, y: e.clientY };
+    }
+  };
+  onPointerUp = (e: PointerEvent): void => {
+    this.panning = false;
+    if (e.button === 0 && Math.hypot(e.clientX - this.downAt.x, e.clientY - this.downAt.y) < 4) this.controller.triggerMotion('jump');
+  };
+  onWheel = (e: WheelEvent): void => {
+    const r = this.canvas!.getBoundingClientRect();
+    const mx = e.clientX - r.left;
+    const my = e.clientY - r.top;
+    const ns = Math.max(0.15, Math.min(6, this.view.scale * Math.exp(-e.deltaY * 0.0015)));
+    const f = ns / this.view.scale;
+    this.view.tx = mx - (mx - this.view.tx) * f;
+    this.view.ty = my - (my - this.view.ty) * f;
+    this.view.scale = ns;
+  };
+
+  // ---- model ------------------------------------------------------------------------------
+  setModel(m: Model, resetView = true): void {
+    this.renderer?.setRig(m.rig, m.textures);
+    this.physics.reset();
+    this.controller.reset();
+    this.hidden = new Set();
+    this.opacity = new Map();
+    this.solo = null;
+    if (resetView) this.fitView();
+    this.set({ model: m, modelId: ++this.modelId, expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null });
+  }
+
+  private async guard(label: string, fn: () => Promise<Model> | Model, openInspector: boolean): Promise<void> {
+    this.set({ loading: true });
+    this.say(t('loading'));
+    await new Promise((r) => setTimeout(r, 30));
+    try {
+      const m = await fn();
+      this.setModel(m);
+      this.say(`${t('done')}: ${label} (${m.parts.length} ${t('parts')})`);
+      if (openInspector) this.set({ inspector: true });
+    } catch (e) {
+      const msg = (e as Error).message;
+      this.say(`${t('failed')}: ${msg === 'noForeground' ? t('noForeground') : msg}`);
+    } finally {
+      this.set({ loading: false });
+    }
+  }
+
+  loadSample = (): Promise<void> => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false);
+  loadImageFile = (f: File): Promise<void> => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true);
+  loadLayered = (files: File[]): Promise<void> => this.guard(files[0].name, () => importLayered(files), true);
+  loadFiles = async (files: File[]): Promise<void> => {
+    if (!files.length) return;
+    const layered = files.length > 1 || /\.zip$/i.test(files[0].name) || /^(.*[_-])?(face|body|front_hair|back_hair|eye_[lr]|mouth)\.png$/i.test(files[0].name);
+    if (layered) await this.loadLayered(files);
+    else await this.loadImageFile(files[0]);
+  };
+
+  exportJson = (): void => {
+    const m = this.snap.model;
+    if (!m) return;
+    const name = `${m.name}.rig.json`;
+    downloadBytes(exportRigJson(m), name, 'application/json');
+    this.say(`${t('saved')}: ${name}`);
+  };
+  exportZip = async (): Promise<void> => {
+    const m = this.snap.model;
+    if (!m) return;
+    const name = `${m.name}.parts.zip`;
+    const z = await exportPartsZip(m);
+    downloadBytes(z, name, 'application/zip');
+    this.say(`${t('saved')}: ${name} (${(z.length / 1024).toFixed(0)} KB)`);
+  };
+
+  // inspector
+  openInspector = (): void => { if (this.snap.model) this.set({ inspector: true }); };
+  closeInspector = (): void => this.set({ inspector: false });
+  relayout = (layout: Layout): void => this.setModel(rebuildFromLayout(this.snap.model!, layout), false);
+  redetect = (): void => {
+    const l = detectLayout(this.snap.model!.source);
+    if (l) this.setModel(rebuildFromLayout(this.snap.model!, l), false);
+  };
+  runAi = async (key: string, modelName: string): Promise<string> => {
+    const k = key.trim();
+    const { model: next, notes } = await splitAi(this.snap.model!, k || undefined, modelName);
+    this.setModel(next, false);
+    if (!k) return t('aiNoKey');
+    return notes.length ? `${t('aiFallback')}: ${notes.join('; ')}` : t('aiDone');
+  };
+
+  // ---- controls ------------------------------------------------------------------------------
+  setExpression = (id: ExpressionId): void => {
+    this.controller.setExpression(id);
+    this.set({ expression: id });
+  };
+  triggerMotion = (id: MotionId): void => this.controller.triggerMotion(id);
+  setToggle = (key: keyof Controller['toggles'], on: boolean): void => {
+    this.controller.toggles[key] = on;
+    this.set({ toggles: { ...this.controller.toggles } });
+  };
+  /** the breath slider takes over from the automatic breathing */
+  syncToggles = (): void => this.set({ toggles: { ...this.controller.toggles } });
+  resetParams = (): void => {
+    this.controller.reset();
+    this.controller.toggles.breath = true;
+    this.syncToggles();
+    this.set({ expression: 'normal' });
+  };
+  setMesh = (on: boolean): void => this.set({ mesh: on });
+  setTheme = (theme: Theme): void => this.set({ theme });
+  setLanguage = (l: Lang): void => {
+    setLang(l);
+    document.documentElement.lang = l === 'zh' ? 'zh-CN' : l;
+    this.set({ lang: l });
+  };
+  toggleHidden = (id: string): void => {
+    const next = new Set(this.hidden);
+    if (next.has(id)) next.delete(id);
+    else next.add(id);
+    this.hidden = next;
+    this.set({ hidden: next });
+  };
+  setOpacity = (id: string, v: number): void => {
+    const next = new Map(this.opacity);
+    next.set(id, v);
+    this.opacity = next;
+    this.set({ opacity: next });
+  };
+  setSolo = (id: string | null): void => {
+    this.solo = id;
+    this.set({ solo: id });
+  };
+}

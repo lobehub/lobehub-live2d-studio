@@ -1,0 +1,318 @@
+import { partEffects } from '../core/effects.ts';
+import { partAlpha, visibility } from '../core/variants.ts';
+import { deformPart, makeCtx, transformPoint } from '../core/deform.ts';
+import type { Values } from '../core/params.ts';
+import type { Rig } from '../core/types.ts';
+import { planPasses, shadowOffset, type PassPlan } from './passes.ts';
+import { fitViewFor, makeBlushSprite, type DrawOptions, type MeshRenderer, type View } from './types.ts';
+
+const VS = `#version 300 es
+in vec2 aPos; in vec2 aUv;
+uniform vec2 uRes; uniform vec3 uView; uniform vec2 uOff;
+out vec2 vUv;
+void main(){
+  vec2 p = (aPos + uOff) * uView.x + uView.yz;
+  vec2 c = p / uRes * 2.0 - 1.0;
+  gl_Position = vec4(c.x, -c.y, 0.0, 1.0);
+  vUv = aUv;
+}`;
+const FS = `#version 300 es
+precision mediump float;
+in vec2 vUv; uniform sampler2D uTex; uniform float uAlpha; uniform float uLed; uniform float uSpark; uniform float uCut; uniform float uShadow; out vec4 o;
+void main(){
+  vec4 c = texture(uTex, vUv);
+  if (c.a < uCut) discard; // stencil writers only mark pixels that are really there
+  if (uShadow > 0.5) { float sa = c.a * uAlpha; o = vec4(vec3(0.24, 0.19, 0.42) * sa, sa); return; } // bangs cast-shadow tint
+  if (uLed > 0.001) { // emissive cyan / lime LED glow (cat ears)
+    float cyan = smoothstep(0.34, 0.85, c.b) * smoothstep(0.24, 0.75, c.g);
+    float lime = smoothstep(0.42, 0.85, c.g) * (1.0 - smoothstep(0.35, 0.75, c.r * 0.5));
+    c.rgb += vec3(0.08, 0.30, 0.45) * cyan * uLed * 0.7;
+    c.rgb += vec3(0.20, 0.46, 0.09) * lime * uLed * 0.7;
+    c.rgb = min(c.rgb, vec3(1.0));
+  }
+  if (uSpark > 0.001) c.rgb = min(vec3(1.0), c.rgb * (1.0 + uSpark * 0.32)); // eye sparkle boost
+  o = c * uAlpha;
+}`;
+const FS_LINE = `#version 300 es
+precision mediump float;
+uniform vec4 uColor; out vec4 o;
+void main(){ o = uColor; }`;
+
+interface PartGL {
+  pos: WebGLBuffer;
+  uv: WebGLBuffer;
+  idx: WebGLBuffer;
+  edges: WebGLBuffer;
+  nIdx: number;
+  nEdges: number;
+  tex: WebGLTexture;
+  vao: WebGLVertexArrayObject;
+  lineVao: WebGLVertexArrayObject;
+  data: Float32Array;
+}
+
+export class GLRenderer implements MeshRenderer {
+  readonly kind = 'webgl2' as const;
+  triangleCount = 0;
+  private gl: WebGL2RenderingContext;
+  private prog: WebGLProgram;
+  private lineProg: WebGLProgram;
+  private rig: Rig | null = null;
+  private plan: PassPlan | null = null;
+  private gpu = new Map<string, PartGL>();
+  private blushTex: WebGLTexture;
+  private quadBuf: WebGLBuffer;
+  private quadUv: WebGLBuffer;
+  private quadVao: WebGLVertexArrayObject;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, stencil: true, preserveDrawingBuffer: true });
+    if (!gl) throw new Error('WebGL2 not available');
+    this.gl = gl;
+    this.prog = this.program(VS, FS);
+    this.lineProg = this.program(VS, FS_LINE);
+    this.blushTex = this.texture(makeBlushSprite());
+    this.quadBuf = gl.createBuffer()!;
+    this.quadUv = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.quadUv);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    this.quadVao = gl.createVertexArray()!;
+    gl.bindVertexArray(this.quadVao);
+    this.attrib(this.prog, 'aPos', this.quadBuf);
+    this.attrib(this.prog, 'aUv', this.quadUv);
+    gl.bindVertexArray(null);
+  }
+
+  private program(vs: string, fs: string): WebGLProgram {
+    const gl = this.gl;
+    const mk = (type: number, src: string) => {
+      const s = gl.createShader(type)!;
+      gl.shaderSource(s, src);
+      gl.compileShader(s);
+      if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s) ?? 'shader error');
+      return s;
+    };
+    const p = gl.createProgram()!;
+    gl.attachShader(p, mk(gl.VERTEX_SHADER, vs));
+    gl.attachShader(p, mk(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(p);
+    if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'link error');
+    return p;
+  }
+
+  private attrib(prog: WebGLProgram, name: string, buf: WebGLBuffer): void {
+    const gl = this.gl;
+    const loc = gl.getAttribLocation(prog, name);
+    if (loc < 0) return;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+    gl.enableVertexAttribArray(loc);
+    gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  private texture(src: HTMLCanvasElement): WebGLTexture {
+    const gl = this.gl;
+    const t = gl.createTexture()!;
+    gl.bindTexture(gl.TEXTURE_2D, t);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, src);
+    gl.generateMipmap(gl.TEXTURE_2D);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    return t;
+  }
+
+  setRig(rig: Rig, textures: Map<string, HTMLCanvasElement>): void {
+    const gl = this.gl;
+    for (const g of this.gpu.values()) {
+      gl.deleteBuffer(g.pos);
+      gl.deleteBuffer(g.uv);
+      gl.deleteBuffer(g.idx);
+      gl.deleteBuffer(g.edges);
+      gl.deleteTexture(g.tex);
+    }
+    this.gpu.clear();
+    this.rig = rig;
+    this.plan = planPasses(rig.parts);
+    for (const part of rig.parts) {
+      const tex = textures.get(part.id);
+      if (!tex) continue;
+      const m = part.mesh;
+      const pos = gl.createBuffer()!;
+      const uv = gl.createBuffer()!;
+      const idx = gl.createBuffer()!;
+      const edges = gl.createBuffer()!;
+      const data = new Float32Array(m.vertices);
+      gl.bindBuffer(gl.ARRAY_BUFFER, pos);
+      gl.bufferData(gl.ARRAY_BUFFER, data, gl.DYNAMIC_DRAW);
+      const uvs = new Float32Array(m.uvs.length);
+      for (let i = 0; i < uvs.length; i += 2) {
+        uvs[i] = m.uvs[i] / tex.width;
+        uvs[i + 1] = m.uvs[i + 1] / tex.height;
+      }
+      gl.bindBuffer(gl.ARRAY_BUFFER, uv);
+      gl.bufferData(gl.ARRAY_BUFFER, uvs, gl.STATIC_DRAW);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(m.triangles), gl.STATIC_DRAW);
+      const e: number[] = [];
+      for (let i = 0; i < m.triangles.length; i += 3) {
+        const [a, b, c] = [m.triangles[i], m.triangles[i + 1], m.triangles[i + 2]];
+        e.push(a, b, b, c, c, a);
+      }
+      const vao = gl.createVertexArray()!;
+      gl.bindVertexArray(vao);
+      this.attrib(this.prog, 'aPos', pos);
+      this.attrib(this.prog, 'aUv', uv);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, idx);
+      const lineVao = gl.createVertexArray()!;
+      gl.bindVertexArray(lineVao);
+      this.attrib(this.lineProg, 'aPos', pos);
+      gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, edges);
+      gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, new Uint16Array(e), gl.STATIC_DRAW);
+      gl.bindVertexArray(null);
+      this.gpu.set(part.id, { pos, uv, idx, edges, nIdx: m.triangles.length, nEdges: e.length, tex: this.texture(tex), vao, lineVao, data });
+    }
+  }
+
+  fitView(w: number, h: number): View {
+    return fitViewFor(this.rig, w, h);
+  }
+
+  render(values: Values, phys: Record<string, number>, opt: DrawOptions): void {
+    const gl = this.gl;
+    const rig = this.rig;
+    gl.viewport(0, 0, this.canvas.width, this.canvas.height);
+    gl.clearColor(0, 0, 0, 0);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+    if (!rig) return;
+    const dpr = window.devicePixelRatio || 1;
+    const k = opt.view.scale * dpr;
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    const fctx = makeCtx(rig, values, phys, { stencil: true });
+    this.triangleCount = 0;
+
+    const setView = (p: WebGLProgram) => {
+      gl.useProgram(p);
+      gl.uniform2f(gl.getUniformLocation(p, 'uRes'), this.canvas.width, this.canvas.height);
+      gl.uniform3f(gl.getUniformLocation(p, 'uView'), k, opt.view.tx * dpr, opt.view.ty * dpr);
+    };
+
+    setView(this.prog);
+    gl.uniform1i(gl.getUniformLocation(this.prog, 'uTex'), 0);
+    const u = (n: string) => gl.getUniformLocation(this.prog, n);
+    const uAlpha = u('uAlpha'), uLed = u('uLed'), uSpark = u('uSpark'), uCut = u('uCut'), uShadow = u('uShadow'), uOff = u('uOff');
+    const vis = visibility(values, new Set(rig.parts.map((p) => p.id)));
+    const plan = this.plan!;
+    const byId = new Map(rig.parts.map((p) => [p.id, p]));
+    gl.clearStencil(0);
+    gl.clear(gl.STENCIL_BUFFER_BIT);
+    gl.uniform2f(uOff, 0, 0);
+
+    /** draw one part with the given stencil mode */
+    const drawPart = (part: (typeof rig.parts)[number], alpha: number, mode: 'plain' | 'write' | 'clip' | 'shadow', ref = 0, offset: [number, number] = [0, 0]) => {
+      const g = this.gpu.get(part.id)!;
+      deformPart(fctx, part, g.data);
+      gl.bindBuffer(gl.ARRAY_BUFFER, g.pos);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, g.data);
+      gl.bindVertexArray(g.vao);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, g.tex);
+      if (mode === 'write') {
+        gl.enable(gl.STENCIL_TEST);
+        gl.stencilFunc(gl.ALWAYS, ref, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.REPLACE);
+      } else if (mode === 'clip' || mode === 'shadow') {
+        gl.enable(gl.STENCIL_TEST);
+        gl.stencilFunc(gl.EQUAL, ref, 0xff);
+        gl.stencilOp(gl.KEEP, gl.KEEP, gl.KEEP);
+      } else gl.disable(gl.STENCIL_TEST);
+      const fx = mode === 'shadow' ? { led: 0, sparkle: 0 } : partEffects(part.id, values);
+      gl.uniform1f(uLed, fx.led);
+      gl.uniform1f(uSpark, fx.sparkle);
+      gl.uniform1f(uCut, mode === 'write' ? 0.08 : 0);
+      gl.uniform1f(uShadow, mode === 'shadow' ? 1 : 0);
+      gl.uniform2f(uOff, offset[0], offset[1]);
+      gl.uniform1f(uAlpha, alpha);
+      gl.drawElements(gl.TRIANGLES, g.nIdx, gl.UNSIGNED_SHORT, 0);
+      gl.uniform2f(uOff, 0, 0);
+      gl.uniform1f(uShadow, 0);
+      gl.uniform1f(uCut, 0);
+      gl.disable(gl.STENCIL_TEST);
+      this.triangleCount += g.nIdx / 3;
+    };
+    const alphaOf = (part: (typeof rig.parts)[number]) => partAlpha(part.id, values, vis) * (opt.opacity?.get(part.id) ?? 1);
+    const skip = (part: (typeof rig.parts)[number], alpha: number) => alpha < 0.003 || !!(opt.solo && opt.solo !== part.id) || opt.hidden.has(part.id) || !this.gpu.has(part.id);
+
+    for (const part of rig.parts) {
+      if (!this.gpu.has(part.id)) continue;
+      const alpha = alphaOf(part);
+      if (alpha < 0.003 || (opt.solo && opt.solo !== part.id)) continue;
+      if (!opt.hidden.has(part.id)) {
+        const sRef = plan.scleraRef.get(part.id);
+        const cRef = plan.clipTo.get(part.id);
+        if (part.id === plan.face) {
+          drawPart(part, alpha, 'write', 3); // the face marks its pixels so the bangs' shadow stays on the skin
+          // dynamic bangs shadow, right after the face and before the eyes
+          const faceW = rig.layout.face.w;
+          const off = shadowOffset(values, faceW);
+          for (const bid of plan.bangs) {
+            const bp = byId.get(bid)!;
+            const ba = alphaOf(bp);
+            if (!skip(bp, ba)) drawPart(bp, ba * 0.3, 'shadow', 3, off);
+          }
+        } else if (sRef !== undefined) drawPart(part, alpha, 'write', sRef);
+        else if (cRef !== undefined && fctx.stencil) drawPart(part, alpha, 'clip', cRef);
+        else drawPart(part, alpha, 'plain');
+        this.triangleCount += 0;
+      }
+      if (part.id === 'face' || part.id === 'face_base') {
+        gl.uniform1f(uLed, 0);
+        gl.uniform1f(uSpark, 0);
+        this.blush(fctx, values, uAlpha);
+      }
+    }
+    // see-through pass: upper lashes and brows once more over the hair so the expression reads through the bangs
+    for (const [id, a] of plan.overlay) {
+      const part = byId.get(id)!;
+      const alpha = alphaOf(part) * a;
+      if (!skip(part, alpha)) drawPart(part, alpha, 'plain');
+    }
+
+    if (opt.mesh) {
+      setView(this.lineProg);
+      const color = gl.getUniformLocation(this.lineProg, 'uColor');
+      for (const part of rig.parts) {
+        const g = this.gpu.get(part.id);
+        if (!g || opt.hidden.has(part.id) || partAlpha(part.id, values) < 0.003 || (opt.solo && opt.solo !== part.id)) continue;
+        if (part.id.startsWith('eye') || part.id === 'mouth') gl.uniform4f(color, 0.2, 0.9, 0.65, 0.8);
+        else gl.uniform4f(color, 1, 0.35, 0.65, 0.6);
+        gl.bindVertexArray(g.lineVao);
+        gl.drawElements(gl.LINES, g.nEdges, gl.UNSIGNED_SHORT, 0);
+      }
+    }
+    gl.bindVertexArray(null);
+  }
+
+  private blush(fctx: ReturnType<typeof makeCtx>, v: Values, uAlpha: WebGLUniformLocation | null): void {
+    const extra = Math.max(0, (v.ParamCheek ?? 0) - 0.2);
+    const rig = fctx.rig;
+    const face = rig.parts.find((p) => p.id === 'face' || p.id === 'face_base');
+    if (!face || extra <= 0.01) return;
+    const gl = this.gl;
+    const b = face.bounds;
+    const r = b.w * 0.17;
+    gl.bindVertexArray(this.quadVao);
+    gl.bindTexture(gl.TEXTURE_2D, this.blushTex);
+    gl.uniform1f(uAlpha, Math.min(0.75, extra * 1.4));
+    for (const side of [-1, 1]) {
+      const p = transformPoint(fctx, face, rig.layout.axisX + side * b.w * 0.27, b.y + b.h * 0.72);
+      const q = new Float32Array([p[0] - r, p[1] - r, p[0] + r, p[1] - r, p[0] - r, p[1] + r, p[0] + r, p[1] + r]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, q, gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.uniform1f(uAlpha, 1);
+  }
+}

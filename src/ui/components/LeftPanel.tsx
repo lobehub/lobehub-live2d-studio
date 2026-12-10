@@ -1,0 +1,164 @@
+import { Button, Flexbox, Segmented, Tabs, Tag, Text } from '@lobehub/ui';
+import { PanelBlock } from './PanelBlock';
+import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Lightbulb, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { useRef, useState } from 'react';
+
+import { ToggleButton } from './ToggleButton.tsx';
+import { CreationsPane } from './workbench/CreationsPane.tsx';
+import { GeneratePane } from './workbench/GeneratePane.tsx';
+import { IdeasPane } from './workbench/IdeasPane.tsx';
+import { useWorkbench } from './workbench/useWorkbench.ts';
+
+import { EXPRESSIONS, MOTION_DURATION, type ExpressionId, type MotionId } from '../../core/controller.ts';
+import type { Lang } from '../i18n.ts';
+import { t } from '../i18n.ts';
+import { useSnapshot, useStudio } from '../store.tsx';
+import { styles } from '../styles.ts';
+
+const REPO_URL = 'https://github.com/lobehub/lobehub-live2d-studio';
+
+const LANGS: { label: string; value: Lang }[] = [
+  { label: '中文', value: 'zh' },
+  { label: '日本語', value: 'ja' },
+  { label: 'English', value: 'en' },
+];
+
+function Section({ children, title }: { children: React.ReactNode; title: string }) {
+  return (
+    <PanelBlock gap={8} padding={12}>
+      <Text fontSize={12} type={'secondary'} weight={600}>
+        {title}
+      </Text>
+      {children}
+    </PanelBlock>
+  );
+}
+
+export function LeftPanel() {
+  const studio = useStudio();
+  const s = useSnapshot();
+  const fileRef = useRef<HTMLInputElement>(null);
+  const layerRef = useRef<HTMLInputElement>(null);
+  const hasModel = !!s.model;
+  const [tab, setTab] = useState('control');
+  const wb = useWorkbench(tab !== 'control');
+
+  return (
+    <Flexbox className={styles.left} gap={8}>
+      <PanelBlock align={'center'} horizontal justify={'space-between'} padding={12}>
+        <Text fontSize={16} style={{ whiteSpace: 'nowrap' }} weight={600}>
+          {t('title')}
+        </Text>
+        <a aria-label="GitHub" href={REPO_URL} rel="noreferrer" style={{ color: 'inherit', display: 'inline-flex', opacity: 0.7 }} target="_blank" title="GitHub">
+          <svg fill="currentColor" height="18" viewBox="0 0 24 24" width="18">
+            <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.68 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
+          </svg>
+        </a>
+        <Tag className={styles.mono} id="fps">{s.fps ? `${s.fps} FPS` : '-- FPS'}</Tag>
+      </PanelBlock>
+
+      <PanelBlock className={styles.sticky} padding={4}>
+        <Tabs
+          activeKey={tab}
+          items={[
+            { icon: <SlidersHorizontal size={14} />, key: 'control', label: t('tab.control') },
+            { icon: <Wand2 size={14} />, key: 'generate', label: t('wb.tabGenerate') },
+            { icon: <FolderOpen size={14} />, key: 'works', label: t('tab.works') },
+            { icon: <Lightbulb size={14} />, key: 'ideas', label: t('tab.ideas') },
+          ]}
+          onChange={setTab}
+          size={'small'}
+          variant={'rounded'}
+        />
+      </PanelBlock>
+
+      {tab === 'control' && (
+        <>
+      <Section title={t('expressions')}>
+        <Flexbox gap={6} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+          {(Object.keys(EXPRESSIONS) as ExpressionId[]).map((id) => (
+            <ToggleButton data-expr={id} key={id} onClick={() => studio.setExpression(id)} pressed={s.expression === id} size={'small'}>
+              {t(`expr.${id}`)}
+            </ToggleButton>
+          ))}
+        </Flexbox>
+      </Section>
+
+      <Section title={t('motions')}>
+        <Flexbox gap={6} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+          {(Object.keys(MOTION_DURATION) as MotionId[]).map((id) => (
+            <ToggleButton data-motion={id} key={id} onClick={() => studio.triggerMotion(id)} pressed={s.playing.includes(id)} size={'small'}>
+              {t(`motion.${id}`)}
+            </ToggleButton>
+          ))}
+        </Flexbox>
+      </Section>
+
+      <Text fontSize={12} style={{ lineHeight: 1.67, paddingInline: 4 }} type={'secondary'}>
+        {t('hint')}
+      </Text>
+
+      <Section title={t('source')}>
+        <Button block icon={Wand2} id="btn-workbench" onClick={() => setTab('generate')} variant={'primary'}>
+          {t('wb.open')}
+        </Button>
+        <Button block icon={ImagePlus} id="btn-upload" onClick={() => fileRef.current?.click()}>
+          {t('upload')}
+        </Button>
+        <Button block icon={Sparkles} id="btn-sample2" loading={s.loading} onClick={() => void studio.loadSample()}>
+          {t('sample2')}
+        </Button>
+        <Button block icon={Images} id="btn-layered" onClick={() => layerRef.current?.click()}>
+          {t('importLayered')}
+        </Button>
+        <Button block disabled={!hasModel} icon={ScanFace} id="btn-inspector" onClick={studio.openInspector}>
+          {t('inspector')}
+        </Button>
+        <Button block disabled={!hasModel} icon={FileJson} id="btn-export-json" onClick={studio.exportJson}>
+          {t('exportJson')}
+        </Button>
+        <Button block disabled={!hasModel} icon={FileArchive} id="btn-export-zip" onClick={() => void studio.exportZip()}>
+          {t('exportZip')}
+        </Button>
+        <input
+          accept="image/png,image/jpeg,image/webp"
+          hidden
+          id="file-input"
+          onChange={(e) => {
+            const f = e.target.files?.[0];
+            if (f) void studio.loadImageFile(f);
+            e.target.value = '';
+          }}
+          ref={fileRef}
+          type="file"
+        />
+        <input
+          accept=".zip,image/png,application/json"
+          hidden
+          id="layered-input"
+          multiple
+          onChange={(e) => {
+            const f = [...(e.target.files ?? [])];
+            if (f.length) void studio.loadLayered(f);
+            e.target.value = '';
+          }}
+          ref={layerRef}
+          type="file"
+        />
+      </Section>
+
+        </>
+      )}
+      {tab === 'generate' && <GeneratePane wb={wb} />}
+      {tab === 'works' && <CreationsPane wb={wb} />}
+      {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
+
+      <Segmented block id="lang" onChange={(v) => studio.setLanguage(v as Lang)} options={LANGS} size={'small'} value={s.lang} />
+      {s.model && (
+        <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
+          {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')}
+        </Text>
+      )}
+    </Flexbox>
+  );
+}

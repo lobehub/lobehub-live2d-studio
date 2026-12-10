@@ -1,0 +1,203 @@
+import superjson from 'superjson';
+
+export interface LobehubUser {
+  email: string | null;
+  id: string;
+  image: string | null;
+  name: string | null;
+}
+
+export interface SessionInfo {
+  lobehubUrl: string;
+  user: LobehubUser | null;
+}
+
+/** The model this studio is built around: Nano Banana 3 hosted by LobeHub. It is the default and the only one offered. */
+export const DEFAULT_MODEL = { model: 'gemini-nano-banana-3:image', provider: 'lobehub' } as const;
+
+export class NotSignedInError extends Error {
+  constructor() {
+    super('Not signed in to LobeHub');
+  }
+}
+
+/** The signed-in LobeHub account behind the browser's cookie, or null. Throws only when LobeHub itself is unreachable. */
+export async function fetchSession(): Promise<SessionInfo> {
+  const res = await fetch('/api/session', { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`session: ${res.status}`);
+  return (await res.json()) as SessionInfo;
+}
+
+export const signInUrl = (to = '/'): string => `/api/session/sign-in?${new URLSearchParams({ to })}`;
+
+export async function signOut(): Promise<void> {
+  await fetch('/api/session/sign-out', { credentials: 'same-origin', method: 'POST' });
+}
+
+/** tRPC wire format (batched, superjson), without pulling in the whole client. */
+export const encodeTrpcInput = (input: unknown): string => JSON.stringify({ 0: superjson.serialize(input) });
+
+export async function trpc<T>(path: string, input: unknown, kind: 'query' | 'mutation'): Promise<T> {
+  const base = `/api/trpc/lambda/${path}?batch=1`;
+  const res =
+    kind === 'query'
+      ? await fetch(`${base}&input=${encodeURIComponent(encodeTrpcInput(input))}`, { credentials: 'same-origin' })
+      : await fetch(base, { body: encodeTrpcInput(input), credentials: 'same-origin', headers: { 'content-type': 'application/json' }, method: 'POST' });
+  if (res.status === 401) throw new NotSignedInError();
+  const body = (await res.json().catch(() => null)) as { error?: unknown }[] | { error?: unknown } | null;
+  const item = Array.isArray(body) ? body[0] : body;
+  if (!res.ok || !item || 'error' in item) {
+    const e = (item as { error?: { json?: { message?: string }; message?: string } } | null)?.error;
+    if (e?.json && /UNAUTHORIZED/.test(JSON.stringify(e.json))) throw new NotSignedInError();
+    throw new Error(e?.json?.message ?? e?.message ?? `LobeHub request failed (${res.status})`);
+  }
+  return superjson.deserialize((item as { result: { data: never } }).result.data) as T;
+}
+
+// ---- image generation ----------------------------------------------------------------------------------------------
+
+export interface GenerationAsset {
+  url?: string | null;
+  thumbnailUrl?: string | null;
+}
+interface Generation {
+  asset?: GenerationAsset | null;
+  id: string;
+}
+interface CreateResult {
+  data?: { batch: unknown; generations: (Generation & { asyncTaskId?: string | null })[] };
+  success: boolean;
+}
+interface StatusResult {
+  error: { body?: { detail?: string }; message?: string; name?: string } | null;
+  generation: Generation | null;
+  status: string;
+}
+
+export interface GenerateRequest {
+  /** reference images, as URLs LobeHub can read (earlier results work) */
+  imageUrls?: string[];
+  prompt: string;
+  /** e.g. `3:4`, `2:3`, `1:1` */
+  aspectRatio?: string;
+  resolution?: '1K' | '2K' | '4K';
+}
+
+export interface GeneratedImage {
+  generationId: string;
+  url: string;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/**
+ * One Nano Banana 3 image through LobeHub's own generation service: it is billed to the signed-in account and also shows up
+ * in their LobeHub generation history. Resolves when the image is ready.
+ */
+export async function generateImage(req: GenerateRequest, opts: { signal?: AbortSignal; onStatus?: (s: string) => void } = {}): Promise<GeneratedImage> {
+  const topicId = await trpc<string>('generationTopic.createTopic', { type: 'image' }, 'mutation');
+  const created = await trpc<CreateResult>(
+    'image.createImage',
+    {
+      generationTopicId: topicId,
+      imageNum: 1,
+      ...DEFAULT_MODEL,
+      params: {
+        prompt: req.prompt,
+        ...(req.aspectRatio && { aspectRatio: req.aspectRatio }),
+        ...(req.resolution && { resolution: req.resolution }),
+        ...(req.imageUrls?.length && { imageUrls: req.imageUrls }),
+      },
+    },
+    'mutation',
+  );
+  const gen = created.data?.generations?.[0];
+  if (!created.success || !gen?.asyncTaskId) throw new Error('LobeHub did not start the generation (check your credits)');
+  const deadline = Date.now() + 5 * 60_000;
+  while (Date.now() < deadline) {
+    if (opts.signal?.aborted) throw new DOMException('Aborted', 'AbortError');
+    const s = await trpc<StatusResult>('generation.getGenerationStatus', { asyncTaskId: gen.asyncTaskId, generationId: gen.id }, 'query');
+    opts.onStatus?.(s.status);
+    if (s.status === 'success') {
+      const url = s.generation?.asset?.url;
+      if (!url) throw new Error('The generation finished without an image');
+      return { generationId: gen.id, url };
+    }
+    if (s.status === 'error') throw new Error(s.error?.body?.detail ?? s.error?.message ?? 'Generation failed');
+    await sleep(2500);
+  }
+  throw new Error('Generation timed out');
+}
+
+/** A generated image as a blob this page can read (goes through our server so the browser's CORS rules do not apply). */
+export async function fetchGeneratedBlob(url: string): Promise<Blob> {
+  const res = await fetch(`/api/image?${new URLSearchParams({ url })}`, { credentials: 'same-origin' });
+  if (!res.ok) throw new Error(`image: ${res.status}`);
+  return res.blob();
+}
+
+// ---- prototypes and the user's creations ------------------------------------------------------------------------------
+
+const PROMPT_HEAD = 'A single anime character, full body, standing, front view, facing the viewer.';
+const PROMPT_TAIL_START = ' Arms relaxed down';
+
+/** What a good rig source looks like: the user describes the character, we add everything else. */
+export const buildPrototypePrompt = (description: string): string =>
+  [
+    PROMPT_HEAD,
+    description.trim(),
+    'Arms relaxed down and slightly away from the body in a neutral A-pose so the sleeves never touch the torso, a symmetrical pose with no perspective distortion, neutral calm expression, eyes wide open looking straight ahead, mouth gently closed.',
+    'Polished high-detail anime key-visual quality: crisp clean line art with sharp clean edges, cel-shaded with gentle gradients, finely drawn hair strands with highlights, expressive eyes with layered highlights, detailed fabric folds and trims. Flat even studio lighting with no dramatic cast shadows, a plain pure white background, no scenery, no shadows on the background, no text, no watermark.',
+  ].join(' ');
+
+/** The user's own description back out of a prototype prompt (what to show on a card), or null if it is not one of ours. */
+export const descriptionFromPrompt = (prompt: string): string | null => {
+  if (!prompt.startsWith(PROMPT_HEAD)) return null;
+  const rest = prompt.slice(PROMPT_HEAD.length).trim();
+  const end = rest.indexOf(PROMPT_TAIL_START.trim());
+  return (end >= 0 ? rest.slice(0, end) : rest).trim();
+};
+
+export interface Creation {
+  createdAt: number;
+  /** batch id, used to delete it */
+  batchId: string;
+  description: string;
+  generationId: string;
+  thumbnailUrl: string;
+  url: string;
+}
+
+interface RecentBatch {
+  createdAt: Date | string;
+  generations: { asset?: GenerationAsset | null; id: string; task?: { status?: string } }[];
+  id: string;
+  model: string;
+  prompt: string;
+}
+
+/** The prototypes this studio generated for the signed-in account, newest first (from LobeHub's own generation history). */
+export async function listCreations(limit = 60): Promise<Creation[]> {
+  const out: Creation[] = [];
+  let cursor: { createdAt: Date; id: string } | undefined;
+  for (let page = 0; page < 3 && out.length < limit; page++) {
+    const res = await trpc<{ items: RecentBatch[]; nextCursor: { createdAt: Date; id: string } | null }>(
+      'generationBatch.listRecentBatches',
+      { cursor, limit: 50, type: 'image' },
+      'query',
+    );
+    for (const b of res.items) {
+      const description = descriptionFromPrompt(b.prompt);
+      const gen = b.generations?.[0];
+      if (description === null || b.model !== DEFAULT_MODEL.model || !gen?.asset?.url) continue;
+      out.push({ batchId: b.id, createdAt: new Date(b.createdAt).getTime(), description, generationId: gen.id, thumbnailUrl: gen.asset.thumbnailUrl ?? gen.asset.url, url: gen.asset.url });
+    }
+    if (!res.nextCursor) break;
+    cursor = res.nextCursor;
+  }
+  return out.slice(0, limit);
+}
+
+export async function deleteCreation(batchId: string): Promise<void> {
+  await trpc('generationBatch.deleteGenerationBatch', { batchId }, 'mutation');
+}

@@ -1,0 +1,54 @@
+{
+  "name": "lobehub-live2d-studio",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Live2D-style rig generator & viewer: turn one character illustration into an animated, mesh-deformed model in the browser (WebGL2, no Cubism SDK).",
+  "scripts": {
+    "dev": "vite --host 0.0.0.0 --port 5173",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0 --port 4173",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "export-sample": "node --experimental-strip-types scripts/export-sample.ts"
+  },
+  "dependencies": {
+    "fflate": "0.8.2",
+    "@lobehub/ui": "^6.27.3",
+    "react": "19.2.7",
+    "react-dom": "19.2.7",
+    "motion": "^15.0.1",
+    "lucide-react": "^1.31.0",
+    "superjson": "^2.2.6",
+    "@lobehub/icons": "^6.15.2",
+    "@lobehub/fluent-emoji": "^5.0.1"
+  },
+  "devDependencies": {
+    "@types/node": "22.10.5",
+    "@types/pngjs": "^6.0.5",
+    "pngjs": "^7.0.0",
+    "typescript": "5.7.3",
+    "vite": "6.0.7",
+    "vitest": "2.1.8",
+    "@vitejs/plugin-react": "^5.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0"
+  },
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/lobehub/lobehub-live2d-studio.git"
+  },
+  "homepage": "https://github.com/lobehub/lobehub-live2d-studio#readme",
+  "keywords": [
+    "live2d",
+    "vtuber",
+    "webgl2",
+    "anime",
+    "rigging",
+    "nano-banana"
+  ],
+  "engines": {
+    "node": "22.x"
+  }
+}
