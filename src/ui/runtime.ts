@@ -190,6 +190,20 @@ export class Studio {
     if (this.canvas && this.renderer) this.view = this.renderer.fitView(this.canvas.clientWidth, this.canvas.clientHeight);
   };
 
+  /** Saves what the stage shows right now (the current pose, transparent background) as a PNG. */
+  takeSnapshot = async (): Promise<void> => {
+    const c = this.canvas;
+    const m = this.snap.model;
+    if (!c || !m) return;
+    try {
+      const stamp = new Date().toISOString().replace(/[-:T]/g, '').slice(0, 14);
+      downloadBytes(await canvasToPngBytes(c), `${m.name}-${stamp}.png`, 'image/png');
+      this.say(t('snapshotDone'));
+    } catch (e) {
+      this.say(`${t('failed')}: ${(e as Error).message}`);
+    }
+  };
+
   // pointer / wheel handlers for the stage
   private panning = false;
   private last = { x: 0, y: 0 };
