@@ -4,7 +4,6 @@ import { useCallback, useEffect, useState } from 'react';
 
 import { type Creation, deleteCreation, listCreations } from '../../../lib/lobehub.ts';
 import { t } from '../../i18n.ts';
-import { PanelBlock } from '../PanelBlock.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
@@ -36,23 +35,26 @@ function Creations({ onAiSplit, onRig, refreshKey }: { onAiSplit: (c: Creation) 
     <Flexbox data-testid="creations" gap={10}>
       {error && <Text type={'danger'}>{error}</Text>}
       {!items.length && !error && <Text fontSize={12} type={'secondary'}>{t('wb.noCreations')}</Text>}
-      {items.map((c) => (
-        <PanelBlock data-creation={c.batchId} gap={8} key={c.batchId} padding={8}>
-          <img alt="" loading="lazy" src={proxied(c.thumbnailUrl)} style={{ aspectRatio: '3 / 4', borderRadius: 6, objectFit: 'contain', width: '100%' }} />
-          <Text ellipsis={{ rows: 2 }} fontSize={12} title={c.description}>{c.description}</Text>
-          <Text fontSize={12} type={'secondary'}>{timeAgo(c.createdAt)}</Text>
-          <Flexbox gap={4} horizontal>
-            <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} style={{ flex: 1 }} variant={'primary'}>{t('split.short')}</Button>
-            <Button icon={ScanFace} onClick={() => onRig(c)} size={'small'} title={t('wb.useThis')} />
-            <Button href={proxied(c.url)} icon={Download} size={'small'} target="_blank" title={t('wb.download')} />
-            {confirming === c.batchId ? (
-              <Button danger onClick={async () => { await deleteCreation(c.batchId).catch(() => undefined); setConfirming(null); load(); }} size={'small'}>{t('wb.confirmDelete')}</Button>
-            ) : (
-              <Button icon={Trash2} onClick={() => setConfirming(c.batchId)} size={'small'} title={t('wb.delete')} />
-            )}
-          </Flexbox>
-        </PanelBlock>
-      ))}
+      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: '1fr 1fr' }}>
+        {items.map((c) => {
+          const bar = { background: 'rgba(0,0,0,.55)', borderRadius: 6 } as const;
+          return (
+            <div data-creation={c.batchId} key={c.batchId} style={{ aspectRatio: '1 / 1', background: '#fff', borderRadius: 8, overflow: 'hidden', position: 'relative' }} title={`${c.description}\n${timeAgo(c.createdAt)}`}>
+              <img alt="" loading="lazy" src={proxied(c.thumbnailUrl)} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />
+              <Flexbox gap={4} horizontal style={{ bottom: 4, left: 4, position: 'absolute', right: 4 }}>
+                <Button icon={Wand2} onClick={() => onAiSplit(c)} size={'small'} style={{ ...bar, color: '#fff', flex: 1, minWidth: 0 }} title={t('split.open')} variant={'text'} />
+                <Button icon={ScanFace} onClick={() => onRig(c)} size={'small'} style={{ ...bar, color: '#fff' }} title={t('wb.useThis')} variant={'text'} />
+                <Button href={proxied(c.url)} icon={Download} size={'small'} style={{ ...bar, color: '#fff' }} target="_blank" title={t('wb.download')} variant={'text'} />
+                {confirming === c.batchId ? (
+                  <Button danger onClick={async () => { await deleteCreation(c.batchId).catch(() => undefined); setConfirming(null); load(); }} size={'small'}>{t('wb.confirmDelete')}</Button>
+                ) : (
+                  <Button icon={Trash2} onClick={() => setConfirming(c.batchId)} size={'small'} style={{ ...bar, color: '#fff' }} title={t('wb.delete')} variant={'text'} />
+                )}
+              </Flexbox>
+            </div>
+          );
+        })}
+      </div>
     </Flexbox>
   );
 }
