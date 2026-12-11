@@ -25,11 +25,11 @@ function SampleModal({ onClose, open, samples }: { onClose: () => void; open: bo
   const q = query.trim().toLowerCase();
   const shown = q ? samples.filter((x) => `${x.name} ${x.nameZh ?? ''}`.toLowerCase().includes(q)) : samples;
   return (
-    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={1240}>
+    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={1160}>
       <Flexbox data-testid="new-work-samples" gap={16} horizontal style={{ alignItems: 'stretch' }}>
         <Flexbox gap={12} style={{ flex: 1, minWidth: 0 }}>
           <Input allowClear onChange={(e) => setQuery(e.target.value)} placeholder={t('sw.search')} prefix={<Search size={14} />} value={query} />
-          <div data-testid="sample-grid" style={{ alignContent: 'start', display: 'grid', gap: 14, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', maxHeight: 520, overflowY: 'auto', padding: 3 }}>
+          <div data-testid="sample-grid" style={{ alignContent: 'start', display: 'grid', gap: 14, gridTemplateColumns: 'repeat(3, minmax(0, 1fr))', height: 'calc(88vh - 190px)', overflowY: 'auto', padding: 3 }}>
             {shown.map((x) => {
               const on = chosen === x.id;
               return (
@@ -54,7 +54,7 @@ function SampleModal({ onClose, open, samples }: { onClose: () => void; open: bo
             {!shown.length && <Text fontSize={12} type={'secondary'}>{t('sw.noMatch')}</Text>}
           </div>
         </Flexbox>
-        <Flexbox gap={12} style={{ flex: '0 0 380px', minWidth: 0 }}>
+        <Flexbox gap={12} style={{ flex: '0 0 400px', minWidth: 0 }}>
           <div style={{ flex: 1, minHeight: 440 }}>
             <CharacterStage sample={picked} />
           </div>
