@@ -6,6 +6,10 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/samples/:path*",
+      "destination": "/api/samples?path=:path*"
+    },
+    {
       "source": "/((?!api/|sample/|assets/).*)",
       "destination": "/index.html"
     }
