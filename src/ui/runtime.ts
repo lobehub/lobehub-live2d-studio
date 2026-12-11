@@ -41,6 +41,8 @@ export interface Snapshot {
   /** the loaded model has changes that were never saved or exported */
   unsaved: boolean;
   /** the saved project this model is (set after saving or opening one), so saving again replaces it */
+  /** counts the models opened from outside a split (a project, a draft, a sample, a file): what the split pane shows is then out of date */
+  loadRev: number;
   projectId: string | null;
   projectName: string;
   /** the id the model's autosaved draft is stored under (the project id once it is saved), and when it was last stored */
@@ -87,7 +89,7 @@ export class Studio {
     const mode = readThemeMode();
     this.snap = {
       lang: getLang(), theme: resolveTheme(mode), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false, stageBg: 'grid',
-      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, projectsRev: 0, confirmLoad: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, loadRev: 0, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, projectsRev: 0, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
   }
@@ -288,6 +290,7 @@ export class Studio {
     try {
       const m = await fn();
       this.setModel(m, true, !pristine);
+      this.set({ loadRev: this.snap.loadRev + 1 });
       after?.(m);
       this.say(`${t('done')}: ${label || m.name} (${m.parts.length} ${t('parts')})`);
       if (openInspector) this.set({ inspector: true });

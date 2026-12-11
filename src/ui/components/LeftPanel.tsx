@@ -55,6 +55,13 @@ export function LeftPanel() {
   const [session, setSession] = useState<SplitSessionType | null>(null);
   const wb = useWorkbench(tab !== 'control' || session !== null);
   useEffect(() => () => session?.dispose(), [session]);
+  // a project, draft, sample or file opened on the stage replaces what the split was showing: drop the old session instead of listing its layers
+  const loadRev = useRef(s.loadRev);
+  useEffect(() => {
+    if (s.loadRev === loadRev.current) return;
+    loadRev.current = s.loadRev;
+    setSession(null);
+  }, [s.loadRev]);
   const openAi = (src: Blob | string, name = 'generated') =>
     studio.confirmReplace(async () => {
       let blob: Blob;
