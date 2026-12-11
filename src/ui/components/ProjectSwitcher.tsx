@@ -12,6 +12,14 @@ import { PanelBlock } from './PanelBlock.tsx';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import type { Workbench } from './workbench/useWorkbench.ts';
 
+const HOVER_CSS = `
+.l2d-pick{transition:background-color .15s ease,color .15s ease}
+.l2d-pick:hover{background:var(--lobe-color-fill-secondary,rgba(128,128,128,.16)) !important}
+.l2d-pick:active{background:var(--lobe-color-fill,rgba(128,128,128,.24)) !important}
+.l2d-pick:focus-visible{outline:2px solid var(--lobe-color-primary,#1677ff);outline-offset:-2px}
+.l2d-pick[aria-current]{background:var(--lobe-color-fill-secondary,rgba(128,128,128,.16))}
+.l2d-pick[aria-current]:hover{background:var(--lobe-color-fill,rgba(128,128,128,.24)) !important}
+`;
 const BUILTIN = 'builtin:';
 const ROW = { alignItems: 'center', background: 'transparent', border: 0, borderRadius: 6, color: 'inherit', cursor: 'pointer', display: 'flex', font: 'inherit', gap: 8, padding: '6px 8px', textAlign: 'left', width: '100%' } as const;
 
@@ -86,7 +94,7 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
     ? <Avatar avatar={thumb} shape={'square'} size={22} title={name} />
     : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: 12, fontWeight: 600, height: 22, justifyContent: 'center', width: 22 }}>{name.slice(0, 1).toUpperCase()}</span>;
   const item = (label: string, value: string, thumb?: string, tag?: string) => (
-    <button aria-current={value === currentValue || undefined} data-testid="work-option" key={value} onClick={() => choose(value)} style={{ ...ROW, background: value === currentValue ? 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))' : 'transparent' }} type="button">
+    <button aria-current={value === currentValue || undefined} className="l2d-pick" data-testid="work-option" key={value} onClick={() => choose(value)} style={{ ...ROW, background: undefined, padding: '8px 10px' }} type="button">
       {avatar(label, thumb)}
       <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
       {tag && <Tag size={'small'}>{tag}</Tag>}
@@ -115,9 +123,10 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   return (
     <>
       <PanelBlock gap={6} padding={8}>
+        <style>{HOVER_CSS}</style>
         <Flexbox align={'center'} gap={8} horizontal>
           <Popover content={content} onOpenChange={setOpen} open={open} placement={'bottomLeft'} trigger={'click'}>
-            <button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ ...ROW, flex: '0 1 auto', maxWidth: '100%', minWidth: 0, padding: '4px 8px', width: 'auto' }} type="button">
+            <button aria-label={`${t('sw.title')}: ${title}`} className="l2d-pick" data-testid="work-select" style={{ ...ROW, background: undefined, flex: '0 1 auto', maxWidth: '100%', minWidth: 0, padding: '4px 8px', width: 'auto' }} type="button">
               {avatar(title, currentThumb)}
               <Text ellipsis style={{ minWidth: 0 }} weight={600}>{title}</Text>
               <ChevronDown size={14} style={{ flex: 'none', opacity: 0.6 }} />
