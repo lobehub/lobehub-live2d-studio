@@ -1,5 +1,5 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { AlertTriangle, Check, Clock, ImagePlus, Images, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Check, Clock, ImagePlus, Loader2, Pencil, Plus, RefreshCw, Sparkles, Square, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
@@ -71,10 +71,8 @@ export function SplitPane({ onPick, onPickLocal, onClose, session, wb }: { onClo
     <Gate wb={wb}>
       {session ? <Body onClose={onClose} session={session} wb={wb} /> : (
         <Flexbox data-testid="split-empty" gap={10}>
-          <Text weight={600}>{t('sp.pickArtwork')}</Text>
           <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
-          <Button block data-testid="split-open-gallery" icon={Images} onClick={() => window.dispatchEvent(new CustomEvent('studio:gallery'))} size={'small'}>{t('tab.works')}</Button>
-          <Button block icon={Wand2} onClick={onPick} size={'small'}>{t('sp.uploadOwn')}</Button>
+          <Button block data-testid="split-open-new" icon={Plus} onClick={() => window.dispatchEvent(new CustomEvent('studio:tab', { detail: 'new' }))} size={'small'}>{t('tab.new')}</Button>
         </Flexbox>
       )}
     </Gate>

@@ -1,5 +1,5 @@
 import { Button, Flexbox, Text } from '@lobehub/ui';
-import { Images, Upload, Wand2 } from 'lucide-react';
+import { Images, Wand2 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 
 import { t } from '../../i18n.ts';
@@ -27,8 +27,12 @@ export function NewWorkPane({ wb }: { wb: Workbench }) {
       <Gate wb={wb}>
         <Flexbox gap={8}>
           <StartCard hint={t('sw.byGenerateHint')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.byGenerate')} />
-          <StartCard hint={t('sw.byGalleryHint')} icon={Images} id="gallery" onClick={fire('studio:gallery')} title={t('sw.byGallery')} />
-          <StartCard hint={t('sw.byUploadHint')} icon={Upload} id="upload" onClick={fire('studio:upload')} title={t('sw.byUpload')} />
+          <PanelBlock data-testid="new-card-gallery" gap={8} padding={12}>
+            <Text weight={600}>{t('sp.pickArtwork')}</Text>
+            <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
+            <Button block data-testid="new-gallery" icon={<Images size={14} />} onClick={fire('studio:gallery')} size={'small'}>{t('tab.works')}</Button>
+            <Button block data-testid="new-upload" icon={<Wand2 size={14} />} onClick={fire('studio:upload')} size={'small'}>{t('sp.uploadOwn')}</Button>
+          </PanelBlock>
         </Flexbox>
       </Gate>
       <StartCard hint={t('sw.byLayeredHint')} icon={Images} id="layered" onClick={fire('studio:layered')} title={t('importLayered')} />
