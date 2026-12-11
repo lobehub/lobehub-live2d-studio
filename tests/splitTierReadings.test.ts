@@ -23,40 +23,47 @@ beforeEach(() => {
   vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL: () => {} });
 });
 
-/** A split kept at the fine (ultra) tier, switched to a lower one, showed a body without its skirt and legs and a front hair without its hat. */
-describe('the body and front hair drawn in the ultra tier belong to that tier', () => {
-  const open = async () => {
+/** The ultra tier redraws the body and front hair without the skirt, legs and hat, so the other tiers' versions of them must not be mixed in. */
+describe('the body and front hair of the ultra tier and of the lower tiers are kept apart', () => {
+  const open = async (tierId: string, ...ids: string[]) => {
     const session = new SplitSession(new Blob(['x']), 'work', { onAssemble: () => {}, onAuthError: () => {} });
     await session.init({ assemble: false });
-    await session.restore(layers('back_hair', 'front_hair', 'body', 'arm_l', 'arm_r', 'skirt', 'leg_l', 'leg_r', 'headwear'), { assemble: false, tierId: 'ultra' });
+    await session.restore(layers(...ids), { assemble: false, tierId });
     return session;
   };
   const flush = () => new Promise((r) => setTimeout(r, 0));
 
-  it('leaves them out once the tier is not ultra', async () => {
-    const session = await open();
-    session.setTier('standard');
-    await flush();
-    const last = assembled.at(-1)!;
-    expect(last).toContain('back_hair');
-    expect(last).toContain('arm_l');
-    expect(last).not.toContain('body');
-    expect(last).not.toContain('front_hair');
-    const states = Object.fromEntries(session.getSnapshot().layers.map((l) => [l.id, l.status]));
-    expect(states.body).toBe('idle');
-    expect(states.front_hair).toBe('idle');
-    expect(states.back_hair).toBe('done');
-  });
-
-  it('puts them back when the tier returns to ultra', async () => {
-    const session = await open();
-    session.setTier('standard');
-    await flush();
+  it('leaves the standard body and front hair out when going up to ultra, and brings them back', async () => {
+    const session = await open('standard', 'back_hair', 'front_hair', 'body', 'arm_l', 'arm_r');
     session.setTier('ultra');
     await flush();
-    const last = assembled.at(-1)!;
-    expect(last).toContain('body');
-    expect(last).toContain('front_hair');
-    expect(last).toContain('skirt');
+    const up = assembled.at(-1)!;
+    expect(up).toContain('back_hair');
+    expect(up).not.toContain('body');
+    expect(up).not.toContain('front_hair');
+    session.setTier('standard');
+    await flush();
+    expect(assembled.at(-1)).toContain('body');
+  });
+});
+
+/** Going down from a split drawn at a higher tier showed a body without its skirt and legs and a front hair without its hat. */
+describe('a split cannot go down a tier once the higher one is drawn', () => {
+  it('stays at the ultra tier', async () => {
+    const session = new SplitSession(new Blob(['x']), 'work', { onAssemble: () => {}, onAuthError: () => {} });
+    await session.init({ assemble: false });
+    await session.restore(layers('back_hair', 'front_hair', 'body', 'skirt', 'leg_l', 'headwear'), { assemble: false, tierId: 'ultra' });
+    expect(session.getSnapshot().floorTierId).toBe('ultra');
+    session.setTier('standard');
+    session.setTier('fine');
+    expect(session.getSnapshot().tierId).toBe('ultra');
+  });
+
+  it('can go down while nothing of the higher tier is drawn', async () => {
+    const session = new SplitSession(new Blob(['x']), 'work', { onAssemble: () => {}, onAuthError: () => {} });
+    await session.init({ assemble: false });
+    session.setTier('fine');
+    session.setTier('standard');
+    expect(session.getSnapshot().tierId).toBe('standard');
   });
 });

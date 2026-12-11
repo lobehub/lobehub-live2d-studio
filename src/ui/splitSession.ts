@@ -36,6 +36,8 @@ export interface SplitSnapshot {
   phase: 'preparing' | 'ready' | 'error';
   sourceUrl: string;
   tierId: Tier['id'];
+  /** the lowest tier this split can still be switched to: what is drawn already belongs to it or a higher one */
+  floorTierId: Tier['id'];
 }
 
 async function sourceSize(blob: Blob): Promise<{ height: number; width: number }> {
@@ -84,7 +86,7 @@ export class SplitSession {
   private muted = false;
 
   constructor(private readonly source: Blob, name: string, private readonly hooks: Hooks) {
-    this.snap = { assembling: false, detecting: false, error: '', extras: [], ids: [], layers: [], name, phase: 'preparing', sourceUrl: URL.createObjectURL(source), tierId: this.tier.id };
+    this.snap = { assembling: false, detecting: false, error: '', extras: [], ids: [], layers: [], name, phase: 'preparing', sourceUrl: URL.createObjectURL(source), tierId: this.tier.id, floorTierId: 'standard' };
     this.refresh();
   }
 
@@ -147,6 +149,8 @@ export class SplitSession {
   setTier(id: Tier['id']): void {
     const next = TIERS.find((t) => t.id === id);
     if (!next || !next.available || next.id === this.tier.id) return;
+    // drawn layers are not thrown away by going down a tier: the lower tiers are no use once the higher one has been drawn
+    if (TIERS.indexOf(next) < TIERS.findIndex((t) => t.id === this.floorTier())) return;
     const crossesUltra = (next.id === 'ultra') !== (this.tier.id === 'ultra');
     this.tier = next;
     if (crossesUltra) this.swapReadings();
@@ -154,6 +158,10 @@ export class SplitSession {
     this.refresh();
     if (next.id === 'ultra' && !this.detected) void this.detect();
     void this.assemble();
+  }
+
+  private floorTier(): Tier['id'] {
+    return tierForLayers([...this.done.keys()]);
   }
 
   /**
@@ -359,6 +367,7 @@ export class SplitSession {
       ids,
       layers: ids.map((id) => ({ id, ...this.state(id), ...(names.has(id) ? { label: names.get(id) } : {}) })),
       tierId: this.tier.id,
+      floorTierId: this.floorTier(),
     };
     for (const l of [...this.listeners]) l();
   }

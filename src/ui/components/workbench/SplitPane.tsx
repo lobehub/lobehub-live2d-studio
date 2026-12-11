@@ -1,4 +1,4 @@
-import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
+import { Button, Flexbox, Segmented, Tag, Text, TextArea, Tooltip } from '@lobehub/ui';
 import { AlertTriangle, Check, Clock, Loader2, Pencil, Plus, RefreshCw, Sparkles, Square, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
@@ -115,7 +115,11 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
               block
               data-testid="split-tier"
               onChange={(v) => session.setTier(v as 'standard' | 'fine' | 'ultra')}
-              options={TIERS.map((x) => ({ disabled: !x.available, label: `${t(`split.tier.${x.id}`).replace(/（.*）/, '')} · ${tierImages(x)}`, value: x.id }))}
+              options={TIERS.map((x) => {
+                const locked = TIERS.indexOf(x) < TIERS.findIndex((y) => y.id === snap.floorTierId);
+                const label = `${t(`split.tier.${x.id}`).replace(/（.*）/, '')} · ${tierImages(x)}`;
+                return { disabled: !x.available || locked, label: locked ? <Tooltip title={t('sp.tierLocked')}><span>{label}</span></Tooltip> : label, value: x.id };
+              })}
               size={'small'}
               value={snap.tierId}
             />
