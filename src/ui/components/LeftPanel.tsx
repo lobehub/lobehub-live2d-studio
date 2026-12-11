@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Modal, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Images, Layers, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
+import { Layers, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -47,10 +47,12 @@ export function LeftPanel() {
     const on = (e: Event) => setTab((e as CustomEvent<string>).detail);
     const upload = () => aiRef.current?.click();
     const gallery = () => setGalleryOpen(true);
+    const layered = () => layerRef.current?.click();
     window.addEventListener('studio:tab', on);
     window.addEventListener('studio:upload', upload);
     window.addEventListener('studio:gallery', gallery);
-    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); window.removeEventListener('studio:gallery', gallery); };
+    window.addEventListener('studio:layered', layered);
+    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); window.removeEventListener('studio:gallery', gallery); window.removeEventListener('studio:layered', layered); };
   }, []);
   const account = useAccount();
   // autosave needs an account that may write in this space
@@ -167,6 +169,32 @@ export function LeftPanel() {
         </Text>
       </PanelBlock>
 
+
+        </>
+      )}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} session={session} wb={wb} />}
+      {tab === 'split' && (
+        <Flexbox gap={8}>
+          <Button block data-testid="resplit-current" disabled={!s.model} onClick={() => { const m = s.model; if (m) rawToCanvas(m.source).toBlob((b) => { if (b) void openAi(b, m.name); }, 'image/png'); }} size={'small'}>{t('resplitCurrent')}</Button>
+          <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
+        </Flexbox>
+      )}
+      <Modal destroyOnHidden footer={null} onCancel={() => setGalleryOpen(false)} open={galleryOpen} title={t('tab.works')} width={720}>
+        <CreationsPane onAiSplit={(blob, name) => { setGalleryOpen(false); void openAi(blob, name); }} wb={wb} />
+      </Modal>
+
+      {s.model && (
+        <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
+          {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')} · {s.fps ? s.fps : '--'} FPS
+        </Text>
+      )}
+      {s.unsaved && (
+        <Flexbox align={'center'} data-testid="unsaved-note" gap={6} horizontal style={{ paddingInline: 4 }}>
+          <Tag color={'warning'}>{t('unsaved.tag')}</Tag>
+          <Text data-testid="draft-status" fontSize={12} type={s.draftAt ? 'success' : 'secondary'}>{s.draftAt ? t('draft.saved') : account.user ? t('draft.pending') : t('unsaved.note')}</Text>
+        </Flexbox>
+      )}
+      </Flexbox>
       <>
         <input
           accept="image/png,image/jpeg,image/webp"
@@ -194,33 +222,6 @@ export function LeftPanel() {
           type="file"
         />
       </>
-
-        </>
-      )}
-      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} session={session} wb={wb} />}
-      {tab === 'split' && (
-        <Flexbox gap={8}>
-          <Button block data-testid="import-layered" icon={Images} onClick={() => document.getElementById('layered-input')?.click()} size={'small'}>{t('importLayered')}</Button>
-          <Button block data-testid="resplit-current" disabled={!s.model} onClick={() => { const m = s.model; if (m) rawToCanvas(m.source).toBlob((b) => { if (b) void openAi(b, m.name); }, 'image/png'); }} size={'small'}>{t('resplitCurrent')}</Button>
-          <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
-        </Flexbox>
-      )}
-      <Modal destroyOnHidden footer={null} onCancel={() => setGalleryOpen(false)} open={galleryOpen} title={t('tab.works')} width={720}>
-        <CreationsPane onAiSplit={(blob, name) => { setGalleryOpen(false); void openAi(blob, name); }} wb={wb} />
-      </Modal>
-
-      {s.model && (
-        <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
-          {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')} · {s.fps ? s.fps : '--'} FPS
-        </Text>
-      )}
-      {s.unsaved && (
-        <Flexbox align={'center'} data-testid="unsaved-note" gap={6} horizontal style={{ paddingInline: 4 }}>
-          <Tag color={'warning'}>{t('unsaved.tag')}</Tag>
-          <Text data-testid="draft-status" fontSize={12} type={s.draftAt ? 'success' : 'secondary'}>{s.draftAt ? t('draft.saved') : account.user ? t('draft.pending') : t('unsaved.note')}</Text>
-        </Flexbox>
-      )}
-      </Flexbox>
       <input
         accept="image/png,image/jpeg,image/webp"
         hidden
