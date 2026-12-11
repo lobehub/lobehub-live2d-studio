@@ -44,11 +44,13 @@ export function LeftPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState('control');
-  // the home page's “start creating” picks where the editor begins
+  // the new-work dialog picks where creating begins; uploading goes straight to the file picker
   useEffect(() => {
     const on = (e: Event) => setTab((e as CustomEvent<string>).detail);
+    const upload = () => aiRef.current?.click();
     window.addEventListener('studio:tab', on);
-    return () => window.removeEventListener('studio:tab', on);
+    window.addEventListener('studio:upload', upload);
+    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); };
   }, []);
   const account = useAccount();
   // autosave needs an account that may write in this space

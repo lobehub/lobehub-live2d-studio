@@ -1,5 +1,5 @@
-import { Button, Flexbox, Popover, Tag, Text } from '@lobehub/ui';
-import { ChevronsUpDown, Pencil, Plus, Trash2 } from 'lucide-react';
+import { Button, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
+import { ChevronsUpDown, Pencil, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -58,20 +58,45 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
   const isSample = !blank && !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
   const name = blank ? t('sw.untitled') : isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
 
-  const content = (
-    <Flexbox data-testid="project-list" gap={4} style={{ maxHeight: 420, overflowY: 'auto', width: 288 }}>
-      <Button block data-testid="new-project" icon={Plus} onClick={() => { setOpen(false); void studio.startCreating('generate'); }} size={'small'}>{t('sw.new')}</Button>
-      {samples.length > 0 && (
-        <Flexbox gap={2}>
-          <Text fontSize={11} style={{ padding: '4px 6px 0' }} type={'secondary'}>{t('sw.fromSample')}</Text>
-          <Flexbox gap={4} horizontal style={{ padding: '0 4px' }} wrap={'wrap'}>
-            {samples.map((x) => (
-              <Button data-testid={`sample-${x.id}`} key={x.id} onClick={() => { setOpen(false); void studio.loadSample(x.id); }} size={'small'} variant={model?.name === x.id && isSample ? 'primary' : 'outline'}>{x.name}</Button>
-            ))}
-          </Flexbox>
+  const [picking, setPicking] = useState(false);
+  const optionStyle = { alignItems: 'flex-start', border: '1px solid var(--lobe-color-border, rgba(128,128,128,.3))', borderRadius: 10, cursor: 'pointer', padding: 12 } as const;
+  const create = (
+    <Flexbox gap={8}>
+      <Text weight={600}>{t('sw.new')}</Text>
+      <Flexbox gap={8} horizontal>
+        <Flexbox data-testid="new-generate" flex={1} gap={4} onClick={() => { setOpen(false); void studio.startCreating('generate'); }} role="button" style={optionStyle} tabIndex={0}>
+          <Wand2 size={18} />
+          <Text weight={600}>{t('sw.byGenerate')}</Text>
+          <Text fontSize={12} type={'secondary'}>{t('sw.byGenerateHint')}</Text>
+        </Flexbox>
+        <Flexbox data-testid="new-upload" flex={1} gap={4} onClick={() => { setOpen(false); void studio.startCreating('split').then(() => window.dispatchEvent(new CustomEvent('studio:upload'))); }} role="button" style={optionStyle} tabIndex={0}>
+          <Upload size={18} />
+          <Text weight={600}>{t('sw.byUpload')}</Text>
+          <Text fontSize={12} type={'secondary'}>{t('sw.byUploadHint')}</Text>
+        </Flexbox>
+        <Flexbox data-testid="new-sample" flex={1} gap={4} onClick={() => setPicking(!picking)} role="button" style={optionStyle} tabIndex={0}>
+          <Sparkles size={18} />
+          <Text weight={600}>{t('sw.bySample')}</Text>
+          <Text fontSize={12} type={'secondary'}>{t('sw.bySampleHint')}</Text>
+        </Flexbox>
+      </Flexbox>
+      {picking && samples.length > 0 && (
+        <Flexbox gap={6} horizontal wrap={'wrap'}>
+          {samples.map((x) => (
+            <Button data-testid={`sample-${x.id}`} key={x.id} onClick={() => { setOpen(false); setPicking(false); void studio.loadSample(x.id); }} size={'small'}>{x.name}</Button>
+          ))}
         </Flexbox>
       )}
-      {!rows.length && <Text fontSize={12} style={{ padding: 8 }} type={'secondary'}>{t('sw.none')}</Text>}
+    </Flexbox>
+  );
+
+  const content = (
+    <Flexbox data-testid="project-list" gap={16}>
+      {create}
+      <Flexbox gap={4}>
+        <Text weight={600}>{t('sw.mine')}</Text>
+        {!rows.length && <Text fontSize={12} type={'secondary'}>{t('sw.none')}</Text>}
+        <Flexbox gap={4} style={{ maxHeight: 320, overflowY: 'auto' }}>
       {rows.map(({ draft, project }) => {
         const p = project;
         const id = (p?.id ?? draft?.id) as string;
@@ -113,6 +138,8 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
           </Flexbox>
         );
       })}
+        </Flexbox>
+      </Flexbox>
     </Flexbox>
   );
 
@@ -121,8 +148,7 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
   return (
     <>
       <PanelBlock gap={0} padding={6}>
-        <Popover content={content} onOpenChange={setOpen} open={open} placement={'bottomLeft'} trigger={'click'}>
-          <button data-testid="project-switcher" style={{ alignItems: 'center', background: 'none', border: 0, color: 'inherit', cursor: 'pointer', display: 'flex', font: 'inherit', gap: 8, padding: 4, textAlign: 'start', width: '100%' }} type="button">
+        <button onClick={() => setOpen(true)} data-testid="project-switcher" style={{ alignItems: 'center', background: 'none', border: 0, color: 'inherit', cursor: 'pointer', display: 'flex', font: 'inherit', gap: 8, padding: 4, textAlign: 'start', width: '100%' }} type="button">
             <Thumb size={30} src={cur?.thumb ? projectFileUrl(cur.id, 'thumb.png', cur.version) : null} />
             <span style={{ flex: 1, lineHeight: 1.3, minWidth: 0 }}>
               <Text ellipsis fontSize={11} type={'secondary'}>{t('sw.title')}</Text>
@@ -132,7 +158,7 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
             {unsaved && <Tag color={'warning'} size={'small'}>{t('draft.tag')}</Tag>}
             <ChevronsUpDown size={14} style={{ opacity: 0.6 }} />
           </button>
-        </Popover>
+        <Modal footer={null} onCancel={() => setOpen(false)} open={open} title={t('sw.title')} width={560}>{content}</Modal>
       </PanelBlock>
       <NameModal
         initial={renaming?.name ?? ''}

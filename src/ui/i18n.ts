@@ -5,6 +5,13 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.byGenerate': 'AI 生成',
+  'sw.byGenerateHint': '描述角色，生成原型图再拆件',
+  'sw.byUpload': '上传原图',
+  'sw.byUploadHint': '选一张立绘，自动拆件',
+  'sw.bySample': '从示例创建',
+  'sw.bySampleHint': '拿一个示例当起点',
+  'sw.mine': '我的作品',
   'sw.blank': '新作品：在左侧上传立绘、AI 生成或导入分层',
   'sw.fromSample': '从示例开始',
   'sw.sample': '示例',
@@ -356,6 +363,13 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.byGenerate': 'AI 生成',
+  'sw.byGenerateHint': 'キャラを説明して原型図を生成',
+  'sw.byUpload': '原画をアップロード',
+  'sw.byUploadHint': '立ち絵を選んで自動でパーツ分け',
+  'sw.bySample': 'サンプルから作成',
+  'sw.bySampleHint': 'サンプルを出発点にする',
+  'sw.mine': 'マイ作品',
   'sw.blank': '新しい作品：左のパネルで立ち絵のアップロード・AI 生成・レイヤー読み込み',
   'sw.fromSample': 'サンプルから始める',
   'sw.sample': 'サンプル',
@@ -682,6 +696,13 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.byGenerate': 'Generate with AI',
+  'sw.byGenerateHint': 'Describe a character, then split it',
+  'sw.byUpload': 'Upload art',
+  'sw.byUploadHint': 'Pick a picture and split it',
+  'sw.bySample': 'From a sample',
+  'sw.bySampleHint': 'Start from a sample character',
+  'sw.mine': 'My works',
   'sw.blank': 'New work: upload art, generate with AI, or import layers on the left',
   'sw.fromSample': 'Start from a sample',
   'sw.sample': 'Sample',
