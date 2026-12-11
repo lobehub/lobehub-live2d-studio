@@ -180,7 +180,7 @@
     },
     {
       "file": "headwear.png",
-      "group": "hair",
+      "group": "accessory",
       "id": "headwear",
       "name": "Headwear",
       "nameZh": "\u5934\u9970",
@@ -190,7 +190,7 @@
     },
     {
       "file": "hair_ornament.png",
-      "group": "hair",
+      "group": "accessory",
       "id": "hair_ornament",
       "name": "Hair Ornaments",
       "nameZh": "\u53d1\u9970\u6302\u4ef6",
@@ -200,7 +200,7 @@
     },
     {
       "file": "chest_bow.png",
-      "group": "body",
+      "group": "accessory",
       "id": "chest_bow",
       "name": "Neck Bow",
       "nameZh": "\u80f8\u524d\u8774\u8776\u7ed3",
@@ -210,7 +210,7 @@
     },
     {
       "file": "waist_ornament.png",
-      "group": "body",
+      "group": "accessory",
       "id": "waist_ornament",
       "name": "Waist Ornaments",
       "nameZh": "\u8170\u95f4\u6302\u9970",
@@ -230,7 +230,7 @@
     },
     {
       "file": "cat_ear_l.png",
-      "group": "hair",
+      "group": "accessory",
       "id": "cat_ear_l",
       "name": "Left Ear",
       "nameZh": "\u5de6\u8033",
@@ -240,7 +240,7 @@
     },
     {
       "file": "cat_ear_r.png",
-      "group": "hair",
+      "group": "accessory",
       "id": "cat_ear_r",
       "name": "Right Ear",
       "nameZh": "\u53f3\u8033",

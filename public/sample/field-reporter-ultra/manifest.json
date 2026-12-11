@@ -170,7 +170,7 @@
     },
     {
       "file": "headwear.png",
-      "group": "hair",
+      "group": "accessory",
       "id": "headwear",
       "name": "Headwear",
       "nameZh": "\u5934\u9970",
@@ -180,7 +180,7 @@
     },
     {
       "file": "waist_ornament.png",
-      "group": "body",
+      "group": "accessory",
       "id": "waist_ornament",
       "name": "Waist Ornaments",
       "nameZh": "\u8170\u95f4\u6302\u9970",

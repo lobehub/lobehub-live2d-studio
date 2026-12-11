@@ -334,13 +334,13 @@ const BASE_META: Record<string, Meta> = {
   skirt: { group: 'body', name: 'Skirt', nameZh: '裙子', z: 4 },
   leg_l: { group: 'body', name: 'Left Leg', nameZh: '左腿', z: 2.8 },
   leg_r: { group: 'body', name: 'Right Leg', nameZh: '右腿', z: 2.8 },
-  headwear: { group: 'hair', name: 'Headwear', nameZh: '头饰', z: 12 },
-  hair_ornament: { group: 'hair', name: 'Hair Ornaments', nameZh: '发饰挂件', z: 11.5 },
-  chest_bow: { group: 'body', name: 'Neck Bow', nameZh: '胸前蝴蝶结', z: 5 },
-  waist_ornament: { group: 'body', name: 'Waist Ornaments', nameZh: '腰间挂饰', z: 4.8 },
+  headwear: { group: 'accessory', name: 'Headwear', nameZh: '头饰', z: 12 },
+  hair_ornament: { group: 'accessory', name: 'Hair Ornaments', nameZh: '发饰挂件', z: 11.5 },
+  chest_bow: { group: 'accessory', name: 'Neck Bow', nameZh: '胸前蝴蝶结', z: 5 },
+  waist_ornament: { group: 'accessory', name: 'Waist Ornaments', nameZh: '腰间挂饰', z: 4.8 },
   ahoge: { group: 'hair', name: 'Ahoge', nameZh: '呆毛', z: 11.2 },
-  cat_ear_l: { group: 'hair', name: 'Left Ear', nameZh: '左耳', z: 6.5 },
-  cat_ear_r: { group: 'hair', name: 'Right Ear', nameZh: '右耳', z: 6.5 },
+  cat_ear_l: { group: 'accessory', name: 'Left Ear', nameZh: '左耳', z: 6.5 },
+  cat_ear_r: { group: 'accessory', name: 'Right Ear', nameZh: '右耳', z: 6.5 },
 };
 const ROLE_ZH: Record<string, string> = { closed: '闭眼', highlight: '高光', iris: '虹膜', lashes: '睫毛', sclera: '眼白', smile: '笑眼', starry: '星星眼' };
 const MOUTH_ZH: Record<string, string> = { mouth_a: '嘴 啊', mouth_i: '嘴 咿', mouth_o: '嘴 哦', mouth_open: '嘴 张开', mouth_smile: '嘴 微笑' };

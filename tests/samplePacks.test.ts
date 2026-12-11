@@ -27,3 +27,12 @@ describe('ultra sample packs', () => {
     });
   }
 });
+
+describe('ultra accessories', () => {
+  it('headwear, ornaments and the neck bow are listed under accessories', () => {
+    for (const s of index.samples.filter((x) => x.id.endsWith('-ultra'))) {
+      const m = JSON.parse(readFileSync(join(root, s.base, 'manifest.json'), 'utf8')) as { parts: { group?: string; id: string }[] };
+      for (const p of m.parts.filter((q) => ['headwear', 'hair_ornament', 'chest_bow', 'waist_ornament'].includes(q.id))) expect(p.group, `${s.id}/${p.id}`).toBe('accessory');
+    }
+  });
+});
