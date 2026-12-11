@@ -1,7 +1,7 @@
 import { Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { FolderOpen, Layers, Lightbulb, Package, SlidersHorizontal, Wand2 } from 'lucide-react';
+import { Images, Layers, Lightbulb, Package, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -113,7 +113,7 @@ export function LeftPanel() {
             [
               ['control', SlidersHorizontal, t('tab.control')],
               ['generate', Wand2, t('wb.tabGenerate')],
-              ['works', FolderOpen, t('tab.works')],
+              ['works', Images, t('tab.works')],
               ['split', Layers, t('tab.split')],
               ['projects', Package, t('tab.projects')],
               ['ideas', Lightbulb, t('tab.ideas')],
