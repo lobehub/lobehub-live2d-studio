@@ -10,3 +10,4 @@ export * from './render/types.ts';
 export * from './render/passes.ts';
 export * from './render/renderer.ts';
 export * from './render/gl.ts';
+export * from './figure.ts';

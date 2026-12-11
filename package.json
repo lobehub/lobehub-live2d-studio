@@ -12,7 +12,8 @@
     "benchmark": "node --experimental-strip-types scripts/benchmark.ts",
     "typecheck": "tsc --noEmit",
     "export-sample": "node --experimental-strip-types scripts/export-sample.ts",
-    "db:migrate": "node --experimental-strip-types scripts/migrate.ts"
+    "db:migrate": "node --experimental-strip-types scripts/migrate.ts",
+    "build:runtime": "vite build -c packages/runtime/vite.config.ts"
   },
   "dependencies": {
     "@lobehub/fluent-emoji": "^5.0.1",
