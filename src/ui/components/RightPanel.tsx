@@ -3,12 +3,12 @@ import { PanelBlock } from './PanelBlock';
 import { ChevronDown, Download, Eye, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 
-import type { Controller } from '../../core/controller.ts';
+import type { Controller } from '@lobehub/live2d-runtime';
 import { formatParam } from '../../core/format.ts';
 import { LAYER_GROUPS, layerGroup, prettyId, type LayerGroup } from '../../core/layers.ts';
-import { PARAMS } from '../../core/params.ts';
-import { DEFAULT_SETTINGS, type PhysicsSettings } from '../../core/physics.ts';
-import type { ParamDef, RigPart } from '../../core/types.ts';
+import { PARAMS } from '@lobehub/live2d-runtime';
+import { DEFAULT_SETTINGS, type PhysicsSettings } from '@lobehub/live2d-runtime';
+import type { ParamDef, RigPart } from '@lobehub/live2d-runtime';
 import { getLang, paramLabel, partLabel, t } from '../i18n.ts';
 import { useLiveValues, useSnapshot, useStudio } from '../store.tsx';
 import { styles } from '../styles.ts';

@@ -1,5 +1,5 @@
 import type { Deformer, Rig, RigPart } from './types.ts';
-import { isHeadPart } from './rig.ts';
+import { isHeadPart } from './head.ts';
 import type { Values } from './params.ts';
 
 const DEG = Math.PI / 180;

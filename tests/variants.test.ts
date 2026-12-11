@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { defaultValues } from '../src/core/params.ts';
-import { Controller, EXPRESSIONS, type ExpressionId } from '../src/core/controller.ts';
-import { partAlpha, visibility } from '../src/core/variants.ts';
+import { defaultValues } from '@lobehub/live2d-runtime';
+import { Controller, EXPRESSIONS, type ExpressionId } from '@lobehub/live2d-runtime';
+import { partAlpha, visibility } from '@lobehub/live2d-runtime';
 
 const vals = (o: Record<string, number>) => ({ ...defaultValues(), ...o });
 

@@ -1,4 +1,4 @@
-import type { RawImage } from '../src/core/types.ts';
+import type { RawImage } from '@lobehub/live2d-runtime';
 import { createImage } from '../src/core/image.ts';
 
 type RGB = [number, number, number];

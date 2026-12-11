@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { Controller } from '../src/core/controller.ts';
+import { Controller } from '@lobehub/live2d-runtime';
 import { layerGroup, prettyId } from '../src/core/layers.ts';
-import { DEFAULT_SETTINGS, PhysicsSimulator } from '../src/core/physics.ts';
-import { PARAMS } from '../src/core/params.ts';
-import { partEffects } from '../src/core/effects.ts';
+import { DEFAULT_SETTINGS, PhysicsSimulator } from '@lobehub/live2d-runtime';
+import { PARAMS } from '@lobehub/live2d-runtime';
+import { partEffects } from '@lobehub/live2d-runtime';
 import { formatParam } from '../src/core/format.ts';
 
 describe('layer categories', () => {
@@ -194,8 +194,8 @@ describe('natural blinking', () => {
 describe('the neck follows the head', () => {
   it('tilting the head swings the choker with it, and the shoulders not at all', async () => {
     const { buildRig } = await import('../src/core/rig.ts');
-    const { deformPart, makeCtx } = await import('../src/core/deform.ts');
-    const { defaultValues } = await import('../src/core/params.ts');
+    const { deformPart, makeCtx } = await import('@lobehub/live2d-runtime');
+    const { defaultValues } = await import('@lobehub/live2d-runtime');
     const img = (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4).fill(255) });
     const layout = { bounds: { x: 0, y: 0, w: 400, h: 800 }, axisX: 200, face: { x: 120, y: 80, w: 160, h: 180 }, eyeL: { x: 140, y: 150, w: 40, h: 20 }, eyeR: { x: 220, y: 150, w: 40, h: 20 }, mouth: { x: 185, y: 220, w: 30, h: 10 }, neckY: 260 };
     const rig = buildRig([{ id: 'body', name: 'body', image: img(300, 500), x: 50, y: 150, z: 3 }, { id: 'face', name: 'face', image: img(160, 180), x: 120, y: 80, z: 7 }], layout, { width: 400, height: 800 });

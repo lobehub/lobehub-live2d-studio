@@ -1,4 +1,4 @@
-import type { Box, RawImage } from './types.ts';
+import type { Box, RawImage } from '@lobehub/live2d-runtime';
 
 export function createImage(width: number, height: number): RawImage {
   return { width, height, data: new Uint8ClampedArray(width * height * 4) };

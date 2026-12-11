@@ -1,7 +1,6 @@
-import { PARAMS } from './params.ts';
+import { PARAMS, faceRole, isHeadPart } from '@lobehub/live2d-runtime';
+import type { Deformer, Layout, MeshData, Part, PartId, PhysicsDef, Rig, RigPart } from '@lobehub/live2d-runtime';
 import { PART_NAMES } from './segmentation.ts';
-import type { AnyPartId, Deformer, Layout, MeshData, Part, PartId, PhysicsDef, Rig, RigPart } from './types.ts';
-import { faceRole } from './variants.ts';
 
 /** parallax depth for head-turn: how far a layer sits in front of the face plane (negative = behind) */
 export function depthOf(id: string): number {
@@ -24,12 +23,8 @@ export function depthOf(id: string): number {
   return 0;
 }
 
-const HEAD_RE = /^(back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|blush|nose|eye_|brow_|mouth)/i;
 export const HEAD_PARTS: PartId[] = ['back_hair', 'twintail_l', 'twintail_r', 'face', 'eye_l', 'eye_r', 'mouth', 'front_hair'];
 
-export function isHeadPart(id: AnyPartId): boolean {
-  return HEAD_RE.test(id);
-}
 
 interface SwayRule {
   re: RegExp;

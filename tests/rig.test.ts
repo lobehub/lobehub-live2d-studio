@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { Controller } from '../src/core/controller.ts';
-import { deformRig, makeCtx, transformPoint } from '../src/core/deform.ts';
-import { PARAMS, defaultValues } from '../src/core/params.ts';
-import { PhysicsSimulator } from '../src/core/physics.ts';
+import { Controller } from '@lobehub/live2d-runtime';
+import { deformRig, makeCtx, transformPoint } from '@lobehub/live2d-runtime';
+import { PARAMS, defaultValues } from '@lobehub/live2d-runtime';
+import { PhysicsSimulator } from '@lobehub/live2d-runtime';
 import { buildRig } from '../src/core/rig.ts';
 import { autoSplit } from '../src/core/segmentation.ts';
 import { syntheticCharacter } from './fixtures.ts';

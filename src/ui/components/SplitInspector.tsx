@@ -2,7 +2,7 @@ import { Block, Button, Checkbox, Flexbox, Input, Modal, Tag, Text } from '@lobe
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ownershipOverlay, PART_COLORS, PART_IDS } from '../../core/segmentation.ts';
-import type { Box, Layout } from '../../core/types.ts';
+import type { Box, Layout } from '@lobehub/live2d-runtime';
 import { partLabel, t } from '../i18n.ts';
 import { rawToCanvas } from '../imageio.ts';
 import { useSnapshot, useStudio } from '../store.tsx';

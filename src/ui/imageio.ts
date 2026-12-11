@@ -1,4 +1,4 @@
-import type { RawImage } from '../core/types.ts';
+import type { RawImage } from '@lobehub/live2d-runtime';
 
 export const MAX_DIM = 1024;
 

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { buildRig, depthOf } from '../src/core/rig.ts';
-import { partAlpha, visibility } from '../src/core/variants.ts';
+import { partAlpha, visibility } from '@lobehub/live2d-runtime';
 import { CLOSEUPS, TIERS } from '../src/lib/splitPlan.ts';
 import { assembleLayered, type PartManifest } from '../src/core/zip.ts';
 

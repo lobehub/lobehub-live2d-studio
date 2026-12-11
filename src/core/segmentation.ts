@@ -1,5 +1,5 @@
 import { bboxOfMask, clampBox, cropImage, createImage, downscale, fillSoft, inpaint } from './image.ts';
-import type { Box, Layout, Part, PartId, RawImage } from './types.ts';
+import type { Box, Layout, Part, PartId, RawImage } from '@lobehub/live2d-runtime';
 
 /** order matters: index+1 is the id written into the ownership map */
 export const PART_IDS: PartId[] = [

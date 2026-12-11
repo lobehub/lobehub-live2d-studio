@@ -19,12 +19,19 @@
       "node",
       "vite/client"
     ],
-    "jsx": "react-jsx"
+    "jsx": "react-jsx",
+    "baseUrl": ".",
+    "paths": {
+      "@lobehub/live2d-runtime": [
+        "packages/runtime/src/index.ts"
+      ]
+    }
   },
   "include": [
     "src",
     "tests",
     "scripts",
-    "vite.config.ts"
+    "vite.config.ts",
+    "packages"
   ]
 }

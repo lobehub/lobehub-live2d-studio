@@ -1,11 +1,11 @@
-import { Controller, type ExpressionId, type MotionId } from '../core/controller.ts';
-import { PhysicsSimulator } from '../core/physics.ts';
+import { Controller, type ExpressionId, type MotionId } from '@lobehub/live2d-runtime';
+import { PhysicsSimulator } from '@lobehub/live2d-runtime';
 import { detectLayout } from '../core/segmentation.ts';
-import type { Layout, RawImage } from '../core/types.ts';
+import type { Layout, RawImage } from '@lobehub/live2d-runtime';
 import type { PartManifest } from '../core/zip.ts';
-import { GLRenderer } from '../render/gl.ts';
-import { Renderer } from '../render/renderer.ts';
-import type { MeshRenderer, View } from '../render/types.ts';
+import { GLRenderer } from '@lobehub/live2d-runtime';
+import { Renderer } from '@lobehub/live2d-runtime';
+import type { MeshRenderer, View } from '@lobehub/live2d-runtime';
 import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
 import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeMode } from './themeMode.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';

@@ -11,7 +11,7 @@ import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { execSync } from 'node:child_process';
 import { join } from 'node:path';
 import { PNG } from 'pngjs';
-import { EXPRESSIONS, MOTION_DURATION } from '../src/core/controller.ts';
+import { EXPRESSIONS, MOTION_DURATION } from '@lobehub/live2d-runtime';
 import { buildRig } from '../src/core/rig.ts';
 import { assembleLayered } from '../src/core/zip.ts';
 import { layoutFromParts } from '../src/core/zip.ts';

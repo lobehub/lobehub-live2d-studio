@@ -23,7 +23,7 @@ import {
 } from '../lib/splitPlan.ts';
 import { blobToRaw, rawToCanvas } from './imageio.ts';
 import { type Model, splitLocal } from './model.ts';
-import type { RawImage } from '../core/types.ts';
+import type { RawImage } from '@lobehub/live2d-runtime';
 
 const MAX_REFERENCE_BYTES = 3.8 * 1024 * 1024;
 

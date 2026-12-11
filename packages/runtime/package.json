@@ -1,0 +1,10 @@
+{
+  "name": "@lobehub/live2d-runtime",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rig format, mesh deformation, physics and WebGL2 renderer shared by Live2D Studio and LobePet.",
+  "main": "src/index.ts",
+  "types": "src/index.ts",
+  "exports": { ".": "./src/index.ts" }
+}

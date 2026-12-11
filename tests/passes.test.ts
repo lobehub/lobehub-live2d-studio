@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { buildRig } from '../src/core/rig.ts';
-import type { Part } from '../src/core/types.ts';
-import { planPasses, shadowOffset } from '../src/render/passes.ts';
+import type { Part } from '@lobehub/live2d-runtime';
+import { planPasses, shadowOffset } from '@lobehub/live2d-runtime';
 
 const img = (w: number, h: number) => ({ width: w, height: h, data: new Uint8ClampedArray(w * h * 4) });
 const part = (id: string, x: number, y: number, w: number, h: number, z: number): Part => ({ id, name: id, image: img(w, h), x, y, z });

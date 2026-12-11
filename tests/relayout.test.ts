@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { Layout, Part, RawImage } from '../src/core/types.ts';
+import type { Layout, Part, RawImage } from '@lobehub/live2d-runtime';
 import { relayoutPlan } from '../src/ui/model.ts';
 
 const img = (w: number, h: number): RawImage => ({ data: new Uint8ClampedArray(w * h * 4), height: h, width: w });

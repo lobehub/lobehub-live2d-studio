@@ -1,6 +1,6 @@
 import { PART_IDS, PART_NAMES, PART_Z } from './segmentation.ts';
 import { trimTransparent } from './zip.ts';
-import type { Part, PartId, RawImage } from './types.ts';
+import type { Part, PartId, RawImage } from '@lobehub/live2d-runtime';
 
 export interface AiSplitOptions {
   apiKey?: string;

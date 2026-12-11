@@ -1,6 +1,6 @@
 import { strFromU8, strToU8, unzipSync, zipSync } from 'fflate';
 import { PART_IDS, PART_NAMES, PART_Z } from './segmentation.ts';
-import type { AnyPartId, Layout, Part, PartId, RawImage, Rig } from './types.ts';
+import type { AnyPartId, Layout, Part, PartId, RawImage, Rig } from '@lobehub/live2d-runtime';
 import { createImage } from './image.ts';
 
 export interface PartManifest {

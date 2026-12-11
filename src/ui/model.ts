@@ -1,7 +1,7 @@
 import { splitWithImageModel } from '../core/aiSplit.ts';
 import { buildRig } from '../core/rig.ts';
 import { buildParts, detectLayout, extractForeground, PART_IDS } from '../core/segmentation.ts';
-import type { Layout, Part, RawImage, Rig } from '../core/types.ts';
+import type { Layout, Part, RawImage, Rig } from '@lobehub/live2d-runtime';
 import { assembleLayered, buildPartsZip, layoutFromParts, makeManifest, type PartManifest, readZip, rigToJson } from '../core/zip.ts';
 import { createImage } from '../core/image.ts';
 import { blobToRaw, canvasToPngBytes, rawToCanvas, rawToPngBytes } from './imageio.ts';

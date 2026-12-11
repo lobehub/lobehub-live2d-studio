@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
-import type { Values } from '../core/params.ts';
+import type { Values } from '@lobehub/live2d-runtime';
 import { Studio, type Snapshot } from './runtime.ts';
 
 const Ctx = createContext<Studio | null>(null);
