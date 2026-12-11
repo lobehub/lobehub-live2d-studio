@@ -8,6 +8,8 @@ import { useStudio } from '../../store.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
+const GRID_HEIGHT = 'min(68vh, 640px)';
+
 function timeAgo(iso: string): string {
   const minutes = Math.max(0, Math.floor((Date.now() - new Date(iso).getTime()) / 60_000));
   if (minutes < 1) return t('wb.justNow');
@@ -71,7 +73,19 @@ function Gallery({ onAiSplit, refreshKey }: { onAiSplit: (blob: Blob, name: stri
     }
   };
 
-  if (items === null) return <Text fontSize={12} type={'secondary'}>{t('wb.loadingCreations')}</Text>;
+  if (items === null) {
+    return (
+      <Flexbox data-testid="creations-skeleton" gap={10}>
+        <style>{'@keyframes creations-pulse{0%,100%{opacity:.35}50%{opacity:.7}}'}</style>
+        <div style={{ animation: 'creations-pulse 1.4s ease-in-out infinite', background: 'rgba(255,255,255,.08)', borderRadius: 8, height: 32 }} />
+        <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', height: GRID_HEIGHT, overflow: 'hidden' }}>
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} style={{ animation: 'creations-pulse 1.4s ease-in-out infinite', animationDelay: `${i * 80}ms`, aspectRatio: '1 / 1', background: 'rgba(255,255,255,.08)', borderRadius: 8 }} />
+          ))}
+        </div>
+      </Flexbox>
+    );
+  }
   const shown = items.filter((c) => filter === 'all' || c.origin === filter);
   const bar = { background: 'rgba(0,0,0,.55)', borderRadius: 6, color: '#fff' } as const;
   return (
@@ -90,7 +104,7 @@ function Gallery({ onAiSplit, refreshKey }: { onAiSplit: (blob: Blob, name: stri
       {uploadError && <Text fontSize={12} type={'danger'}>{uploadError}</Text>}
       {error && <Text type={'danger'}>{error}</Text>}
       {!shown.length && !error && <Text fontSize={12} type={'secondary'}>{filter === 'uploaded' ? t('art.noUploads') : t('wb.noCreations')}</Text>}
-      <div data-testid="creations-grid" style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', maxHeight: 'min(60vh, 460px)', overflowY: 'auto', paddingRight: 4 }}>
+      <div data-testid="creations-grid" style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', height: GRID_HEIGHT, alignContent: 'start', overflowY: 'auto', paddingRight: 4 }}>
         {shown.map((c) => (
           <div data-creation={c.id} data-origin={c.origin} key={c.id} style={{ aspectRatio: '1 / 1', background: '#fff', borderRadius: 8, overflow: 'hidden', position: 'relative' }} title={`${c.name}\n${timeAgo(c.createdAt)}`}>
             <img alt="" loading="lazy" src={galleryFileUrl(c.id, 'thumb')} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />
