@@ -206,7 +206,7 @@ export interface Tier {
   /** layers cut from a close-up (one generation each) */
   closeups: CloseupId[];
   /** what the picture can do with it */
-  id: 'basic' | 'standard' | 'fine' | 'ultra';
+  id: 'standard' | 'fine' | 'ultra';
   /** layers the image model draws on the full canvas (one generation each) */
   layers: LayerId[];
 }
@@ -217,7 +217,6 @@ const BASE_LAYERS: LayerId[] = ['back_hair', 'front_hair', 'body', 'arm_l', 'arm
 const HAIR_TIER_LAYERS: LayerId[] = [...HAIR_LAYER_IDS, 'body', 'arm_l', 'arm_r'];
 
 export const TIERS: Tier[] = [
-  { available: true, closeups: [], id: 'basic', layers: BASE_LAYERS },
   { available: true, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'standard', layers: BASE_LAYERS },
   {
     available: true,
@@ -398,7 +397,7 @@ export const tierForLayers = (ids: string[]): Tier['id'] => {
   if (ids.some((id) => (ULTRA_DEFAULT as string[]).includes(id))) return 'ultra';
   if (ids.some((id) => (HAIR_LAYER_IDS as string[]).includes(id) && id !== 'back_hair' && id !== 'front_hair')) return 'fine';
   const std = new Set(TIERS.find((t) => t.id === 'standard')!.closeups as readonly string[]);
-  return ids.some((id) => id in CLOSEUPS && !std.has(id)) ? 'fine' : ids.some((id) => id in CLOSEUPS) ? 'standard' : 'basic';
+  return ids.some((id) => id in CLOSEUPS && !std.has(id)) ? 'fine' : ids.some((id) => id in CLOSEUPS) ? 'standard' : 'standard';
 };
 
 /** A layout (face, eyes, mouth and the drawing's extent) scaled from one canvas to another. */

@@ -22,15 +22,9 @@ describe('split plan', () => {
     const wide = paddedSize(1600, 800, '1:1');
     expect(wide.canvasW).toBe(wide.canvasH);
   });
-  it('the basic tier is available and draws five layers, each with a prompt', () => {
-    const basic = TIERS.find((t) => t.id === 'basic')!;
-    expect(basic.available).toBe(true);
-    expect(tierImages(basic)).toBe(5);
-    for (const id of basic.layers) expect(LAYERS[id].length).toBeGreaterThan(20);
-  });
   it('prices a split from the live per-image price, counting the reference picture', () => {
     const pricing = { units: [{ name: 'imageGeneration', rate: 0.04, strategy: 'fixed', unit: 'image' }, { name: 'imageInput', rate: 0.004, strategy: 'fixed', unit: 'image' }] };
-    expect(tierCredits(TIERS[0], pricing)).toBe(5 * 44_000);
+    expect(tierCredits(TIERS[0], pricing)).toBe(9 * 44_000);
     expect(tierCredits(TIERS[0], null)).toBeUndefined();
   });
   it('the standard tier adds the four face close-ups and prices them', () => {
@@ -103,7 +97,7 @@ describe('finding a split again', () => {
     expect(layerIdOfPrompt('A single anime character, full body')).toBeNull();
   });
   it('picks the smallest tier that holds the drawn layers', () => {
-    expect(tierForLayers(['back_hair', 'body'])).toBe('basic');
+    expect(tierForLayers(['back_hair', 'body'])).toBe('standard');
     expect(tierForLayers(['back_hair', 'face', 'eye_l'])).toBe('standard');
     expect(tierForLayers(['back_hair', 'face', 'eyes_closed'])).toBe('fine');
   });

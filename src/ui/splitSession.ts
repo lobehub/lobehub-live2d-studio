@@ -66,7 +66,7 @@ export class SplitSession {
   private readonly queue: (() => Promise<void>)[] = [];
   private readonly states = new Map<SplitLayerId, Omit<SplitLayerState, 'id'>>();
   private snap: SplitSnapshot;
-  private tier: Tier = TIERS[1];
+  private tier: Tier = TIERS[0];
   private extras: DetectedPart[] = [];
   private readonly chosen = new Set<string>();
   private detected = false;

@@ -120,7 +120,7 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
             <Segmented
               block
               data-testid="split-tier"
-              onChange={(v) => session.setTier(v as 'basic' | 'standard' | 'fine' | 'ultra')}
+              onChange={(v) => session.setTier(v as 'standard' | 'fine' | 'ultra')}
               options={TIERS.map((x) => ({ disabled: !x.available, label: `${t(`split.tier.${x.id}`).replace(/（.*）/, '')} · ${tierImages(x)}`, value: x.id }))}
               size={'small'}
               value={snap.tierId}
