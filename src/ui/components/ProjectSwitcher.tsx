@@ -2,6 +2,7 @@ import { Button, Flexbox, Popover, Tag, Text } from '@lobehub/ui';
 import { ChevronsUpDown, Pencil, Plus, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
+import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { type DraftRow, listDrafts, listProjects, type ProjectRow, projectFileUrl, renameProject } from '../../lib/projects.ts';
 import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
@@ -33,6 +34,8 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<ProjectRow[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  const [samples, setSamples] = useState<SampleEntry[]>([]);
+  useEffect(() => { void fetchSamples().then(setSamples, () => setSamples([])); }, []);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
   const [confirming, setConfirming] = useState<string | null>(null);
   const usable = !!wb.user && wb.ready;
@@ -51,11 +54,23 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
     ...loose.map((d) => ({ at: d.updatedAt, draft: d as DraftRow | null, project: null as ProjectRow | null })),
   ].sort((x, y) => (x.at < y.at ? 1 : -1));
   const currentId = projectId ?? draftId;
-  const name = projectName || model?.name || t('sw.untitled');
+  // a sample on the stage is only a preview until it is edited: it is neither a work nor a draft
+  const isSample = !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
+  const name = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
 
   const content = (
     <Flexbox data-testid="project-list" gap={4} style={{ maxHeight: 420, overflowY: 'auto', width: 288 }}>
       <Button block data-testid="new-project" icon={Plus} onClick={() => { setOpen(false); studio.startCreating('generate'); }} size={'small'}>{t('sw.new')}</Button>
+      {samples.length > 0 && (
+        <Flexbox gap={2}>
+          <Text fontSize={11} style={{ padding: '4px 6px 0' }} type={'secondary'}>{t('sw.fromSample')}</Text>
+          <Flexbox gap={4} horizontal style={{ padding: '0 4px' }} wrap={'wrap'}>
+            {samples.map((x) => (
+              <Button data-testid={`sample-${x.id}`} key={x.id} onClick={() => { setOpen(false); void studio.loadSample(x.id); }} size={'small'} variant={model?.name === x.id && isSample ? 'primary' : 'outline'}>{x.name}</Button>
+            ))}
+          </Flexbox>
+        </Flexbox>
+      )}
       {!rows.length && <Text fontSize={12} style={{ padding: 8 }} type={'secondary'}>{t('sw.none')}</Text>}
       {rows.map(({ draft, project }) => {
         const p = project;
@@ -113,6 +128,7 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
               <Text ellipsis fontSize={11} type={'secondary'}>{t('sw.title')}</Text>
               <Text ellipsis weight={600}>{name}</Text>
             </span>
+            {isSample && <Tag color={'processing'} size={'small'}>{t('sw.sample')}</Tag>}
             {unsaved && <Tag color={'warning'} size={'small'}>{t('draft.tag')}</Tag>}
             <ChevronsUpDown size={14} style={{ opacity: 0.6 }} />
           </button>

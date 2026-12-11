@@ -5,6 +5,8 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.fromSample': '从示例开始',
+  'sw.sample': '示例',
   'sw.new': '新建作品',
   'sw.none': '还没有作品',
   'sw.untitled': '未命名作品',
@@ -353,6 +355,8 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.fromSample': 'サンプルから始める',
+  'sw.sample': 'サンプル',
   'sw.new': '新しい作品',
   'sw.none': '作品はまだありません',
   'sw.untitled': '無題の作品',
@@ -676,6 +680,8 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.fromSample': 'Start from a sample',
+  'sw.sample': 'Sample',
   'sw.new': 'New work',
   'sw.none': 'No works yet',
   'sw.untitled': 'Untitled work',

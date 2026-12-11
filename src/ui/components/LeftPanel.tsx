@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
 import { Images, Layers, Lightbulb, Moon, ScanFace, SlidersHorizontal, Sun, Wand2 } from 'lucide-react';
@@ -8,7 +8,6 @@ import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { rawToCanvas } from '../imageio.ts';
 import { fetchGalleryBlob } from '../../lib/gallery.ts';
-import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { ProjectSwitcher } from './ProjectSwitcher.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
@@ -41,10 +40,6 @@ function Section({ children, title }: { children: React.ReactNode; title: string
 
 export function LeftPanel() {
   const studio = useStudio();
-  const [samples, setSamples] = useState<SampleEntry[]>([]);
-  useEffect(() => {
-    void fetchSamples().then(setSamples);
-  }, []);
   const s = useSnapshot();
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
@@ -146,19 +141,6 @@ export function LeftPanel() {
 
       {tab === 'control' && (
         <>
-      <Section title={t('sample2')}>
-        <Select
-          data-testid="sample-select"
-          disabled={s.loading || samples.length === 0}
-          id="select-sample"
-          onChange={(id: string) => void studio.loadSample(id)}
-          options={samples.map((x) => ({ label: x.name, value: x.id }))}
-          placeholder={t('sample2')}
-          style={{ width: '100%' }}
-          value={samples.some((x) => x.id === s.model?.name) ? s.model?.name : undefined}
-        />
-      </Section>
-
       <Section title={t('expressions')}>
         <Flexbox gap={6} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
           {(Object.keys(EXPRESSIONS) as ExpressionId[]).map((id) => (
