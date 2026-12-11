@@ -1,6 +1,6 @@
-import { ActionIcon, Avatar, Block, Flexbox, Modal, Skeleton, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Avatar, Block, DropdownMenu, Flexbox, Modal, Skeleton, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
-import { Check, Pencil } from 'lucide-react';
+import { Check, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -56,6 +56,7 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
+  const [deleting, setDeleting] = useState<{ id: string; label: string } | null>(null);
   const [loaded, setLoaded] = useState(false);
   const usable = !!wb.user && wb.ready;
 
@@ -96,7 +97,7 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
     ? <Avatar avatar={thumb} shape={'square'} size={size} title={name} />
     : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: size / 2, fontWeight: 600, height: size, justifyContent: 'center', width: size }}>{name.slice(0, 1).toUpperCase()}</span>;
 
-  const row = (o: { label: string; tag?: string; thumb?: string; value: string }) => (
+  const row = (o: { label: string; tag?: string; thumb?: string; value: string }, own = false) => (
     <Block
       align={'center'}
       clickable
@@ -112,6 +113,16 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
       <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{o.label}</Text>
       {o.tag && <Tag size={'small'}>{o.tag}</Tag>}
       {o.value === currentValue && <Check size={14} />}
+      {own && (
+        <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', flex: 'none' }}>
+          <DropdownMenu
+            items={[{ danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setDeleting({ id: o.value, label: o.label }) }]}
+            placement={'bottomRight'}
+          >
+            <ActionIcon aria-label={t('art.more')} data-testid="work-more" icon={MoreHorizontal} size={'small'} />
+          </DropdownMenu>
+        </span>
+      )}
     </Block>
   );
 
@@ -139,16 +150,33 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
                   </Flexbox>
                 ))}
               </Flexbox>
-            ) : mine.length > 0 ? mine.map((o) => row({ ...o, tag: undefined })) : <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'}>{t('sw.none')}</Text>}
+            ) : mine.length > 0 ? mine.map((o) => row({ ...o, tag: undefined }, true)) : <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'}>{t('sw.none')}</Text>}
           </PanelBlock>
           {builtin.length > 0 && (
             <PanelBlock gap={4} padding={8}>
               <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'} weight={600}>{t('sw.builtin')}</Text>
-              {builtin.map(row)}
+              {builtin.map((o) => row(o))}
             </PanelBlock>
           )}
         </>
       ) : null}
+      <Modal
+        cancelText={t('art.cancel')}
+        okButtonProps={{ danger: true }}
+        okText={t('wb.confirmDelete')}
+        onCancel={() => setDeleting(null)}
+        onOk={async () => {
+          const d = deleting;
+          setDeleting(null);
+          if (!d) return;
+          await (ids.has(d.id) ? studio.removeProject(d.id) : studio.removeDraft(d.id)).catch((e: Error) => studio.say(e.message));
+        }}
+        open={deleting !== null}
+        title={t('proj.deleteAsk')}
+        width={360}
+      >
+        <Text ellipsis>{deleting?.label}</Text>
+      </Modal>
       <NameModal
         initial={renaming?.name ?? ''}
         onClose={() => setRenaming(null)}
