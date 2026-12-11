@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Camera, ChevronDown, Download, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
+import { Camera, ChevronDown, Settings, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 
 import type { Controller } from '../../core/controller.ts';
@@ -9,6 +9,8 @@ import { LAYER_GROUPS, layerGroup, prettyId, type LayerGroup } from '../../core/
 import { PARAMS } from '../../core/params.ts';
 import { DEFAULT_SETTINGS, type PhysicsSettings } from '../../core/physics.ts';
 import type { ParamDef, RigPart } from '../../core/types.ts';
+import { listProjects, type ProjectRow } from '../../lib/projects.ts';
+import { VersionList } from './workbench/VersionsModal.tsx';
 import { getLang, paramLabel, partLabel, t } from '../i18n.ts';
 import { useLiveValues, useSnapshot, useStudio } from '../store.tsx';
 import { styles } from '../styles.ts';
@@ -190,9 +192,17 @@ function PhysicsTab() {
   );
 }
 
-function ExportTab() {
+/** The work being edited: its saved versions (go back to any of them) and the ways to take the model out. */
+function SettingsTab() {
   const studio = useStudio();
   const s = useSnapshot();
+  const [project, setProject] = useState<ProjectRow | null>(null);
+  useEffect(() => {
+    if (!s.projectId) { setProject(null); return; }
+    let live = true;
+    listProjects().then((rows) => { if (live) setProject(rows.find((p) => p.id === s.projectId) ?? null); }, () => { if (live) setProject(null); });
+    return () => { live = false; };
+  }, [s.projectId, s.projectsRev]);
   const rows = [
     { icon: Camera, id: 'btn-export-png', label: t('snapshot'), run: () => void studio.takeSnapshot() },
     { icon: FileArchive, id: 'btn-export-zip', label: t('exportZip'), run: () => void studio.exportZip() },
@@ -200,11 +210,19 @@ function ExportTab() {
   ];
   return (
     <Flexbox gap={8}>
-      {rows.map((r) => (
-        <PanelBlock gap={8} key={r.id} padding={'8px 12px'}>
-          <Button block disabled={!s.model} icon={r.icon} id={r.id} onClick={r.run}>{r.label}</Button>
-        </PanelBlock>
-      ))}
+      <PanelBlock data-testid="settings-versions" gap={8} padding={12}>
+        <Flexbox align={'center'} gap={8} horizontal justify={'space-between'}>
+          <Text weight={600}>{t('ver.title')}</Text>
+          {project && <Text fontSize={12} type={'secondary'}>{project.name}</Text>}
+        </Flexbox>
+        {project ? <VersionList project={project} rev={s.projectsRev} /> : <Text fontSize={12} type={'secondary'}>{t('ver.none')}</Text>}
+      </PanelBlock>
+      <PanelBlock gap={8} padding={12}>
+        <Text weight={600}>{t('tab.export')}</Text>
+        {rows.map((r) => (
+          <Button block disabled={!s.model} icon={r.icon} id={r.id} key={r.id} onClick={r.run}>{r.label}</Button>
+        ))}
+      </PanelBlock>
     </Flexbox>
   );
 }
@@ -220,14 +238,14 @@ export function RightPanel() {
             { icon: <SlidersHorizontal size={14} />, key: 'params', label: t('tab.params') },
             { icon: <Layers size={14} />, key: 'layers', label: t('tab.layers') },
             { icon: <Wind size={14} />, key: 'physics', label: t('tab.physics') },
-            { icon: <Download size={14} />, key: 'export', label: t('tab.export') },
+            { icon: <Settings size={14} />, key: 'settings', label: t('tab.settings') },
           ]}
           onChange={setTab}
           size={'small'}
           variant={'rounded'}
         />
       </PanelBlock>
-      {tab === 'params' ? <ParamsTab /> : tab === 'layers' ? <LayersTab /> : tab === 'export' ? <ExportTab /> : <PhysicsTab />}
+      {tab === 'params' ? <ParamsTab /> : tab === 'layers' ? <LayersTab /> : tab === 'settings' ? <SettingsTab /> : <PhysicsTab />}
     </Flexbox>
   );
 }

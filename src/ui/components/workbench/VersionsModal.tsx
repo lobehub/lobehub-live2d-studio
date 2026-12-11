@@ -11,18 +11,28 @@ const when = (iso: string) => new Date(iso).toLocaleString();
 
 /** The saved versions of one project: open any of them, make an old one the current again, pin the ones to keep, add a note. */
 export function VersionsModal({ onClose, project }: { onClose: () => void; project: ProjectRow | null }) {
+  return (
+    <Modal footer={null} onCancel={onClose} open={project !== null} title={project ? `${project.name} · ${t('ver.title')}` : ''} width={460}>
+      {project && <VersionList onOpen={onClose} project={project} />}
+    </Modal>
+  );
+}
+
+/** The version timeline itself: shown in a dialog for any work, and inline in the panel for the work being edited. */
+export function VersionList({ maxHeight, onOpen, project, rev }: { maxHeight?: number; onOpen?: () => void; project: ProjectRow; rev?: number }) {
   const studio = useStudio();
   const [rows, setRows] = useState<VersionRow[] | null>(null);
   const [error, setError] = useState('');
   const [noting, setNoting] = useState<VersionRow | null>(null);
-  const id = project?.id;
+  const id = project.id;
 
   const load = useCallback(() => {
     if (!id) return;
     setError('');
     listVersions(id).then(setRows, (e: Error) => { setError(e.message); setRows([]); });
-  }, [id]);
-  useEffect(() => { setRows(null); load(); }, [load]);
+  }, [id, rev]);
+  useEffect(() => { load(); }, [load]);
+  useEffect(() => { setRows(null); }, [id]);
 
   const run = async (job: () => Promise<unknown>) => {
     try {
@@ -35,11 +45,11 @@ export function VersionsModal({ onClose, project }: { onClose: () => void; proje
   };
 
   return (
-    <Modal footer={null} onCancel={onClose} open={project !== null} title={project ? `${project.name} · ${t('ver.title')}` : ''} width={460}>
-      <Flexbox data-testid="versions" gap={8}>
+    <>
+      <Flexbox data-testid="versions" gap={8} style={maxHeight ? { maxHeight, overflowY: 'auto' } : undefined}>
         {error && <Text type={'danger'}>{error}</Text>}
         {rows === null && <Text fontSize={12} type={'secondary'}>{t('proj.loading')}</Text>}
-        {project && rows?.map((v) => {
+        {rows?.map((v) => {
           const current = v.version === project.version;
           return (
             <Flexbox align={'center'} data-version={v.version} gap={10} horizontal key={v.version} style={{ borderBottom: '1px solid rgba(128,128,128,.2)', paddingBottom: 8 }}>
@@ -55,7 +65,7 @@ export function VersionsModal({ onClose, project }: { onClose: () => void; proje
                 {v.note && <Text ellipsis fontSize={12}>{v.note}</Text>}
                 <Text fontSize={12} type={'secondary'}>{when(v.createdAt)} · {t('proj.meta').replace('{n}', String(v.parts)).replace(' · {ago}', '')}</Text>
               </Flexbox>
-              <Button data-testid={`open-version-${v.version}`} onClick={() => { onClose(); void studio.openProject(project.id, v.version); }} size={'small'}>{t('proj.open')}</Button>
+              <Button data-testid={`open-version-${v.version}`} onClick={() => { onOpen?.(); void studio.openProject(project.id, v.version); }} size={'small'}>{t('proj.open')}</Button>
               <DropdownMenu
                 items={[
                   ...(current ? [] : [{ icon: RotateCcw, key: 'restore', label: t('ver.restore'), onClick: () => void run(() => restoreVersion(project.id, v.version)) }]),
@@ -73,14 +83,14 @@ export function VersionsModal({ onClose, project }: { onClose: () => void; proje
         <Text fontSize={12} type={'secondary'}>{t('ver.limit')}</Text>
       </Flexbox>
       <NameModal
-        initial={project?.name ?? ''}
+        initial={project.name}
         initialNote={noting?.note ?? ''}
         note
         onClose={() => setNoting(null)}
-        onOk={(_name, note) => { const v = noting; setNoting(null); if (v && project) void run(() => noteVersion(project.id, v.version, note)); }}
+        onOk={(_name, note) => { const v = noting; setNoting(null); if (v) void run(() => noteVersion(project.id, v.version, note)); }}
         open={noting !== null}
         title={t('ver.editNote')}
       />
-    </Modal>
+    </>
   );
 }
