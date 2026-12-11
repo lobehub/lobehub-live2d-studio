@@ -1,16 +1,11 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Camera, Check, ChevronDown, Layers, Moon, Store, RotateCcw, Save, Sun } from 'lucide-react';
+import { Camera, Check, ChevronDown, Layers, Store, RotateCcw, Save } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
 import { NameModal } from './NameModal.tsx';
 import { WorkshopModal } from './workshop/WorkshopModal.tsx';
-
-import type { ThemeMode } from '../themeMode.ts';
-
-const NEXT: Record<ThemeMode, ThemeMode> = { dark: 'light', light: 'dark' };
-const ICON = { dark: Moon, light: Sun } as const;
 
 import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
@@ -41,7 +36,6 @@ export function TopBar() {
       <Button data-testid="stage-bg" icon={Layers} onClick={studio.cycleStageBg} shape={'round'} size={'small'} title={t('stageBg')} variant={'outline'}>
         {t(`stageBg.${s.stageBg}`)}
       </Button>
-      <Button data-toggle="bg" icon={ICON[s.themeMode]} onClick={() => studio.setThemeMode(NEXT[s.themeMode])} shape={'round'} size={'small'} title={`${t('theme')}: ${t(`theme.${s.themeMode}`)}`} aria-label={`${t('theme')}: ${t(`theme.${s.themeMode}`)}`} variant={'outline'} />
       {canSave && (
         <>
           <Button
