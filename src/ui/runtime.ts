@@ -422,6 +422,8 @@ export class Studio {
       const sp = this.splitFiles();
       const files = [...partFiles, ...sp.files];
       await saveDraft({ files, id, manifest: { ...projectManifest({ ...m, name }), ...(sp.meta ? { split: sp.meta } : {}) } as never, name, thumb: await projectThumbnail(m) });
+      // the work was deleted while this was saving: the draft just stored must not bring it back
+      if (!this.snap.model) { await deleteDraft(id).catch(() => undefined); this.set({ projectsRev: this.snap.projectsRev + 1 }); return; }
       // saved explicitly while this ran: the draft was just deleted by that save, so it must not be marked as stored
       if (this.snap.unsaved) this.set({ draftAt: this.snap.model === m ? Date.now() : null, draftId: this.snap.projectId ?? id, projectsRev: this.snap.projectsRev + 1 });
     } catch (e) {
@@ -442,9 +444,24 @@ export class Studio {
     }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name, ...(ofProject ? { projectId: id } : {}) })).then(() => this.hintNoSplit()));
 
   removeDraft = async (id: string): Promise<void> => {
+    this.clearDraftTimer();
     await deleteDraft(id);
-    this.set({ projectsRev: this.snap.projectsRev + 1, ...(this.snap.draftId === id ? { draftAt: null, draftId: null } : {}) });
+    if (this.snap.draftId === id || this.snap.projectId === id) this.clearStage();
+    this.set({ projectsRev: this.snap.projectsRev + 1 });
   };
+
+  /** Empties the stage after the work on it was deleted; left there, its unsaved state would autosave it straight back into the list. */
+  private clearStage(): void {
+    this.clearDraftTimer();
+    const m = this.snap.model;
+    if (m) this.renderer?.setRig({ ...m.rig, parts: [] }, new Map());
+    this.pendingSplit = null;
+    this.heldSplit = null;
+    this.hidden = new Set();
+    this.opacity = new Map();
+    this.solo = null;
+    this.set({ draftAt: null, draftId: null, hidden: this.hidden, model: null, modelId: ++this.modelId, opacity: this.opacity, projectId: null, projectName: '', solo: null, unsaved: false });
+  }
 
   /** Opens a saved project: its pictures come back from the account and the model is rebuilt from them. */
   openProject = (id: string, version?: number): Promise<void> =>
@@ -457,8 +474,12 @@ export class Studio {
     }, false, true, (m) => this.set({ inspector: !this.pendingSplit, projectId: id, projectName: m.name })).then(() => this.hintNoSplit()));
 
   removeProject = async (id: string): Promise<void> => {
+    this.clearDraftTimer();
     await deleteProject(id);
-    this.set({ projectsRev: this.snap.projectsRev + 1, ...(this.snap.projectId === id ? { projectId: null, projectName: '' } : {}) });
+    // an autosave that was already running when the work was deleted would store it again; the draft of this id goes too
+    await deleteDraft(id).catch(() => undefined);
+    if (this.snap.projectId === id || this.snap.draftId === id) this.clearStage();
+    this.set({ projectsRev: this.snap.projectsRev + 1 });
   };
 
   /** Tells the lists a project changed (a version was added, restored or removed). */
