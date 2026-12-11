@@ -463,6 +463,21 @@ export class Studio {
   /** Tells the lists a project changed (a version was added, restored or removed). */
   touchProjects = (): void => this.set({ projectsRev: this.snap.projectsRev + 1 });
 
+  /**
+   * Starting a new work (a split from the gallery, an upload, a generated picture). Works are the top level, so the one on the stage is not
+   * thrown away: when autosave is on its changes are stored as a draft first and the new work starts at once. Without autosave (signed out,
+   * or no write access) nothing keeps the old one, so it still asks.
+   */
+  startNewWork = async (run: () => Promise<void> | void): Promise<void> => {
+    if (this.draftsOn && this.snap.model && this.snap.unsaved && !this.snap.saving) {
+      await this.flushDraft();
+      // the draft could not be stored (it fails quietly): fall back to asking rather than losing the work
+      if (this.snap.unsaved && this.snap.draftAt === null && this.snap.model.parts.length > 0) { await this.confirmReplace(run); return; }
+    }
+    if (this.draftsOn) { await run(); return; }
+    await this.confirmReplace(run);
+  };
+
   /** Runs `run` now, or first asks what to do with a model that was never exported. */
   confirmReplace = (run: () => Promise<void> | void): Promise<void> => this.ask(async () => { await run(); });
 

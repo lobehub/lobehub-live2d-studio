@@ -81,7 +81,7 @@ export function LeftPanel() {
     return () => { studio.splitProvider = null; };
   }, [session, studio]);
   const openAi = (src: Blob | string, name = 'generated') =>
-    studio.confirmReplace(async () => {
+    studio.startNewWork(async () => {
       let blob: Blob;
       try {
         blob = typeof src === 'string' ? await fetchGeneratedBlob(src) : src;
