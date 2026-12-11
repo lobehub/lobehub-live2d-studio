@@ -23,4 +23,8 @@ describe('samples index', () => {
     expect(resolveSamples(null, 'https://x.test/i.json')).toEqual([]);
     expect(resolveSamples({ samples: 3 }, 'https://x.test/i.json')).toEqual([]);
   });
+  it('drops entries marked hidden', () => {
+    const list = resolveSamples({ samples: [{ base: 'a/', id: 'a' }, { base: 'b/', hidden: true, id: 'b' }] }, 'https://cdn.example.com/index.json');
+    expect(list.map((x) => x.id)).toEqual(['a']);
+  });
 });

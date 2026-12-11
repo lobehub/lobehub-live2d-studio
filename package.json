@@ -12,7 +12,8 @@
     "benchmark": "node --experimental-strip-types scripts/benchmark.ts",
     "typecheck": "tsc --noEmit",
     "export-sample": "node --experimental-strip-types scripts/export-sample.ts",
-    "db:migrate": "node --experimental-strip-types --import ./scripts/register-ts-resolve.mjs scripts/migrate.ts"
+    "db:migrate": "node --experimental-strip-types --import ./scripts/register-ts-resolve.mjs scripts/migrate.ts",
+    "live2d": "node scripts/live2d-cli.mjs"
   },
   "dependencies": {
     "@lobehub/fluent-emoji": "^5.0.1",

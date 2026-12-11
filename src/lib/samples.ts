@@ -13,7 +13,7 @@ const isString = (v: unknown): v is string => typeof v === 'string' && v.length 
 /**
  * Reads a samples index (`{ "samples": [...] }`). Relative `base` / `thumb` paths are resolved against the index's own
  * address, so the same index works from the app's folder, from a CDN or from object storage. Entries without an id or a
- * base are dropped, and duplicates keep the first.
+ * base, or marked `"hidden": true`, are dropped, and duplicates keep the first.
  */
 export function resolveSamples(json: unknown, indexUrl: string): SampleEntry[] {
   const list = (json as { samples?: unknown })?.samples;
@@ -21,7 +21,7 @@ export function resolveSamples(json: unknown, indexUrl: string): SampleEntry[] {
   const seen = new Set<string>();
   const out: SampleEntry[] = [];
   for (const raw of list as Record<string, unknown>[]) {
-    if (!raw || !isString(raw.id) || !isString(raw.base) || seen.has(raw.id)) continue;
+    if (!raw || !isString(raw.id) || !isString(raw.base) || seen.has(raw.id) || raw.hidden === true) continue;
     seen.add(raw.id);
     const abs = (p: string) => new URL(p.endsWith('/') || p.includes('.') ? p : `${p}/`, indexUrl).toString();
     out.push({
