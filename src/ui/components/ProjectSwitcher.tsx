@@ -70,7 +70,8 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   ].sort((x, y) => (x.at < y.at ? 1 : -1));
   const builtin = samples.map((x) => ({ label: lang === 'zh' && x.nameZh ? x.nameZh : x.name, tag: t('sw.sample'), thumb: x.thumb, value: `${BUILTIN}${x.id}` }));
   const currentValue = currentId && mine.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined;
-  const title = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
+  const sampleNow = isSample ? samples.find((x) => x.id === model?.name) : undefined;
+  const title = sampleNow ? (lang === 'zh' && sampleNow.nameZh ? sampleNow.nameZh : sampleNow.name) : projectName || model?.name || t('sw.untitled');
 
   const choose = (id: string) => {
     setOpen(false);
@@ -82,7 +83,9 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   const cur = items.find((p) => p.id === currentId) ?? null;
 
   const all = [...mine.map((o) => ({ ...o, tag: undefined as string | undefined })), ...builtin];
-  const avatar = (name: string, thumb?: string) => <Avatar avatar={thumb ?? name.slice(0, 1)} shape={'square'} size={22} title={name} />;
+  const avatar = (name: string, thumb?: string) => thumb
+    ? <Avatar avatar={thumb} shape={'square'} size={22} title={name} />
+    : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: 12, fontWeight: 600, height: 22, justifyContent: 'center', width: 22 }}>{name.slice(0, 1).toUpperCase()}</span>;
   const item = (label: string, value: string, thumb?: string, tag?: string) => (
     <button aria-current={value === currentValue || undefined} data-testid="work-option" key={value} onClick={() => choose(value)} style={{ ...ROW, background: value === currentValue ? 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))' : 'transparent' }} type="button">
       {avatar(label, thumb)}
@@ -94,12 +97,12 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   const canManage = !!cur || (!!currentId && loose.some((d) => d.id === currentId));
   // the list only switches: no groups, the built-in ones carry a small tag
   const content = (
-    <Flexbox data-testid="work-menu" gap={2} style={{ maxHeight: 420, overflowY: 'auto', width: 260 }}>
+    <Flexbox data-testid="work-menu" gap={2} style={{ maxHeight: 420, maxWidth: 320, minWidth: 180, overflowY: 'auto', width: 'max-content' }}>
       {all.length === 0 && <Text fontSize={12} style={{ padding: '2px 8px' }} type={'secondary'}>{t('sw.none')}</Text>}
       {all.map((o) => item(o.label, o.value, o.thumb, o.tag))}
     </Flexbox>
   );
-  const currentThumb = all.find((o) => o.value === currentValue)?.thumb;
+  const currentThumb = sampleNow?.thumb ?? all.find((o) => o.value === currentValue)?.thumb;
 
   // signed out: the header is just the brand, there are no works to switch between
   if (!usable) {
@@ -116,12 +119,13 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
       <PanelBlock gap={6} padding={8}>
         <Flexbox align={'center'} gap={8} horizontal>
           <Popover content={content} onOpenChange={setOpen} open={open} placement={'bottomLeft'} trigger={'click'}>
-            <button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ ...ROW, flex: 1, minWidth: 0, padding: '4px 6px' }} type="button">
+            <button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ ...ROW, flex: '0 1 auto', maxWidth: '100%', minWidth: 0, padding: '4px 8px', width: 'auto' }} type="button">
               {avatar(title, currentThumb)}
-              <Text ellipsis style={{ flex: 1, minWidth: 0 }} weight={600}>{title}</Text>
+              <Text ellipsis style={{ minWidth: 0 }} weight={600}>{title}</Text>
               <ChevronDown size={14} style={{ flex: 'none', opacity: 0.6 }} />
             </button>
           </Popover>
+          <span style={{ flex: 1 }} />
           {actions}
         </Flexbox>
         <Flexbox align={'center'} gap={6} horizontal>
