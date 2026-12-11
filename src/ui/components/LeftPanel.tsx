@@ -40,6 +40,7 @@ export function LeftPanel() {
   const s = useSnapshot();
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
+  const resplitRef = useRef<() => void>(() => {});
   const [tab, setTab] = useState('control');
   // the gallery is a dialog opened from the top bar, next to the workshop
   const [galleryOpen, setGalleryOpen] = useState(false);
@@ -49,11 +50,15 @@ export function LeftPanel() {
     const upload = () => aiRef.current?.click();
     const gallery = () => setGalleryOpen(true);
     const layered = () => layerRef.current?.click();
+    const local = () => fileRef.current?.click();
+    const resplit = () => resplitRef.current();
     window.addEventListener('studio:tab', on);
     window.addEventListener('studio:upload', upload);
     window.addEventListener('studio:gallery', gallery);
     window.addEventListener('studio:layered', layered);
-    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); window.removeEventListener('studio:gallery', gallery); window.removeEventListener('studio:layered', layered); };
+    window.addEventListener('studio:local', local);
+    window.addEventListener('studio:resplit', resplit);
+    return () => { window.removeEventListener('studio:local', local); window.removeEventListener('studio:resplit', resplit); window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); window.removeEventListener('studio:gallery', gallery); window.removeEventListener('studio:layered', layered); };
   }, []);
   const account = useAccount();
   // autosave needs an account that may write in this space
@@ -85,6 +90,8 @@ export function LeftPanel() {
     studio.splitProvider = () => session?.exportState() ?? null;
     return () => { studio.splitProvider = null; };
   }, [session, studio]);
+  const resplit = () => { const m = s.model; if (m) rawToCanvas(m.source).toBlob((b) => { if (b) void openAi(b, m.name); }, 'image/png'); };
+  resplitRef.current = resplit;
   const openAi = (src: Blob | string, name = 'generated') =>
     studio.startNewWork(async () => {
       let blob: Blob;
@@ -168,10 +175,9 @@ export function LeftPanel() {
 
         </>
       )}
-      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} session={session} wb={wb} />}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} session={session} wb={wb} />}
       {tab === 'split' && (
         <Flexbox gap={8}>
-          <Button block data-testid="resplit-current" disabled={!s.model} onClick={() => { const m = s.model; if (m) rawToCanvas(m.source).toBlob((b) => { if (b) void openAi(b, m.name); }, 'image/png'); }} size={'small'}>{t('resplitCurrent')}</Button>
           <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
         </Flexbox>
       )}

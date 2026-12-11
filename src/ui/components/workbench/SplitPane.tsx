@@ -1,5 +1,5 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { AlertTriangle, Check, Clock, ImagePlus, Loader2, Pencil, Plus, RefreshCw, Sparkles, Square, X } from 'lucide-react';
+import { AlertTriangle, Check, Clock, Loader2, Pencil, Plus, RefreshCw, Sparkles, Square, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
@@ -65,7 +65,7 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
  * A split in progress, kept open: every layer with its state, a preview that follows the stage, and a way to draw any of them again
  * with an edited prompt. Whatever is drawn is on the stage at once, so the result can be judged while it is being made.
  */
-export function SplitPane({ onPick, onPickLocal, onClose, session, wb }: { onClose: () => void; onPick: () => void; onPickLocal: () => void; session: SplitSession | null; wb: Workbench }) {
+export function SplitPane({ onPick, onClose, session, wb }: { onClose: () => void; onPick: () => void; session: SplitSession | null; wb: Workbench }) {
   return (
     <>
     <Gate wb={wb}>
@@ -76,8 +76,6 @@ export function SplitPane({ onPick, onPickLocal, onClose, session, wb }: { onClo
         </Flexbox>
       )}
     </Gate>
-    {/* the local quick split needs no account, so it sits outside the sign-in gate */}
-    {!session && <Button block data-testid="split-local" icon={ImagePlus} onClick={onPickLocal} size={'small'}>{t('upload')}</Button>}
     </>
   );
 }
