@@ -284,6 +284,7 @@ export class Studio {
   };
 
   private async guard(label: string, fn: () => Promise<Model> | Model, openInspector: boolean, pristine = false, after?: (m: Model) => void): Promise<void> {
+    this.heldSplit = null;
     this.set({ loading: true });
     this.say(t('loading'));
     await new Promise((r) => setTimeout(r, 30));
@@ -347,8 +348,12 @@ export class Studio {
   /** a split read back from a saved work, waiting for the split panel to take it */
   pendingSplit: { layers: Map<string, File>; source: Blob; tierId: string } | null = null;
 
+  /** the split read from the work that is open, kept until the split panel has taken it over: an autosave in between must not drop it */
+  private heldSplit: { layers: { file: File; id: string }[]; source: Blob; tierId: string } | null = null;
+
   private splitFiles(): { files: { blob: Blob; name: string }[]; meta: SplitMeta | null } {
-    const st = this.splitProvider?.();
+    const live = this.splitProvider?.();
+    const st = live && live.layers.length > 0 ? live : this.heldSplit;
     if (!st || st.layers.length === 0) return { files: [], meta: null };
     const safe = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, '_');
     return {
@@ -365,12 +370,14 @@ export class Studio {
   /** Reads the split kept with a saved work; an unreadable one is the same as none, so the work still opens. */
   private async readSplit(id: string, split: SplitMeta | undefined, version: number | undefined, draft: boolean): Promise<void> {
     this.pendingSplit = null;
+    this.heldSplit = null;
     if (!split) return;
     try {
       const source = await fetchProjectFile(id, split.source.file, version, draft);
       const layers = new Map<string, File>();
       await Promise.all(split.layers.map(async (l) => { layers.set(l.id, new File([await fetchProjectFile(id, l.file, version, draft)], `${l.id}.png`, { type: 'image/png' })); }));
       this.pendingSplit = { layers, source, tierId: split.tier };
+      this.heldSplit = { layers: [...layers].map(([id, file]) => ({ file, id })), source, tierId: split.tier };
     } catch (e) {
       console.warn('[live2d-studio] the saved split could not be read', e);
     }
