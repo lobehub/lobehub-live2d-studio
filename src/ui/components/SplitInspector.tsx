@@ -1,4 +1,4 @@
-import { Block, Button, Checkbox, Flexbox, Input, Modal, Tag, Text } from '@lobehub/ui';
+import { Block, Button, Checkbox, Flexbox, Input, Modal, Tabs, Tag, Text } from '@lobehub/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ownershipOverlay, PART_COLORS, PART_IDS } from '../../core/segmentation.ts';
@@ -25,6 +25,24 @@ function Thumb({ part }: { part: { id: string; image: { width: number; height: n
   return <div className={styles.checker} ref={ref} />;
 }
 
+type Category = 'accessory' | 'body' | 'face' | 'hair' | 'other';
+const CATEGORIES: Category[] = ['hair', 'face', 'body', 'accessory', 'other'];
+
+/** which tab a part is listed under: by the group its layer set declares, else by what its id says */
+function categoryOf(p: { group?: string; id: string }): Category {
+  const g = p.group;
+  if (g === 'hair') return 'hair';
+  if (g === 'face' || g === 'head' || g === 'eyes' || g === 'brows' || g === 'mouth') return 'face';
+  if (g === 'body') return 'body';
+  if (g === 'accessory') return 'accessory';
+  const id = p.id;
+  if (/hair|bang|fringe|twintail|ponytail|ahoge/.test(id)) return 'hair';
+  if (/^(face|eye|brow|mouth|nose|blush)/.test(id)) return 'face';
+  if (/^(body|arm|leg|skirt|tail|torso)/.test(id)) return 'body';
+  if (/ornament|bow|ear|headwear|scarf|cape|wing|bag|glass|halo/.test(id)) return 'accessory';
+  return 'other';
+}
+
 /** the split inspector: shows the detected face / eye / mouth / neck boxes, lets you drag them, and lists the parts */
 export function SplitInspector() {
   const studio = useStudio();
@@ -37,6 +55,7 @@ export function SplitInspector() {
   const dragRef = useRef<Drag | null>(null);
   const [showMask, setShowMask] = useState(true);
   const [status, setStatus] = useState('');
+  const [cat, setCat] = useState<'all' | Category>('all');
   const [aiKey, setAiKey] = useState((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GEMINI_API_KEY ?? '');
   const [aiModel, setAiModel] = useState('gemini-2.5-flash-image');
 
@@ -170,8 +189,15 @@ export function SplitInspector() {
             {t('mode')}: {t(modeKey)} · {t('parts')}: {m.parts.length} · {m.source.width}×{m.source.height}
             {m.notes.length ? ` · ${m.notes.join('; ')}` : ''}
           </Text>
+          <Tabs
+            activeKey={cat}
+            size={'small'}
+            variant={'rounded'}
+            items={[{ key: 'all', label: `${t('cat.all')} ${m.parts.length}` }, ...CATEGORIES.map((c) => ({ c, n: m.parts.filter((p) => categoryOf(p) === c).length })).filter((x) => x.n > 0).map((x) => ({ key: x.c, label: `${t(`cat.${x.c}`)} ${x.n}` }))]}
+            onChange={(k) => setCat(k as 'all' | Category)}
+          />
           <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(3, 1fr)' }}>
-            {m.parts.map((p) => {
+            {m.parts.filter((p) => cat === 'all' || categoryOf(p) === cat).map((p) => {
               const mesh = m.rig.parts.find((r) => r.id === p.id)!.mesh;
               return (
                 <Block data-part={p.id} gap={4} key={p.id} padding={8} variant={'filled'}>
