@@ -5,6 +5,8 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.uploadPick': '点击选择一张立绘',
+  'sw.uploadHint2': '选好后自动拆件，拆完就是新作品的草稿',
   'sw.createFromSample': '用这个示例创建作品',
   'sw.tagRec': '推荐',
   'sw.tagFree': '免费',
@@ -366,6 +368,8 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.uploadPick': '立ち絵を選択',
+  'sw.uploadHint2': '選択後に自動でパーツ分けされ、新しい作品の下書きになります',
   'sw.createFromSample': 'このサンプルで作品を作成',
   'sw.tagRec': 'おすすめ',
   'sw.tagFree': '無料',
@@ -702,6 +706,8 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.uploadPick': 'Click to choose a picture',
+  'sw.uploadHint2': 'It is split automatically and becomes the draft of the new work',
   'sw.createFromSample': 'Create a work from this sample',
   'sw.tagRec': 'Recommended',
   'sw.tagFree': 'Free',

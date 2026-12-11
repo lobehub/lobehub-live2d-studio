@@ -1,5 +1,5 @@
 import { Button, DropdownMenu, Flexbox, Modal, Select, Tag, Text } from '@lobehub/ui';
-import { ChevronLeft, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
+import { MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -52,59 +52,72 @@ function OptionCard({ active, badge, desc, icon: Icon, onClick, testId, title }:
   );
 }
 
-/** The dialog behind “New work”: the three ways to start one. */
-function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; samples: SampleEntry[]; setView: (v: 'choose' | 'generate' | 'sample') => void; view: 'choose' | 'generate' | 'sample'; wb: Workbench }) {
+type NewView = 'generate' | 'sample' | 'upload';
+
+/** The dialog behind “New work”: one level. The three ways to start sit on top as tabs, and what the chosen one needs is right below. */
+function NewWorkModal({ onAiSplit, onClose, open, samples, setView, view, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; samples: SampleEntry[]; setView: (v: NewView) => void; view: NewView; wb: Workbench }) {
   const studio = useStudio();
-  const [chosen, setChosen] = useState<string | null>(null);
   const { lang } = useSnapshot();
-  if (view === 'sample') {
-    return (
-      <Modal footer={null} onCancel={onClose} open={open} title={<Flexbox align={'center'} gap={4} horizontal><Button aria-label={t('art.cancel')} icon={ChevronLeft} onClick={() => setView('choose')} size={'small'} variant={'text'} />{t('sw.bySample')}</Flexbox>} width={640}>
-        <Flexbox data-testid="new-work-samples" gap={14}>
-          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
-            {samples.map((x) => {
-              const on = chosen === x.id;
-              return (
-                <div
-                  data-active={on || undefined}
-                  data-testid={`sample-${x.id}`}
-                  key={x.id}
-                  onClick={() => setChosen(x.id)}
-                  onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
-                  role="button"
-                  style={{ background: on ? 'rgba(22,119,255,.14)' : 'var(--lobe-color-fill-quaternary, rgba(128,128,128,.06))', border: `1px solid ${on ? '#3b9eff' : 'var(--lobe-color-border-secondary, rgba(128,128,128,.25))'}`, borderRadius: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, padding: 8, transition: 'border-color .15s, background .15s' }}
-                  tabIndex={0}
-                >
-                  <div style={{ aspectRatio: '3 / 4', background: '#fff', borderRadius: 8, overflow: 'hidden' }}>
-                    {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
-                  </div>
-                  <Text ellipsis fontSize={13} weight={600}>{lang === 'zh' && x.nameZh ? x.nameZh : x.name}</Text>
-                </div>
-              );
-            })}
-          </div>
-          <Button block data-testid="sample-confirm" disabled={!chosen} onClick={() => { const id = chosen; if (!id) return; onClose(); void studio.loadSample(id); }} type={'primary'}>{t('sw.createFromSample')}</Button>
-        </Flexbox>
-      </Modal>
-    );
-  }
-  if (view === 'generate') {
-    return (
-      <Modal footer={null} onCancel={onClose} open={open} title={<Flexbox align={'center'} gap={4} horizontal><Button aria-label={t('art.cancel')} icon={ChevronLeft} onClick={() => setView('choose')} size={'small'} variant={'text'} />{t('sw.byGenerate')}</Flexbox>} width={640}>
-        <div data-testid="new-work-generate" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
-          <GeneratePane onAiSplit={(url) => { onClose(); onAiSplit(url); }} wb={wb} />
-        </div>
-      </Modal>
-    );
-  }
+  const [chosen, setChosen] = useState<string | null>(null);
   return (
-    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.new')} width={560}>
-      <Flexbox data-testid="new-work" gap={10}>
+    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.new')} width={680}>
+      <Flexbox data-testid="new-work" gap={14}>
         <Flexbox gap={10} horizontal>
-          <OptionCard badge={{ color: 'processing', text: t('sw.tagRec') }} desc={t('sw.byGenerateHint')} icon={Wand2} onClick={() => setView('generate')} testId="new-generate" title={t('sw.byGenerate')} />
-          <OptionCard desc={t('sw.byUploadHint')} icon={Upload} onClick={() => { onClose(); void studio.startCreating('split').then(() => window.dispatchEvent(new CustomEvent('studio:upload'))); }} testId="new-upload" title={t('sw.byUpload')} />
-          <OptionCard badge={{ color: 'success', text: t('sw.tagFree') }} desc={t('sw.bySampleHint')} icon={Sparkles} onClick={() => setView('sample')} testId="new-sample" title={t('sw.bySample')} />
+          <OptionCard active={view === 'generate'} badge={{ color: 'processing', text: t('sw.tagRec') }} desc={t('sw.byGenerateHint')} icon={Wand2} onClick={() => setView('generate')} testId="new-generate" title={t('sw.byGenerate')} />
+          <OptionCard active={view === 'upload'} desc={t('sw.byUploadHint')} icon={Upload} onClick={() => setView('upload')} testId="new-upload" title={t('sw.byUpload')} />
+          <OptionCard active={view === 'sample'} badge={{ color: 'success', text: t('sw.tagFree') }} desc={t('sw.bySampleHint')} icon={Sparkles} onClick={() => setView('sample')} testId="new-sample" title={t('sw.bySample')} />
         </Flexbox>
+
+        {view === 'generate' && (
+          <div data-testid="new-work-generate" style={{ maxHeight: '55vh', overflowY: 'auto' }}>
+            <GeneratePane onAiSplit={(url) => { onClose(); onAiSplit(url); }} wb={wb} />
+          </div>
+        )}
+
+        {view === 'upload' && (
+          <Flexbox
+            align={'center'}
+            data-testid="new-work-upload"
+            gap={8}
+            justify={'center'}
+            onClick={() => { onClose(); void studio.startCreating('split').then(() => window.dispatchEvent(new CustomEvent('studio:upload'))); }}
+            role="button"
+            style={{ border: '1px dashed var(--lobe-color-border, rgba(128,128,128,.4))', borderRadius: 14, cursor: 'pointer', minHeight: 180, padding: 24 }}
+            tabIndex={0}
+          >
+            <Upload size={28} />
+            <Text weight={600}>{t('sw.uploadPick')}</Text>
+            <Text fontSize={12} type={'secondary'}>{t('sw.uploadHint2')}</Text>
+          </Flexbox>
+        )}
+
+        {view === 'sample' && (
+          <Flexbox data-testid="new-work-samples" gap={12}>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+              {samples.map((x) => {
+                const on = chosen === x.id;
+                return (
+                  <div
+                    data-active={on || undefined}
+                    data-testid={`sample-${x.id}`}
+                    key={x.id}
+                    onClick={() => setChosen(x.id)}
+                    onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
+                    role="button"
+                    style={{ background: on ? 'rgba(22,119,255,.14)' : 'var(--lobe-color-fill-quaternary, rgba(128,128,128,.06))', border: `1px solid ${on ? '#3b9eff' : 'var(--lobe-color-border-secondary, rgba(128,128,128,.25))'}`, borderRadius: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, padding: 8, transition: 'border-color .15s, background .15s' }}
+                    tabIndex={0}
+                  >
+                    <div style={{ aspectRatio: '3 / 4', background: '#fff', borderRadius: 8, overflow: 'hidden' }}>
+                      {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
+                    </div>
+                    <Text ellipsis fontSize={13} weight={600}>{lang === 'zh' && x.nameZh ? x.nameZh : x.name}</Text>
+                  </div>
+                );
+              })}
+            </div>
+            <Button block data-testid="sample-confirm" disabled={!chosen} onClick={() => { const id = chosen; if (!id) return; onClose(); void studio.loadSample(id); }} type={'primary'}>{t('sw.createFromSample')}</Button>
+          </Flexbox>
+        )}
       </Flexbox>
     </Modal>
   );
@@ -122,10 +135,10 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState<'choose' | 'generate' | 'sample'>('choose');
+  const [view, setView] = useState<NewView>('generate');
   // other panels (the ideas list) can open the dialog straight on the generate step
   useEffect(() => {
-    const on = (e: Event) => { setView((e as CustomEvent<'choose' | 'generate' | 'sample'>).detail ?? 'choose'); setCreating(true); };
+    const on = (e: Event) => { setView((e as CustomEvent<NewView>).detail ?? 'generate'); setCreating(true); };
     window.addEventListener('studio:newwork', on);
     return () => window.removeEventListener('studio:newwork', on);
   }, []);
@@ -178,7 +191,7 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
             </DropdownMenu>
           )}
         </Flexbox>
-        <Button block data-testid="new-project" icon={Plus} onClick={() => { setView('choose'); setCreating(true); }} size={'small'}>{t('sw.new')}</Button>
+        <Button block data-testid="new-project" icon={Plus} onClick={() => { setCreating(true); }} size={'small'}>{t('sw.new')}</Button>
         {confirming && currentId && (
           <Flexbox align={'center'} data-testid="confirm-delete-project" gap={6} horizontal justify={'flex-end'}>
             <Text fontSize={12}>{t('proj.deleteAsk')}</Text>
