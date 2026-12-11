@@ -20,6 +20,7 @@ export function depthOf(id: string): number {
   if (k.startsWith('mouth')) return 0.9;
   if (k === 'ahoge') return 1.0;
   if (k.startsWith('hair_side')) return 1.1;
+  if (k.startsWith('hair_tip')) return 0.6;
   if (k === 'front_hair' || k === 'hair_bangs') return 1.2;
   return 0;
 }
@@ -48,8 +49,12 @@ interface SwayRule {
 const SWAY: SwayRule[] = [
   { re: /^(front_hair|hair_bangs)$/i, physics: 'hair_front', name: 'Front hair', gain: 'ParamPhysicsGain', stiffness: 70, damping: 5.5, inertia: 16, idle: 0.5, weightPower: 1.4, manual: 'ParamHairFront' },
   { re: /^back_hair$/i, physics: 'hair_back', name: 'Back hair', gain: 'ParamPhysicsGain', stiffness: 45, damping: 4, inertia: 20, idle: 0.7, weightPower: 1.2, manual: 'ParamHairBack' },
-  { re: /^(twintail_l|hair_side_l)$/i, physics: 'tail_l', name: 'Twintail L', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailL' },
-  { re: /^(twintail_r|hair_side_r)$/i, physics: 'tail_r', name: 'Twintail R', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailR' },
+  { re: /^twintail_l$/i, physics: 'tail_l', name: 'Twintail L', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailL' },
+  { re: /^twintail_r$/i, physics: 'tail_r', name: 'Twintail R', gain: 'ParamTwintailSway', stiffness: 34, damping: 2.6, inertia: 26, idle: 1.2, weightPower: 1.0, manual: 'ParamHairTailR' },
+  { re: /^hair_side_l$/i, physics: 'hair_side_l', name: 'Side hair L', gain: 'ParamTwintailSway', stiffness: 40, damping: 3, inertia: 22, idle: 1.0, weightPower: 1.1, manual: 'ParamHairTailL' },
+  { re: /^hair_side_r$/i, physics: 'hair_side_r', name: 'Side hair R', gain: 'ParamTwintailSway', stiffness: 40, damping: 3, inertia: 22, idle: 1.0, weightPower: 1.1, manual: 'ParamHairTailR' },
+  { re: /^hair_tip_l$/i, physics: 'hair_tip_l', name: 'Hair tip L', gain: 'ParamTwintailSway', stiffness: 24, damping: 2.2, inertia: 30, idle: 1.4, weightPower: 1.0, manual: '' },
+  { re: /^hair_tip_r$/i, physics: 'hair_tip_r', name: 'Hair tip R', gain: 'ParamTwintailSway', stiffness: 24, damping: 2.2, inertia: 30, idle: 1.4, weightPower: 1.0, manual: '' },
   { re: /^back_hair_low$/i, physics: 'hair_back_low', name: 'Back hair (tips)', gain: 'ParamPhysicsGain', stiffness: 30, damping: 2.8, inertia: 24, idle: 1.1, weightPower: 1.0, manual: '' },
   { re: /^twintail_l_low$/i, physics: 'tail_l_low', name: 'Twintail L (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
   { re: /^twintail_r_low$/i, physics: 'tail_r_low', name: 'Twintail R (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
@@ -166,7 +171,7 @@ export function buildPhysics(ids: Iterable<string>): PhysicsDef[] {
   for (const id of ids) {
     for (const r of SWAY) {
       if (r.re.test(id) && !defs.has(r.physics)) {
-        const parent = r.physics.endsWith('_low') ? r.physics.replace(/_low$/, '') : undefined;
+        const parent = r.physics.endsWith('_low') ? r.physics.replace(/_low$/, '') : r.physics.startsWith('hair_tip_') ? r.physics.replace('hair_tip_', 'hair_side_') : undefined;
         defs.set(r.physics, { id: r.physics, name: r.name, gainParam: r.gain, stiffness: r.stiffness, damping: r.damping, inertia: r.inertia, idle: r.idle, ...(parent ? { parent } : {}) });
       }
     }
