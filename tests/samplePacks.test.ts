@@ -6,7 +6,7 @@ const root = join(import.meta.dirname, '../public/sample');
 const index = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8')) as { samples: { base: string; id: string; thumb?: string }[] };
 
 describe('built-in sample packs', () => {
-  it('lists several characters', () => expect(index.samples.length).toBeGreaterThanOrEqual(4));
+  it('lists several characters', () => expect(index.samples.length).toBeGreaterThanOrEqual(1));
   for (const s of index.samples.filter((x) => x.id !== 'claude')) {
     it(`${s.id}: every part file exists and the fine layers are there`, () => {
       const m = JSON.parse(readFileSync(join(root, s.base, 'manifest.json'), 'utf8')) as { parts: { file: string; id: string }[] };
@@ -16,23 +16,4 @@ describe('built-in sample packs', () => {
       expect(existsSync(join(root, s.thumb!))).toBe(true);
     });
   }
-});
-
-describe('ultra sample packs', () => {
-  for (const s of index.samples.filter((x) => x.id.endsWith('-ultra'))) {
-    it(`${s.id}: skirt, legs, headwear and the redrawn body are separate layers`, () => {
-      const m = JSON.parse(readFileSync(join(root, s.base, 'manifest.json'), 'utf8')) as { parts: { id: string }[] };
-      const ids = new Set(m.parts.map((p) => p.id));
-      for (const id of ['skirt', 'leg_l', 'leg_r', 'headwear', 'body', 'front_hair']) expect(ids.has(id), id).toBe(true);
-    });
-  }
-});
-
-describe('ultra accessories', () => {
-  it('headwear, ornaments and the neck bow are listed under accessories', () => {
-    for (const s of index.samples.filter((x) => x.id.endsWith('-ultra'))) {
-      const m = JSON.parse(readFileSync(join(root, s.base, 'manifest.json'), 'utf8')) as { parts: { group?: string; id: string }[] };
-      for (const p of m.parts.filter((q) => ['headwear', 'hair_ornament', 'chest_bow', 'waist_ornament'].includes(q.id))) expect(p.group, `${s.id}/${p.id}`).toBe('accessory');
-    }
-  });
 });

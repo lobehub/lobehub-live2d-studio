@@ -39,34 +39,6 @@
       "base": "blue-fan/",
       "thumb": "blue-fan/thumb.png",
       "hidden": true
-    },
-    {
-      "id": "moon-pianist-ultra",
-      "name": "Moon Pianist",
-      "nameZh": "月夜钢琴师",
-      "base": "moon-pianist-ultra/",
-      "thumb": "moon-pianist-ultra/thumb.png"
-    },
-    {
-      "id": "field-reporter-ultra",
-      "name": "Field Reporter",
-      "nameZh": "录音小记者",
-      "base": "field-reporter-ultra/",
-      "thumb": "field-reporter-ultra/thumb.png"
-    },
-    {
-      "id": "sleepy-fox-ultra",
-      "name": "Sleepy Fox",
-      "nameZh": "晚安狐狸",
-      "base": "sleepy-fox-ultra/",
-      "thumb": "sleepy-fox-ultra/thumb.png"
-    },
-    {
-      "id": "blue-fan-ultra",
-      "name": "Blue Fan",
-      "nameZh": "青花折扇",
-      "base": "blue-fan-ultra/",
-      "thumb": "blue-fan-ultra/thumb.png"
     }
   ]
 }
