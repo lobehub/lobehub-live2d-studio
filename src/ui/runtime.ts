@@ -58,7 +58,7 @@ export interface Snapshot {
   rev: number;
 }
 
-const SAMPLE_URL = `${import.meta.env.BASE_URL}sample/nanobanana/`;
+const SAMPLE_URL = `${import.meta.env.BASE_URL}sample/claude/`;
 
 /** The studio: controller + physics + renderer + model + render loop. No React in here. */
 export class Studio {
@@ -299,7 +299,7 @@ export class Studio {
     }
   }
 
-  loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('nanobanana', SAMPLE_URL), false, true));
+  loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('claude', SAMPLE_URL), false, true));
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
   loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
   /** Stores the model on the account (its part pictures and a record), as a new project or over the one it already is. */

@@ -11,6 +11,6 @@ the open-source project [Misakago/langcore-live2d-studio](https://github.com/Mis
 The overall idea (layered parts from an image model, rigged in the browser) follows a demo by [@de_nier_ai](https://x.com/de_nier_ai/status/2130450398960091426).
 
 ## Sample assets (not covered by the MIT license)
-- `public/sample/nanobanana/` and the screenshots in `docs/assets/`: a character derived from the illustration shown in [@de_nier_ai's demo post](https://x.com/de_nier_ai/status/2130450398960091426), processed with Nano Banana 3 (background removal, relighting) and split into transparent layers with the scripts in `scripts/nanobanana/`. The character design belongs to its original artist. These files are provided only to demonstrate the software; no license is granted for reuse, redistribution or commercial use. If you are the rights holder and want them removed, open an issue and they will be taken down.
+- `public/sample/claude/` and the screenshots in `docs/assets/`: an original character ("Claude") created for this project by its maintainers with image generation, then split into transparent layers with this studio. No third-party character is used; it is released under the same MIT license as the code.
 - `public/sample/sample-character.*`: an original illustration drawn for this project's tests (MIT).
 - Nano Banana is a Google model; check its terms for the outputs you generate with it.

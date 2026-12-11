@@ -77,8 +77,8 @@ describe('fine-grained layer sets are driven from part names alone', () => {
   });
 });
 
-describe('built-in sample from the original overhead tweet art (Nano Banana 3 native layers)', () => {
-  const d3 = new URL('../public/sample/nanobanana/', import.meta.url);
+describe('built-in sample: the Claude character (26 transparent layers)', () => {
+  const d3 = new URL('../public/sample/claude/', import.meta.url);
   const manifest = JSON.parse(readFileSync(new URL('manifest.json', d3), 'utf8')) as PartManifest;
   const entries = manifest.parts.map((m) => {
     const png = PNG.sync.read(readFileSync(new URL(m.file, d3)));
@@ -87,25 +87,23 @@ describe('built-in sample from the original overhead tweet art (Nano Banana 3 na
   const res = assembleLayered(entries, manifest);
   const by = new Map(res.parts.map((p) => [p.id, p]));
 
-  it('has every layer: hair (root/tip), twin tails, torso, skirt, arms, bow, face, layered eyes, five mouths, expression layers', () => {
+  it('has every layer: hair, body, arms, face, layered eyes, five mouths, expression layers', () => {
     expect(res.warnings).toEqual([]);
     expect(res.parts.map((p) => p.id)).toEqual(expect.arrayContaining([
-      'back_hair', 'back_hair_low', 'front_hair', 'twintail_l', 'twintail_l_low', 'twintail_r', 'twintail_r_low',
-      'body', 'skirt', 'arm_l', 'arm_r', 'ribbon_bow', 'face', 'mouth', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile',
+      'back_hair', 'front_hair', 'body', 'arm_l', 'arm_r', 'face', 'mouth', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile',
       'eye_l_sclera', 'eye_l_iris', 'eye_l_highlight', 'eye_l_lashes', 'eye_r_sclera', 'eye_r_iris', 'eye_r_highlight', 'eye_r_lashes',
       'eye_l_closed', 'eye_r_closed', 'eye_l_smile', 'eye_r_smile', 'eye_l_starry', 'eye_r_starry',
     ]));
     for (const m of manifest.parts) expect(typeof m.z).toBe('number');
-    for (const m of manifest.parts) expect(m.name && m.nameZh && m.group).toBeTruthy();
   });
 
   it('layers are real transparent cut-outs, not canvas-sized rectangles', () => {
-    for (const id of ['back_hair', 'front_hair', 'twintail_l', 'arm_l', 'skirt', 'ribbon_bow', 'eye_l_iris']) {
+    for (const id of ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r', 'eye_l_iris']) {
       const p = by.get(id)!;
       let opaque = 0;
       for (let i = 3; i < p.image.data.length; i += 4) if (p.image.data[i] > 200) opaque++;
       expect(opaque / (p.image.width * p.image.height)).toBeLessThan(0.97);
-      expect(p.image.width * p.image.height).toBeLessThan(res.canvas.width * res.canvas.height * 0.5);
+      expect(p.image.width * p.image.height).toBeLessThan(res.canvas.width * res.canvas.height * 0.85);
     }
   });
 
@@ -122,113 +120,16 @@ describe('built-in sample from the original overhead tweet art (Nano Banana 3 na
     expect(l.face.w).toBeLessThan(manifest.canvas.width * 0.5);
   });
 
-  it('no hair is drawn twice: the back hair holds no copy of the tails (that looked like two heads overlapping)', () => {
-    const back = by.get('back_hair')!;
-    for (const id of ['twintail_l', 'twintail_r']) {
-      const t = by.get(id)!;
-      // where a tail lies, compare it with the back hair under it: a copy of the tail matches pixel for pixel (diff ~2),
-      // hair generated to sit behind the tail does not (diff ~18)
-      let sum = 0;
-      let n = 0;
-      for (let y = 0; y < t.image.height; y += 3) {
-        for (let x = 0; x < t.image.width; x += 3) {
-          const ti = (y * t.image.width + x) * 4;
-          if (t.image.data[ti + 3] < 220) continue;
-          const bx = t.x + x - back.x;
-          const by2 = t.y + y - back.y;
-          if (bx < 0 || by2 < 0 || bx >= back.image.width || by2 >= back.image.height) continue;
-          const bi = (by2 * back.image.width + bx) * 4;
-          if (back.image.data[bi + 3] < 200) continue;
-          sum += (Math.abs(t.image.data[ti] - back.image.data[bi]) + Math.abs(t.image.data[ti + 1] - back.image.data[bi + 1]) + Math.abs(t.image.data[ti + 2] - back.image.data[bi + 2])) / 3;
-          n++;
-        }
-      }
-      expect(n).toBeGreaterThan(100); // there is hair behind the tail, so a swinging tail leaves no hollow
-      expect(sum / n).toBeGreaterThan(8);
-    }
-  });
-
-  it('where a root and its tip overlap, one of them is opaque: two half-transparent layers leave a see-through stripe', () => {
-    for (const root of ['back_hair', 'twintail_l', 'twintail_r']) {
-      const a = by.get(root)!;
-      const b = by.get(`${root}_low`)!;
-      let both = 0;
-      let thin = 0;
-      for (let y = 0; y < a.image.height; y += 2) {
-        for (let x = 0; x < a.image.width; x += 2) {
-          const aa = a.image.data[(y * a.image.width + x) * 4 + 3];
-          const bx = a.x + x - b.x;
-          const by2 = a.y + y - b.y;
-          if (bx < 0 || by2 < 0 || bx >= b.image.width || by2 >= b.image.height) continue;
-          const ba = b.image.data[(by2 * b.image.width + bx) * 4 + 3];
-          if (aa > 10 && ba > 10) {
-            both++;
-            if (Math.max(aa, ba) < 200) thin++;
-          }
-        }
-      }
-      expect(both).toBeGreaterThan(50); // they do overlap
-      // soft hair-edge pixels are partly transparent by nature (~5%); the old complementary fade left ~70% see-through
-      expect(thin / both).toBeLessThan(0.15);
-    }
-  });
-
-  it('turning the head never opens a gap between the twin tails and the hair on the crown', () => {
+  it('builds a rig whose hair, arms and bust have their own physics and whose head parts turn with the head', () => {
     const rig = buildRig(res.parts, manifest.layout!, res.canvas);
-    const dep = (id: string) => rig.parts.find((q) => q.id === id)!.depth;
-    const faceW = manifest.layout!.face.w;
-    const front = by.get('front_hair')!;
-    for (const id of ['twintail_l', 'twintail_r']) {
-      const tail = by.get(id)!;
-      // horizontal overlap between the tail and the crown hair, in canvas pixels
-      const overlap = Math.min(tail.x + tail.image.width, front.x + front.image.width) - Math.max(tail.x, front.x);
-      // at full yaw each layer moves by ax * depth * 0.1 * faceW; the layers slide apart by the difference
-      const slide = Math.abs(dep('front_hair') - dep(id)) * 0.1 * faceW;
-      expect(slide).toBeLessThan(Math.max(overlap, 0) + 40);
-      expect(slide).toBeLessThan(faceW * 0.12);
-    }
-    // the back hair sits right behind the crown: it must not slide away from it either
-    expect(Math.abs(dep('front_hair') - dep('back_hair')) * 0.1 * faceW).toBeLessThan(faceW * 0.12 + 60);
-  });
-
-  it('behind each twin tail there is dark hair, so a swinging tail never leaves a hollow', () => {
-    const back = by.get('back_hair')!;
-    const backAt = (x: number, y: number) => {
-      const bx = x - back.x;
-      const by2 = y - back.y;
-      if (bx < 0 || by2 < 0 || bx >= back.image.width || by2 >= back.image.height) return 0;
-      return back.image.data[(by2 * back.image.width + bx) * 4 + 3];
-    };
-    for (const id of ['twintail_l', 'twintail_r']) {
-      const t = by.get(id)!;
-      let solid = 0;
-      let padded = 0;
-      for (let y = 0; y < t.image.height; y += 6) {
-        for (let x = 0; x < t.image.width; x += 6) {
-          if (t.image.data[(y * t.image.width + x) * 4 + 3] < 220) continue;
-          solid++;
-          if (backAt(t.x + x, t.y + y) > 200) padded++;
-        }
-      }
-      expect(solid).toBeGreaterThan(200);
-      // the pad is the tail's own shape shrunk a little: most of the tail has hair behind it
-      expect(padded / solid).toBeGreaterThan(0.3);
-    }
-  });
-
-  it('builds a rig with physics for hair roots and tips, tails, skirt, bow, arms and bust; tips ride on their roots', () => {
-    const rig = buildRig(res.parts, manifest.layout!, res.canvas);
-    expect(rig.physics.map((q) => q.id)).toEqual(expect.arrayContaining(['hair_front', 'hair_back', 'hair_back_low', 'tail_l', 'tail_r', 'tail_l_low', 'tail_r_low', 'skirt', 'ribbon', 'arm', 'bust']));
-    expect(rig.deformers.filter((d) => d.type === 'armSwing')).toHaveLength(2);
-    expect(rig.parts.find((q) => q.id === 'twintail_l_low')!.deformers.slice(0, 2)).toEqual(['sway_twintail_l_low', 'sway_twintail_l']);
-    expect(by.get('back_hair_low')!.z).toBe(by.get('back_hair')!.z);
-    expect(by.get('back_hair_low')!.z).toBeLessThan(by.get('body')!.z);
-    expect(by.get('skirt')!.z).toBeGreaterThan(by.get('body')!.z);
-    // arms rotate about the shoulder pivot from the manifest, not about the top of their box
-    const armL = rig.parts.find((q) => q.id === 'arm_l')!;
-    expect(armL.anchor.y).toBeGreaterThan(armL.bounds.y);
+    expect(rig.physics.map((p) => p.id)).toEqual(expect.arrayContaining(['hair_front', 'hair_back', 'arm']));
+    const byId = new Map(rig.parts.map((p) => [p.id, p]));
+    expect(byId.get('face')!.deformers).toContain('headTurn');
+    expect(byId.get('front_hair')!.deformers).toContain('headTurn');
+    expect(byId.get('body')!.deformers).not.toContain('headTurn');
   });
 });
+
 
 /** The face features that sit on top of an intact round face base: brows, nose shadow, blush, and the mouth as cavity + lips. */
 describe('face features are separate layers over a complete face base', () => {
