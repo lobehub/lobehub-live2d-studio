@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Modal, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Layers, Moon, Plus, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
+import { Moon, ScanFace, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -125,18 +125,11 @@ export function LeftPanel() {
       <PanelBlock className={styles.sticky} padding={4}>
         <Tabs
           activeKey={tab}
-          items={(
-            [
-              ['new', Plus, t('tab.new')],
-              ['control', SlidersHorizontal, t('tab.control')],
-              ['split', Layers, t('tab.split')],
-            ] as const
-          ).map(([key, Icon, label]) => ({
-            // only the open tab spells its name, so five tabs fit a narrow panel; the others say theirs on hover
-            icon: <span title={label} style={{ display: 'inline-flex' }}><Icon size={14} /></span>,
-            key,
-            label: key === tab ? label : '',
-          }))}
+          items={[
+            { key: 'new', label: t('tab.new') },
+            { key: 'control', label: t('tab.control') },
+            { key: 'split', label: t('tab.split') },
+          ]}
           onChange={setTab}
           size={'small'}
           variant={'rounded'}

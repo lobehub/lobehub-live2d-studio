@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Input, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Camera, ChevronDown, Trash2, Settings, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
+import { Camera, ChevronDown, Trash2, Eye, FileArchive, FileJson, EyeOff, RotateCcw, ScanSearch } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 
 import type { Controller } from '../../core/controller.ts';
@@ -273,10 +273,10 @@ export function RightPanel() {
         <Tabs
           activeKey={tab}
           items={[
-            { icon: <SlidersHorizontal size={14} />, key: 'params', label: t('tab.params') },
-            { icon: <Layers size={14} />, key: 'layers', label: t('tab.layers') },
-            { icon: <Wind size={14} />, key: 'physics', label: t('tab.physics') },
-            { icon: <Settings size={14} />, key: 'settings', label: t('tab.settings') },
+            { key: 'params', label: t('tab.params') },
+            { key: 'layers', label: t('tab.layers') },
+            { key: 'physics', label: t('tab.physics') },
+            { key: 'settings', label: t('tab.settings') },
           ]}
           onChange={setTab}
           size={'small'}
