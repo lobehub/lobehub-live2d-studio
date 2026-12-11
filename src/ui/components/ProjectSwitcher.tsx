@@ -116,7 +116,10 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
       {own && (
         <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', flex: 'none' }}>
           <DropdownMenu
-            items={[{ danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setDeleting({ id: o.value, label: o.label }) }]}
+            items={[
+              ...(items.some((p) => p.id === o.value) ? [{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(items.find((p) => p.id === o.value) ?? null) }] : []),
+              { danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setDeleting({ id: o.value, label: o.label }) },
+            ]}
             placement={'bottomRight'}
           >
             <ActionIcon aria-label={t('art.more')} data-testid="work-more" icon={MoreHorizontal} size={'small'} />
