@@ -11,7 +11,7 @@ import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeM
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
 import { deleteDraft, deleteProject, fetchProjectFile, getDraft, listDrafts, listProjects, getProject, newProjectId, saveDraft, saveProject, type SplitMeta } from '../lib/projects.ts';
-import { fetchSamples, readSampleSplit } from '../lib/samples.ts';
+import { fetchSamples, layoutHintOf, readSampleSplit, type SplitLayoutHint } from '../lib/samples.ts';
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
@@ -354,7 +354,7 @@ export class Studio {
   /** set by the split panel: what is needed to open its split again (the picture it started from and the layers drawn) */
   splitProvider: (() => { layers: { file: File; id: string }[]; source: Blob; tierId: string } | null) | null = null;
   /** a split read back from a saved work, waiting for the split panel to take it */
-  pendingSplit: { layers: Map<string, File>; source: Blob; tierId: string } | null = null;
+  pendingSplit: { layers: Map<string, File>; layout?: SplitLayoutHint; source: Blob; tierId: string } | null = null;
 
   /** the split read from the work that is open, kept until the split panel has taken it over: an autosave in between must not drop it */
   private heldSplit: { layers: { file: File; id: string }[]; source: Blob; tierId: string } | null = null;
@@ -377,13 +377,13 @@ export class Studio {
   }
 
   /** Keeps a split read from somewhere other than a saved work (a built-in sample) for the split panel; null clears it. */
-  private holdSplit(split: { layers: Map<string, File>; source: Blob; tierId: string } | null): void {
+  private holdSplit(split: { layers: Map<string, File>; layout?: SplitLayoutHint; source: Blob; tierId: string } | null): void {
     this.pendingSplit = split;
     this.heldSplit = split ? { layers: [...split.layers].map(([id, file]) => ({ file, id })), source: split.source, tierId: split.tierId } : null;
   }
 
   /** Reads the split kept with a saved work; an unreadable one is the same as none, so the work still opens. */
-  private async readSplit(id: string, split: SplitMeta | undefined, version: number | undefined, draft: boolean): Promise<void> {
+  private async readSplit(id: string, split: SplitMeta | undefined, version: number | undefined, draft: boolean, manifest?: unknown): Promise<void> {
     this.pendingSplit = null;
     this.heldSplit = null;
     if (!split) return;
@@ -391,7 +391,7 @@ export class Studio {
       const source = await fetchProjectFile(id, split.source.file, version, draft);
       const layers = new Map<string, File>();
       await Promise.all(split.layers.map(async (l) => { layers.set(l.id, new File([await fetchProjectFile(id, l.file, version, draft)], `${l.id}.png`, { type: 'image/png' })); }));
-      this.pendingSplit = { layers, source, tierId: split.tier };
+      this.pendingSplit = { layers, layout: layoutHintOf(manifest), source, tierId: split.tier };
       this.heldSplit = { layers: [...layers].map(([id, file]) => ({ file, id })), source, tierId: split.tier };
     } catch (e) {
       console.warn('[live2d-studio] the saved split could not be read', e);
@@ -462,7 +462,7 @@ export class Studio {
   openDraft = (id: string, ofProject = false): Promise<void> =>
     this.ask(() => this.guard('', async () => {
       const detail = await getDraft(id);
-      await this.readSplit(id, detail.manifest.split, undefined, true);
+      await this.readSplit(id, detail.manifest.split, undefined, true, detail.manifest);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
       return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
     }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: false, projectName: m.name, ...(ofProject ? { projectId: id } : {}) })).then(() => this.hintNoSplit()));
@@ -509,7 +509,7 @@ export class Studio {
   openProject = (id: string, version?: number): Promise<void> =>
     this.ask(() => this.guard('', async () => {
       const detail = await getProject(id, version);
-      await this.readSplit(id, detail.manifest.split, version, false);
+      await this.readSplit(id, detail.manifest.split, version, false, detail.manifest);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, version), 4096), name: p.file })));
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;

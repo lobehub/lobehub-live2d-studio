@@ -1,3 +1,4 @@
+import type { Layout } from '../core/types.ts';
 /** One built-in character the studio can load. `base` is the folder holding its `manifest.json` and part PNGs. */
 export interface SampleEntry {
   base: string;
@@ -64,7 +65,24 @@ export function fetchSamples(): Promise<SampleEntry[]> {
 }
 
 /** the raw split a sample pack keeps (`split` in its manifest.json): the picture it came from and each layer as drawn */
-export interface SampleSplit { layers: Map<string, File>; source: Blob; tierId: string }
+export interface SampleSplit { layers: Map<string, File>; layout?: SplitLayoutHint; source: Blob; tierId: string }
+
+/** The face, eyes and mouth a work was fine-tuned to (`layout` in its manifest.json), in pixels of its model canvas that is `canvasWidth` wide. */
+export interface SplitLayoutHint { canvasWidth: number; layout: Partial<Layout> }
+
+const isBox = (b: unknown): boolean => !!b && ['h', 'w', 'x', 'y'].every((k) => Number.isFinite((b as Record<string, unknown>)[k]));
+
+/**
+ * The layout kept in a manifest, when it is whole. Detection in the picture is unreliable (pale hair), so opening a split again
+ * must cut its close-ups where the work was tuned, not where a fresh detection lands: else every redraw places the face elsewhere.
+ */
+export function layoutHintOf(manifest: unknown): SplitLayoutHint | undefined {
+  const m = manifest as { canvas?: { width?: number }; layout?: Record<string, unknown> } | null;
+  const l = m?.layout;
+  const width = m?.canvas?.width;
+  if (!l || !Number.isFinite(width) || !width || !isBox(l.face) || !isBox(l.eyeL) || !isBox(l.eyeR) || !isBox(l.mouth)) return undefined;
+  return { canvasWidth: width, layout: l as Partial<Layout> };
+}
 
 /** Reads the split kept with a sample pack, or null when the pack has none (or it cannot be read: the sample still opens). */
 export async function readSampleSplit(base: string, manifest: unknown): Promise<SampleSplit | null> {
@@ -77,9 +95,24 @@ export async function readSampleSplit(base: string, manifest: unknown): Promise<
   };
   try {
     const [source, files] = await Promise.all([get(split.source.file), Promise.all(split.layers.map(async (l) => [l.id, new File([await get(l.file)], `${l.id}.png`, { type: 'image/png' })] as const))]);
-    return { layers: new Map(files), source, tierId: split.tier ?? 'standard' };
+    return { layers: new Map(files), layout: layoutHintOf(manifest), source, tierId: split.tier ?? 'standard' };
   } catch (e) {
     console.warn('[live2d-studio] the sample split could not be read', e);
     return null;
   }
+}
+
+const BOX_KEYS = ['eyeL', 'eyeR', 'face', 'mouth'] as const;
+
+/** The layout in pixels of a picture `width` wide (it was kept in pixels of the model canvas). */
+export function scaleLayoutHint(hint: SplitLayoutHint, width: number): Partial<Layout> {
+  const f = width / hint.canvasWidth;
+  const out: Partial<Layout> = {};
+  for (const key of BOX_KEYS) {
+    const b = hint.layout[key];
+    if (b) out[key] = { h: b.h * f, w: b.w * f, x: b.x * f, y: b.y * f };
+  }
+  if (hint.layout.axisX !== undefined) out.axisX = hint.layout.axisX * f;
+  if (hint.layout.neckY !== undefined) out.neckY = hint.layout.neckY * f;
+  return out;
 }

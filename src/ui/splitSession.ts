@@ -1,4 +1,5 @@
 import { NotSignedInError } from '../lib/lobehub.ts';
+import { scaleLayoutHint, type SplitLayoutHint } from '../lib/samples.ts';
 import { type DetectedPart, PACK_EXTRAS, TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
 import { type Assembled, assembleSplit, type DoneLayer, detectExtras, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
 
@@ -35,6 +36,13 @@ export interface SplitSnapshot {
   phase: 'preparing' | 'ready' | 'error';
   sourceUrl: string;
   tierId: Tier['id'];
+}
+
+async function sourceSize(blob: Blob): Promise<{ height: number; width: number }> {
+  const bmp = await createImageBitmap(blob);
+  const size = { height: bmp.height, width: bmp.width };
+  bmp.close();
+  return size;
 }
 
 interface Hooks {
@@ -85,9 +93,9 @@ export class SplitSession {
   getSnapshot = (): SplitSnapshot => this.snap;
 
   /** Reads the picture and puts the local split on the stage, so there is something to see before anything is drawn. */
-  async init(opts: { assemble?: boolean } = {}): Promise<void> {
+  async init(opts: { assemble?: boolean; layout?: SplitLayoutHint } = {}): Promise<void> {
     try {
-      this.ctx = await prepareSplit(this.source);
+      this.ctx = await prepareSplit(this.source, opts.layout ? scaleLayoutHint(opts.layout, (await sourceSize(this.source)).width) : undefined);
       this.snap = { ...this.snap, phase: 'ready' };
       this.refresh();
       if (opts.assemble !== false) void this.assemble();
