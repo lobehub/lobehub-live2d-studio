@@ -50,6 +50,8 @@ export interface Snapshot {
   draftAt: number | null;
   /** a save is running (`done / total` pictures stored) */
   saving: { done: number; total: number } | null;
+  /** the first layer is the list of projects (`home`); opening one, or starting a new one, goes into the `editor` */
+  view: 'editor' | 'home';
   /** bumps whenever the saved list changes, so lists reload */
   projectsRev: number;
   /** a load is waiting for the user to decide what happens to the unsaved model */
@@ -89,7 +91,7 @@ export class Studio {
     const mode = readThemeMode();
     this.snap = {
       lang: getLang(), theme: resolveTheme(mode), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false, stageBg: 'grid',
-      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, loadRev: 0, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, projectsRev: 0, confirmLoad: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, loadRev: 0, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, view: 'home', projectsRev: 0, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
   }
@@ -432,13 +434,13 @@ export class Studio {
   };
 
   /** Opens an autosaved draft so work can go on from where it stopped. */
-  openDraft = (id: string): Promise<void> =>
+  openDraft = (id: string, ofProject = false): Promise<void> =>
     this.ask(() => this.guard('', async () => {
       const detail = await getDraft(id);
       await this.readSplit(id, detail.manifest.split, undefined, true);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
       return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
-    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name })).then(() => this.hintNoSplit()));
+    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name, view: 'editor', ...(ofProject ? { projectId: id } : {}) })).then(() => this.hintNoSplit()));
 
   removeDraft = async (id: string): Promise<void> => {
     await deleteDraft(id);
@@ -453,7 +455,19 @@ export class Studio {
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, version), 4096), name: p.file })));
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;
-    }, false, true, (m) => this.set({ inspector: !this.pendingSplit, projectId: id, projectName: m.name })).then(() => this.hintNoSplit()));
+    }, false, true, (m) => this.set({ inspector: !this.pendingSplit, projectId: id, projectName: m.name, view: 'editor' })).then(() => this.hintNoSplit()));
+
+  /** Back to the list of projects; what was being edited is stored as the project's draft first. */
+  goHome = async (): Promise<void> => {
+    await this.flushDraft();
+    this.set({ view: 'home', projectsRev: this.snap.projectsRev + 1 });
+  };
+
+  /** Into the editor to start something new: `tab` names the left-hand tab to begin on. */
+  startCreating = (tab: 'generate' | 'split' = 'generate'): void => {
+    this.set({ view: 'editor' });
+    window.dispatchEvent(new CustomEvent('studio:tab', { detail: tab }));
+  };
 
   removeProject = async (id: string): Promise<void> => {
     await deleteProject(id);

@@ -4,6 +4,7 @@ import * as m from 'motion/react-m';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
 import { AccountProvider } from './account.tsx';
+import { HomePage } from './components/HomePage.tsx';
 import { LeftPanel } from './components/LeftPanel.tsx';
 import { RightPanel } from './components/RightPanel.tsx';
 import { SpaceNotice } from './components/SpaceNotice.tsx';
@@ -90,6 +91,7 @@ function Shell({ studio }: { studio: Studio }) {
       <LeftPanel />
       <TopBar />
       <RightPanel />
+      {s.view === 'home' && <HomePage />}
       <SplitInspector />
       <UnsavedPrompt />
       <SpaceNotice />

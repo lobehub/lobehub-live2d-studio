@@ -5,6 +5,14 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'home.projects': '项目',
+  'home.title': '我的项目',
+  'home.start': '开始创作',
+  'home.startHint': '上传立绘 / AI 生成 / 导入分层',
+  'home.count': '项目 ({n})',
+  'home.draftOnly': '仅草稿',
+  'home.changed': '草稿有改动',
+  'home.noVersion': '还没有版本',
   'tab.settings': '设置',
   'ver.none': '这个模型还没有保存过。点左下角“保存到作品”后，每次保存都会留下一个版本，可以随时回退。',
   'proj.versionsHint': '版本历史和回退在右侧“设置”里。',
@@ -347,6 +355,14 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'home.projects': 'プロジェクト',
+  'home.title': 'マイプロジェクト',
+  'home.start': '作成を始める',
+  'home.startHint': '立ち絵のアップロード / AI 生成 / レイヤー読み込み',
+  'home.count': 'プロジェクト ({n})',
+  'home.draftOnly': '下書きのみ',
+  'home.changed': '下書きに変更あり',
+  'home.noVersion': 'バージョンなし',
   'tab.settings': '設定',
   'ver.none': 'このモデルはまだ保存されていません。左下の「作品に保存」を押すと、保存のたびにバージョンが残り、いつでも戻せます。',
   'proj.versionsHint': 'バージョン履歴と巻き戻しは右の「設定」にあります。',
@@ -664,6 +680,14 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'home.projects': 'Projects',
+  'home.title': 'My projects',
+  'home.start': 'Start creating',
+  'home.startHint': 'Upload art / AI generate / import layers',
+  'home.count': 'Projects ({n})',
+  'home.draftOnly': 'Draft only',
+  'home.changed': 'Draft has changes',
+  'home.noVersion': 'No version yet',
   'tab.settings': 'Settings',
   'ver.none': 'This model has not been saved yet. After Save to works, every save leaves a version you can go back to.',
   'proj.versionsHint': 'Version history and roll-back are under Settings on the right.',

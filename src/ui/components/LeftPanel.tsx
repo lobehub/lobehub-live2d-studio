@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { Images, Layers, Lightbulb, Moon, Package, ScanFace, SlidersHorizontal, Sun, Wand2 } from 'lucide-react';
+import { Images, Layers, Lightbulb, Moon, ScanFace, SlidersHorizontal, Sun, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -12,7 +12,6 @@ import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
-import { ProjectsPane } from './workbench/ProjectsPane.tsx';
 import { useAccount } from '../account.tsx';
 import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
@@ -49,6 +48,12 @@ export function LeftPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState('control');
+  // the home page's “start creating” picks where the editor begins
+  useEffect(() => {
+    const on = (e: Event) => setTab((e as CustomEvent<string>).detail);
+    window.addEventListener('studio:tab', on);
+    return () => window.removeEventListener('studio:tab', on);
+  }, []);
   const account = useAccount();
   // autosave needs an account that may write in this space
   useEffect(() => { studio.setDraftsEnabled(!!account.user && account.ready && !account.readOnly); }, [studio, account.user, account.ready, account.readOnly]);
@@ -64,7 +69,7 @@ export function LeftPanel() {
     loadRev.current = s.loadRev;
     setSession(null);
     // continuing a saved work goes to the split page, where its parts are
-    setTab((cur) => (cur === 'projects' ? 'split' : cur));
+    setTab((cur) => (cur === 'control' ? cur : 'split'));
     // a work saved with its split goes back to the layer list; its fine-tuned model on the stage is left as it is
     const pending = studio.pendingSplit;
     studio.pendingSplit = null;
@@ -122,7 +127,6 @@ export function LeftPanel() {
               ['generate', Wand2, t('wb.tabGenerate')],
               ['works', Images, t('tab.works')],
               ['split', Layers, t('tab.split')],
-              ['projects', Package, t('tab.projects')],
               ['ideas', Lightbulb, t('tab.ideas')],
             ] as const
           ).map(([key, Icon, label]) => ({
@@ -217,7 +221,6 @@ export function LeftPanel() {
           <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
         </Flexbox>
       )}
-      {tab === 'projects' && <ProjectsPane wb={wb} />}
       {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
 
