@@ -1,21 +1,19 @@
-import { ActionIcon, Button, Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { Images, Layers, Lightbulb, Moon, Package, ScanFace, SlidersHorizontal, Sun, Wand2 } from 'lucide-react';
+import { Images, Layers, Lightbulb, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { rawToCanvas } from '../imageio.ts';
 import { fetchGalleryBlob } from '../../lib/gallery.ts';
-import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
+import { ProjectSwitcher } from './ProjectSwitcher.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
-import { ProjectsPane } from './workbench/ProjectsPane.tsx';
 import { useAccount } from '../account.tsx';
 import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
-import { GeneratePane } from './workbench/GeneratePane.tsx';
 import { IdeasPane } from './workbench/IdeasPane.tsx';
 import { useWorkbench } from './workbench/useWorkbench.ts';
 
@@ -41,21 +39,25 @@ function Section({ children, title }: { children: React.ReactNode; title: string
 
 export function LeftPanel() {
   const studio = useStudio();
-  const [samples, setSamples] = useState<SampleEntry[]>([]);
-  useEffect(() => {
-    void fetchSamples().then(setSamples);
-  }, []);
   const s = useSnapshot();
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState('control');
+  // the new-work dialog picks where creating begins; uploading goes straight to the file picker
+  useEffect(() => {
+    const on = (e: Event) => setTab((e as CustomEvent<string>).detail);
+    const upload = () => aiRef.current?.click();
+    window.addEventListener('studio:tab', on);
+    window.addEventListener('studio:upload', upload);
+    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); };
+  }, []);
   const account = useAccount();
   // autosave needs an account that may write in this space
   useEffect(() => { studio.setDraftsEnabled(!!account.user && account.ready && !account.readOnly); }, [studio, account.user, account.ready, account.readOnly]);
   const aiRef = useRef<HTMLInputElement>(null);
   // the split in progress: kept while the page is open, so it can be looked at and changed
   const [session, setSession] = useState<SplitSessionType | null>(null);
-  const wb = useWorkbench(tab !== 'control' || session !== null);
+  const wb = useWorkbench(true);
   useEffect(() => () => session?.dispose(), [session]);
   // a project, draft, sample or file opened on the stage replaces what the split was showing: drop the old session instead of listing its layers
   const loadRev = useRef(s.loadRev);
@@ -64,7 +66,7 @@ export function LeftPanel() {
     loadRev.current = s.loadRev;
     setSession(null);
     // continuing a saved work goes to the split page, where its parts are
-    setTab((cur) => (cur === 'projects' ? 'split' : cur));
+    setTab((cur) => (cur === 'control' ? cur : 'split'));
     // a work saved with its split goes back to the layer list; its fine-tuned model on the stage is left as it is
     const pending = studio.pendingSplit;
     studio.pendingSplit = null;
@@ -113,16 +115,16 @@ export function LeftPanel() {
         </a>
       </PanelBlock>
 
+      <ProjectSwitcher onAiSplit={(url) => void openAi(url)} wb={wb} />
+
       <PanelBlock className={styles.sticky} padding={4}>
         <Tabs
           activeKey={tab}
           items={(
             [
               ['control', SlidersHorizontal, t('tab.control')],
-              ['generate', Wand2, t('wb.tabGenerate')],
               ['works', Images, t('tab.works')],
               ['split', Layers, t('tab.split')],
-              ['projects', Package, t('tab.projects')],
               ['ideas', Lightbulb, t('tab.ideas')],
             ] as const
           ).map(([key, Icon, label]) => ({
@@ -139,19 +141,6 @@ export function LeftPanel() {
 
       {tab === 'control' && (
         <>
-      <Section title={t('sample2')}>
-        <Select
-          data-testid="sample-select"
-          disabled={s.loading || samples.length === 0}
-          id="select-sample"
-          onChange={(id: string) => void studio.loadSample(id)}
-          options={samples.map((x) => ({ label: x.name, value: x.id }))}
-          placeholder={t('sample2')}
-          style={{ width: '100%' }}
-          value={samples.some((x) => x.id === s.model?.name) ? s.model?.name : undefined}
-        />
-      </Section>
-
       <Section title={t('expressions')}>
         <Flexbox gap={6} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
           {(Object.keys(EXPRESSIONS) as ExpressionId[]).map((id) => (
@@ -208,7 +197,6 @@ export function LeftPanel() {
 
         </>
       )}
-      {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} onPickArtwork={(item) => void fetchGalleryBlob(item.id).then((b) => openAi(b, item.name), (e: Error) => studio.say(`${t('failed')}: ${e.message}`))} session={session} wb={wb} />}
       {tab === 'split' && (
         <Flexbox gap={8}>
@@ -217,9 +205,8 @@ export function LeftPanel() {
           <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
         </Flexbox>
       )}
-      {tab === 'projects' && <ProjectsPane wb={wb} />}
       {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
-      {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
+      {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); window.dispatchEvent(new CustomEvent('studio:newwork', { detail: 'generate' })); }} />}
 
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>

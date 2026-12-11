@@ -432,13 +432,13 @@ export class Studio {
   };
 
   /** Opens an autosaved draft so work can go on from where it stopped. */
-  openDraft = (id: string): Promise<void> =>
+  openDraft = (id: string, ofProject = false): Promise<void> =>
     this.ask(() => this.guard('', async () => {
       const detail = await getDraft(id);
       await this.readSplit(id, detail.manifest.split, undefined, true);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
       return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
-    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name })).then(() => this.hintNoSplit()));
+    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name, ...(ofProject ? { projectId: id } : {}) })).then(() => this.hintNoSplit()));
 
   removeDraft = async (id: string): Promise<void> => {
     await deleteDraft(id);
