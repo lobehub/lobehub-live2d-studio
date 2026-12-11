@@ -24,8 +24,8 @@ const publish = (qs: string, token: string | undefined, store: SamplesStore | nu
 
 describe('samples paths', () => {
   it('accepts only index, manifests and pngs one folder deep', () => {
-    for (const ok of ['index.json', 'moon-pianist/manifest.json', 'moon-pianist/eye_l_iris.png']) expect(SAMPLE_PATH.test(ok), ok).toBe(true);
-    for (const bad of ['../x.png', 'a/b/c.png', 'a/..png/x', 'a/secret.txt', 'U/face.png', '']) expect(SAMPLE_PATH.test(bad), bad).toBe(false);
+    for (const ok of ['index.json', 'moon-pianist/manifest.json', 'moon-pianist/eye_l_iris.png', 'claude/parts/arm_l.png']) expect(SAMPLE_PATH.test(ok), ok).toBe(true);
+    for (const bad of ['../x.png', 'a/b/c.png', 'a/parts/x/y.png', 'a/..png/x', 'a/secret.txt', 'U/face.png', '']) expect(SAMPLE_PATH.test(bad), bad).toBe(false);
   });
 });
 

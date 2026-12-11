@@ -10,7 +10,7 @@ export interface SamplesStore {
   put(key: string, bytes: ArrayBuffer, contentType: string): Promise<void>;
 }
 
-export const SAMPLE_PATH = /^(index\.json|[a-z0-9-]{1,40}\/(manifest\.json|[A-Za-z0-9_.-]{1,80}\.png))$/;
+export const SAMPLE_PATH = /^(index\.json|[a-z0-9-]{1,40}\/(manifest\.json|(parts\/)?[A-Za-z0-9_.-]{1,80}\.png))$/;
 const MAX_BYTES = 8 * 1024 * 1024;
 
 const typeOf = (path: string): string => (path.endsWith('.json') ? 'application/json' : 'image/png');
