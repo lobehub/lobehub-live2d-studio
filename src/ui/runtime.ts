@@ -182,11 +182,7 @@ export class Studio {
     }
   }
 
-  /** the person zoomed or moved the picture themselves, so a model that is still being built must not take the view away */
-  private viewTouched = false;
-
   fitView = (): void => {
-    this.viewTouched = false;
     if (this.canvas && this.renderer) this.view = this.renderer.fitView(this.canvas.clientWidth, this.canvas.clientHeight);
   };
 
@@ -212,7 +208,6 @@ export class Studio {
     const c = this.canvas!;
     const r = c.getBoundingClientRect();
     if (this.panning) {
-      this.viewTouched = true;
       this.view.tx += e.clientX - this.last.x;
       this.view.ty += e.clientY - this.last.y;
       this.last = { x: e.clientX, y: e.clientY };
@@ -244,7 +239,6 @@ export class Studio {
     const my = e.clientY - r.top;
     const ns = Math.max(0.15, Math.min(6, this.view.scale * Math.exp(-e.deltaY * 0.0015)));
     const f = ns / this.view.scale;
-    this.viewTouched = true;
     this.view.tx = mx - (mx - this.view.tx) * f;
     this.view.ty = my - (my - this.view.ty) * f;
     this.view.scale = ns;

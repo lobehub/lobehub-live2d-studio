@@ -1,12 +1,12 @@
 import { PARAMS, PARAM_BY_ID, clampParam, defaultValues, type Values } from './params.ts';
 import { DEFAULT_SETTINGS, type PhysicsSettings } from './physics.ts';
 
-export type ExpressionId = 'normal' | 'happy' | 'smug' | 'tsun' | 'shy' | 'wink' | 'surprised' | 'sleep';
-export type MotionId = 'nod' | 'tilt' | 'talk' | 'breeze' | 'jump';
+export type ExpressionId = 'normal' | 'happy' | 'smug' | 'tsun' | 'shy' | 'wink' | 'surprised' | 'sleep' | 'angry' | 'sad' | 'cry' | 'sleepy' | 'laugh' | 'pout';
+export type MotionId = 'nod' | 'tilt' | 'talk' | 'breeze' | 'jump' | 'shake' | 'bow' | 'lookaround' | 'stretch' | 'cheer' | 'sway';
 
 const E = (o: Partial<Record<string, number>>): Values => ({
   ParamEyeLOpen: 1, ParamEyeROpen: 1, ParamEyeLSmile: 0, ParamEyeRSmile: 0, ParamEyeStarry: 0, ParamCatEarGlow: 0.9, ParamBrowY: 0, ParamBrowAngle: 0, ParamMouthOpenY: 0,
-  ParamMouthForm: 0.25, ParamMouthFunnel: 0, ParamCheek: 0.2, ParamEyeBallY: 0, ...o,
+  ParamMouthForm: 0.25, ParamMouthFunnel: 0, ParamCheek: 0.2, ParamEyeBallX: 0, ParamEyeBallY: 0, ...o,
 }) as Values;
 
 /** every preset lists all expression parameters so switching always resets the previous face */
@@ -19,6 +19,12 @@ export const EXPRESSIONS: Record<ExpressionId, Values> = {
   wink: E({ ParamCatEarGlow: 1.28, ParamEyeRSmile: 1, ParamEyeStarry: 0.25, ParamBrowY: 0.2, ParamMouthForm: 1, ParamCheek: 0.55 }),
   surprised: E({ ParamCatEarGlow: 1.5, ParamEyeStarry: 1, ParamBrowY: 0.9, ParamMouthOpenY: 0.75, ParamMouthFunnel: 0.15, ParamCheek: 0.35 }),
   sleep: E({ ParamCatEarGlow: 0.32, ParamEyeLOpen: 0.05, ParamEyeROpen: 0.05, ParamMouthForm: 0.1, ParamCheek: 0.3 }),
+  angry: E({ ParamCatEarGlow: 1.45, ParamEyeLOpen: 0.7, ParamEyeROpen: 0.7, ParamBrowY: -0.7, ParamBrowAngle: 1, ParamMouthOpenY: 0.25, ParamMouthForm: -0.8, ParamCheek: 0.45 }),
+  sad: E({ ParamCatEarGlow: 0.4, ParamEyeLOpen: 0.8, ParamEyeROpen: 0.8, ParamBrowY: 0.35, ParamBrowAngle: -0.9, ParamMouthForm: -0.6, ParamCheek: 0.15, ParamEyeBallY: -0.35 }),
+  cry: E({ ParamCatEarGlow: 0.3, ParamEyeLOpen: 0.6, ParamEyeROpen: 0.6, ParamEyeStarry: 0.5, ParamBrowY: 0.5, ParamBrowAngle: -1, ParamMouthOpenY: 0.4, ParamMouthForm: -0.9, ParamCheek: 0.7, ParamEyeBallY: -0.2 }),
+  sleepy: E({ ParamCatEarGlow: 0.5, ParamEyeLOpen: 0.32, ParamEyeROpen: 0.32, ParamBrowY: -0.1, ParamMouthOpenY: 0.2, ParamMouthForm: 0.05, ParamCheek: 0.3, ParamEyeBallY: -0.4 }),
+  laugh: E({ ParamCatEarGlow: 1.4, ParamEyeLSmile: 1, ParamEyeRSmile: 1, ParamBrowY: 0.6, ParamMouthOpenY: 0.8, ParamMouthForm: 1, ParamCheek: 0.9 }),
+  pout: E({ ParamCatEarGlow: 0.9, ParamEyeLOpen: 0.88, ParamEyeROpen: 0.88, ParamBrowY: -0.2, ParamBrowAngle: 0.5, ParamMouthOpenY: 0.05, ParamMouthForm: -0.4, ParamMouthFunnel: 0.7, ParamCheek: 0.6, ParamEyeBallX: 0.3 }),
 };
 
 /** speech shapes (あ い う え お) driven through MouthOpenY / MouthForm / MouthFunnel */
@@ -30,7 +36,7 @@ const VISEMES: { open: number; form: number; funnel: number }[] = [
   { open: 0.82, form: -0.35, funnel: 0.95 },
 ];
 
-export const MOTION_DURATION: Record<MotionId, number> = { nod: 1.2, tilt: 1.4, talk: 3, breeze: 3.5, jump: 0.65 };
+export const MOTION_DURATION: Record<MotionId, number> = { nod: 1.2, tilt: 1.4, talk: 3, breeze: 3.5, jump: 0.65, shake: 1.3, bow: 1.8, lookaround: 3, stretch: 2.4, cheer: 1.4, sway: 3.2 };
 
 interface Active {
   id: MotionId;
@@ -213,6 +219,60 @@ export class Controller {
         case 'jump':
           v._jump += Math.sin(p * Math.PI) * (1 - p * 0.3);
           break;
+        case 'shake':
+          // a quick "no": the head swings left and right and settles, the body follows a beat late
+          v.ParamAngleX += 14 * Math.sin(p * Math.PI * 4) * (1 - p);
+          v.ParamAngleZ += 3 * Math.sin(p * Math.PI * 4 + 0.5) * (1 - p);
+          v.ParamBodyAngleX += 2.5 * Math.sin(p * Math.PI * 4 - 0.6) * (1 - p);
+          break;
+        case 'bow': {
+          // down, hold, up again
+          const k = p < 0.35 ? p / 0.35 : p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
+          const e = k * k * (3 - 2 * k);
+          v.ParamAngleY += -16 * e;
+          v.ParamBodyAngleZ += 4 * e;
+          v.ParamEyeLOpen *= 1 - 0.55 * e;
+          v.ParamEyeROpen *= 1 - 0.55 * e;
+          break;
+        }
+        case 'lookaround': {
+          // left, right, back to the middle: head and eyes lead, the body stays
+          const sweep = Math.sin(p * Math.PI * 2) * Math.min(1, Math.sin(p * Math.PI) * 2.2);
+          v.ParamAngleX += 16 * sweep;
+          v.ParamEyeBallX += 0.7 * sweep;
+          v.ParamAngleZ += 3 * sweep;
+          break;
+        }
+        case 'stretch': {
+          // both arms rise, the head tips back, then everything relaxes
+          const e = Math.sin(p * Math.PI);
+          v.ParamArmL += 1.1 * e;
+          v.ParamArmR += 1.1 * e;
+          v.ParamAngleY += 8 * e;
+          v.ParamBreath = Math.max(v.ParamBreath, e);
+          v.ParamEyeLOpen *= 1 - 0.6 * e;
+          v.ParamEyeROpen *= 1 - 0.6 * e;
+          break;
+        }
+        case 'cheer': {
+          // a hop with both arms up
+          const e = Math.sin(p * Math.PI);
+          v._jump += e * 0.9;
+          v.ParamArmL += 0.9 * e;
+          v.ParamArmR += 0.9 * e;
+          v.ParamAngleY += 5 * e;
+          break;
+        }
+        case 'sway': {
+          // a happy side-to-side sway from the hips
+          const e = Math.min(1, Math.sin(p * Math.PI) * 2.5);
+          const ph = p * Math.PI * 4;
+          v.ParamBodyAngleX += 6 * Math.sin(ph) * e;
+          v.ParamAngleZ += -5 * Math.sin(ph) * e;
+          v.ParamAngleX += 4 * Math.sin(ph - 0.5) * e;
+          v.ParamSkirtSway = Math.min(2, v.ParamSkirtSway + 0.6 * e);
+          break;
+        }
       }
       return true;
     });
