@@ -10,10 +10,10 @@ export interface SamplesStore {
   put(key: string, bytes: ArrayBuffer, contentType: string): Promise<void>;
 }
 
-export const SAMPLE_PATH = /^(index\.json|[a-z0-9-]{1,40}\/(manifest\.json|(parts\/)?[A-Za-z0-9_.-]{1,80}\.png))$/;
+export const SAMPLE_PATH = /^(index\.json|[a-z0-9-]{1,40}\/(manifest\.json|(parts\/)?[A-Za-z0-9_.-]{1,80}\.(png|webp)))$/;
 const MAX_BYTES = 8 * 1024 * 1024;
 
-const typeOf = (path: string): string => (path.endsWith('.json') ? 'application/json' : 'image/png');
+const typeOf = (path: string): string => (path.endsWith('.json') ? 'application/json' : path.endsWith('.webp') ? 'image/webp' : 'image/png');
 const text = (body: string, status: number): Response => new Response(body, { headers: { 'content-type': 'text/plain; charset=utf-8' }, status });
 
 export const r2SamplesStore = (cfg: { accessKeyId: string; bucket: string; endpoint: string; secretAccessKey: string }): SamplesStore => {
@@ -93,15 +93,17 @@ export const handleSamplesPublish = async (request: Request, deps: { fetchImpl?:
     const id = params.get('id') ?? '';
     if (!/^[a-z0-9-]{1,40}$/.test(id)) return json({ error: 'Invalid id' }, 400);
     const manifestBytes = await read(`${id}/manifest.json`);
-    const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as { parts?: { file?: string }[] };
-    const files = [...new Set([...(manifest.parts ?? []).map((p) => p.file), 'thumb.png'])].filter((f): f is string => typeof f === 'string');
+    const manifest = JSON.parse(new TextDecoder().decode(manifestBytes)) as { parts?: { file?: string }[]; split?: { layers?: { file?: string }[]; source?: { file?: string } } };
+    // the split kept with a pack (its source picture and each layer as drawn) travels with it, or the studio opens the sample without its split
+    const splitFiles = [manifest.split?.source?.file, ...(manifest.split?.layers ?? []).map((l) => l.file)];
+    const files = [...new Set([...(manifest.parts ?? []).map((p) => p.file), ...splitFiles, 'thumb.png'])].filter((f): f is string => typeof f === 'string');
     if (!files.every((f) => SAMPLE_PATH.test(`${id}/${f}`))) return json({ error: 'Unexpected file name in manifest' }, 400);
     let bytes = manifestBytes.byteLength;
     for (let i = 0; i < files.length; i += 6) {
       await Promise.all(files.slice(i, i + 6).map(async (f) => {
         const data = await read(`${id}/${f}`);
         bytes += data.byteLength;
-        await deps.store!.put(`${id}/${f}`, data, 'image/png');
+        await deps.store!.put(`${id}/${f}`, data, typeOf(f));
       }));
     }
     await deps.store.put(`${id}/manifest.json`, manifestBytes, 'application/json'); // last, so a half copy is never listed
