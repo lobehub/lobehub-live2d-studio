@@ -1,7 +1,7 @@
-import { Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
+import { Button, Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb, Package, ScanFace, SlidersHorizontal, Sparkles, Wand2 } from 'lucide-react';
+import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb, Package, ScanFace, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -133,6 +133,19 @@ export function LeftPanel() {
 
       {tab === 'control' && (
         <>
+      <Section title={t('sample2')}>
+        <Select
+          data-testid="sample-select"
+          disabled={s.loading || samples.length === 0}
+          id="select-sample"
+          onChange={(id: string) => void studio.loadSample(id)}
+          options={samples.map((x) => ({ label: x.name, value: x.id }))}
+          placeholder={t('sample2')}
+          style={{ width: '100%' }}
+          value={samples.some((x) => x.id === s.model?.name) ? s.model?.name : undefined}
+        />
+      </Section>
+
       <Section title={t('expressions')}>
         <Flexbox gap={6} style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
           {(Object.keys(EXPRESSIONS) as ExpressionId[]).map((id) => (
@@ -169,18 +182,6 @@ export function LeftPanel() {
         <Button block icon={ImagePlus} id="btn-upload" onClick={() => fileRef.current?.click()}>
           {t('upload')}
         </Button>
-        <Button block icon={Sparkles} id="btn-sample2" loading={s.loading} onClick={() => void studio.loadSample()}>
-          {t('sample2')}
-        </Button>
-        {samples.length > 1 && (
-          <Flexbox gap={6} horizontal style={{ flexWrap: 'wrap' }}>
-            {samples.map((x) => (
-              <ToggleButton data-sample={x.id} key={x.id} onClick={() => void studio.loadSample(x.id)} pressed={false} size={'small'}>
-                {x.name}
-              </ToggleButton>
-            ))}
-          </Flexbox>
-        )}
         <Button block icon={Images} id="btn-layered" onClick={() => layerRef.current?.click()}>
           {t('importLayered')}
         </Button>
