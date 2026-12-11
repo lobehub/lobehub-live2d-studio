@@ -22,7 +22,8 @@ export const EXPRESSIONS: Record<ExpressionId, Values> = {
   angry: E({ ParamCatEarGlow: 1.45, ParamEyeLOpen: 0.7, ParamEyeROpen: 0.7, ParamBrowY: -0.7, ParamBrowAngle: 1, ParamMouthOpenY: 0.25, ParamMouthForm: -0.8, ParamCheek: 0.45 }),
   sad: E({ ParamCatEarGlow: 0.4, ParamEyeLOpen: 0.8, ParamEyeROpen: 0.8, ParamBrowY: 0.35, ParamBrowAngle: -0.9, ParamMouthForm: -0.6, ParamCheek: 0.15, ParamEyeBallY: -0.35 }),
   cry: E({ ParamCatEarGlow: 0.3, ParamEyeLOpen: 0.6, ParamEyeROpen: 0.6, ParamEyeStarry: 0.5, ParamBrowY: 0.5, ParamBrowAngle: -1, ParamMouthOpenY: 0.4, ParamMouthForm: -0.9, ParamCheek: 0.7, ParamEyeBallY: -0.2 }),
-  sleepy: E({ ParamCatEarGlow: 0.5, ParamEyeLOpen: 0.32, ParamEyeROpen: 0.32, ParamBrowY: -0.1, ParamMouthOpenY: 0.2, ParamMouthForm: 0.05, ParamCheek: 0.3, ParamEyeBallY: -0.4 }),
+  // a yawn: eyes nearly shut, mouth wide in an O, brows drooping — reads as sleepy rather than a half-lidded smile
+  sleepy: E({ ParamCatEarGlow: 0.45, ParamEyeLOpen: 0.1, ParamEyeROpen: 0.1, ParamBrowY: 0.15, ParamBrowAngle: -0.5, ParamMouthOpenY: 0.62, ParamMouthForm: -0.15, ParamMouthFunnel: 0.6, ParamCheek: 0.35, ParamEyeBallY: -0.4 }),
   laugh: E({ ParamCatEarGlow: 1.4, ParamEyeLSmile: 1, ParamEyeRSmile: 1, ParamBrowY: 0.6, ParamMouthOpenY: 0.8, ParamMouthForm: 1, ParamCheek: 0.9 }),
   pout: E({ ParamCatEarGlow: 0.9, ParamEyeLOpen: 0.88, ParamEyeROpen: 0.88, ParamBrowY: -0.2, ParamBrowAngle: 0.5, ParamMouthOpenY: 0.05, ParamMouthForm: -0.4, ParamMouthFunnel: 0.7, ParamCheek: 0.6, ParamEyeBallX: 0.3 }),
 };
