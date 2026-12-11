@@ -178,7 +178,10 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
         title={t('proj.deleteAsk')}
         width={360}
       >
-        <Text ellipsis>{deleting?.label}</Text>
+        <Flexbox gap={8}>
+          <Text ellipsis weight={600}>{deleting?.label}</Text>
+          <Text fontSize={13} type={'danger'}>{t('proj.deleteWarn')}</Text>
+        </Flexbox>
       </Modal>
       <NameModal
         initial={renaming?.name ?? ''}
