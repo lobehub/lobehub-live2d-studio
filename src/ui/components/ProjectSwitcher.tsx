@@ -1,6 +1,7 @@
-import { Button, DropdownMenu, Flexbox, Modal, Select, Tag, Text } from '@lobehub/ui';
-import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wand2 } from 'lucide-react';
-import { useCallback, useEffect, useState } from 'react';
+import { Button, Flexbox, Modal, Popover, Tag, Text } from '@lobehub/ui';
+import { LobeHub } from '@lobehub/icons';
+import { Check, ChevronDown, Pencil, Trash2, Upload, Wand2 } from 'lucide-react';
+import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { type DraftRow, listDrafts, listProjects, type ProjectRow, renameProject } from '../../lib/projects.ts';
@@ -12,6 +13,7 @@ import { GeneratePane } from './workbench/GeneratePane.tsx';
 import type { Workbench } from './workbench/useWorkbench.ts';
 
 const BUILTIN = 'builtin:';
+const ROW = { alignItems: 'center', background: 'transparent', border: 0, borderRadius: 6, color: 'inherit', cursor: 'pointer', display: 'flex', font: 'inherit', gap: 8, padding: '6px 8px', textAlign: 'left', width: '100%' } as const;
 
 /** “AI generate”: the form and the picture side by side. */
 function GenerateModal({ onAiSplit, onClose, open, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; wb: Workbench }) {
@@ -29,7 +31,7 @@ function GenerateModal({ onAiSplit, onClose, open, wb }: { onAiSplit: (url: stri
  * dialog for starting one. Every panel after it edits this work: its autosaved draft is what is on the stage, and its saved
  * versions are in the Settings tab.
  */
-export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
+export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNode; onAiSplit: (url: string) => void; wb: Workbench }) {
   const studio = useStudio();
   const { draftId, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
   const [items, setItems] = useState<ProjectRow[]>([]);
@@ -44,6 +46,7 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   }, []);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [open, setOpen] = useState(false);
   const usable = !!wb.user && wb.ready;
 
   useEffect(() => { void fetchSamples().then(setSamples, () => setSamples([])); }, []);
@@ -60,23 +63,17 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   // a sample on the stage is only a preview until it is edited: it is neither a work nor a draft
   const isSample = !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
   // one flat list: the works first, then the built-in ones; a state is a small tag on the right of the name
-  const row = (name: string, tag?: string) => (
-    <Flexbox align={'center'} gap={8} horizontal justify={'space-between'}>
-      <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{name}</Text>
-      {tag && <Tag size={'small'}>{tag}</Tag>}
-    </Flexbox>
-  );
   const { lang } = useSnapshot();
   const mine = [
-    ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, label: row(p.name), value: p.id })),
-    ...loose.map((d) => ({ at: d.updatedAt, label: row(d.name), value: d.id })),
+    ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, label: p.name, value: p.id })),
+    ...loose.map((d) => ({ at: d.updatedAt, label: d.name, value: d.id })),
   ].sort((x, y) => (x.at < y.at ? 1 : -1));
-  const builtin = samples.map((x) => ({ label: row(lang === 'zh' && x.nameZh ? x.nameZh : x.name, t('sw.sample')), value: `${BUILTIN}${x.id}` }));
-  const groups = [...mine, ...builtin];
-  const options = mine;
-  const placeholder = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
+  const builtin = samples.map((x) => ({ label: lang === 'zh' && x.nameZh ? x.nameZh : x.name, tag: t('sw.sample'), value: `${BUILTIN}${x.id}` }));
+  const currentValue = currentId && mine.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined;
+  const title = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
 
   const choose = (id: string) => {
+    setOpen(false);
     if (id.startsWith(BUILTIN)) { void studio.loadSample(id.slice(BUILTIN.length)); return; }
     if (id === currentId) return;
     const p = items.find((x) => x.id === id);
@@ -84,45 +81,68 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   };
   const cur = items.find((p) => p.id === currentId) ?? null;
 
-  if (!usable) return null;
+  const item = (label: string, value: string, tag?: string) => (
+    <button aria-current={value === currentValue || undefined} data-testid="work-option" key={value} onClick={() => choose(value)} style={{ ...ROW, background: value === currentValue ? 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))' : 'transparent' }} type="button">
+      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
+      {tag && <Tag size={'small'}>{tag}</Tag>}
+      {value === currentValue && <Check size={14} />}
+    </button>
+  );
+  const action = (icon: React.ReactNode, label: string, onClick: () => void, extra?: { danger?: boolean; testId?: string }) => (
+    <button data-testid={extra?.testId} onClick={() => { setOpen(false); onClick(); }} style={{ ...ROW, color: extra?.danger ? 'var(--lobe-color-error, #ff4d4f)' : 'inherit' }} type="button">
+      {icon}<span style={{ flex: 1 }}>{label}</span>
+    </button>
+  );
+  const sep = <div role="separator" style={{ borderTop: '1px solid var(--lobe-color-border, rgba(128,128,128,.25))', margin: '4px 0' }} />;
+  const canManage = !!cur || (!!currentId && loose.some((d) => d.id === currentId));
+  const content = (
+    <Flexbox data-testid="work-menu" gap={2} style={{ maxHeight: 420, overflowY: 'auto', width: 260 }}>
+      <Text fontSize={12} style={{ padding: '2px 8px' }} type={'secondary'}>{t('sw.mine')}</Text>
+      {mine.length === 0 && <Text fontSize={12} style={{ padding: '2px 8px' }} type={'secondary'}>{t('sw.none')}</Text>}
+      {mine.map((o) => item(o.label, o.value))}
+      {builtin.length > 0 && <Text fontSize={12} style={{ padding: '6px 8px 2px' }} type={'secondary'}>{t('sw.builtin')}</Text>}
+      {builtin.map((o) => item(o.label, o.value, o.tag))}
+      {sep}
+      {action(<Wand2 size={16} />, t('sw.byGenerate'), () => setDialog('generate'), { testId: 'new-project' })}
+      {/* the system file picker opens straight away: it has to happen inside the click */}
+      {action(<Upload size={16} />, t('sw.byUpload'), () => window.dispatchEvent(new CustomEvent('studio:upload')))}
+      {canManage && sep}
+      {cur && action(<Pencil size={16} />, t('proj.rename'), () => setRenaming(cur))}
+      {canManage && action(<Trash2 size={16} />, t('wb.delete'), () => setConfirming(true), { danger: true })}
+    </Flexbox>
+  );
+
+  // signed out: the header is just the brand, there are no works to switch between
+  if (!usable) {
+    return (
+      <PanelBlock align={'center'} gap={8} horizontal padding={12}>
+        <LobeHub.Color size={22} />
+        <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
+        {actions}
+      </PanelBlock>
+    );
+  }
   return (
     <>
-      <PanelBlock gap={6} padding={8}>
-        {/* the selected item is told by its highlight; the check mark would push the tags off the right edge */}
-        <style>{'.l2d-work-dropdown .lobe-select__item-indicator{display:none}'}</style>
-        <Text fontSize={11} type={'secondary'}>{t('sw.title')}</Text>
-        <Flexbox align={'center'} gap={6} horizontal>
-          <Select data-testid="work-select" listHeight={288} popupClassName="l2d-work-dropdown" onChange={choose} options={groups} placeholder={placeholder} style={{ flex: 1, minWidth: 0 }} value={currentId && options.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined} />
-          {(cur || (currentId && loose.some((d) => d.id === currentId))) && (
-            <DropdownMenu
-              items={[
-                ...(cur ? [{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(cur) }] : []),
-                { danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setConfirming(true) },
-              ]}
-              placement={'bottomRight'}
-            >
-              <Button aria-label={t('art.more')} icon={MoreHorizontal} size={'small'} variant={'text'} />
-            </DropdownMenu>
-          )}
-        </Flexbox>
-        <DropdownMenu
-          items={[
-            { icon: Wand2, key: 'generate', label: t('sw.byGenerate'), onClick: () => setDialog('generate') },
-            // the system file picker opens straight away: it has to happen inside the click
-            { icon: Upload, key: 'upload', label: t('sw.byUpload'), onClick: () => window.dispatchEvent(new CustomEvent('studio:upload')) },
-          ]}
-          placement={'bottomLeft'}
-        >
-          <Button block data-testid="new-project" icon={Plus} size={'small'}>{t('sw.new')} <ChevronDown size={12} /></Button>
-        </DropdownMenu>
-        {confirming && currentId && (
+      <PanelBlock align={'center'} gap={8} horizontal padding={8}>
+        <LobeHub.Color size={22} style={{ flex: 'none', marginLeft: 4 }} />
+        <Popover content={content} onOpenChange={setOpen} open={open} placement={'bottomLeft'} trigger={'click'}>
+          <button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ ...ROW, flex: 1, minWidth: 0, padding: '5px 8px' }} type="button">
+            <Text ellipsis style={{ flex: 1, minWidth: 0 }} weight={600}>{title}</Text>
+            <ChevronDown size={14} style={{ flex: 'none', opacity: 0.6 }} />
+          </button>
+        </Popover>
+        {actions}
+      </PanelBlock>
+      {confirming && currentId && (
+        <PanelBlock gap={6} padding={8}>
           <Flexbox align={'center'} data-testid="confirm-delete-project" gap={6} horizontal justify={'flex-end'}>
             <Text fontSize={12}>{t('proj.deleteAsk')}</Text>
             <Button onClick={() => setConfirming(false)} size={'small'}>{t('art.cancel')}</Button>
             <Button danger onClick={async () => { await (cur ? studio.removeProject(currentId) : studio.removeDraft(currentId)).catch((e: Error) => studio.say(e.message)); setConfirming(false); }} size={'small'} variant={'primary'}>{t('wb.confirmDelete')}</Button>
           </Flexbox>
-        )}
-      </PanelBlock>
+        </PanelBlock>
+      )}
       <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />
       <NameModal
         initial={renaming?.name ?? ''}
