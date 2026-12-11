@@ -11,7 +11,7 @@ import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeM
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
 import { deleteDraft, deleteProject, fetchProjectFile, getDraft, listDrafts, listProjects, getProject, newProjectId, saveDraft, saveProject, type SplitMeta } from '../lib/projects.ts';
-import { fetchSamples } from '../lib/samples.ts';
+import { fetchSamples, readSampleSplit } from '../lib/samples.ts';
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
@@ -312,7 +312,11 @@ export class Studio {
       this.guard('sample', async () => {
         const samples = await fetchSamples();
         const entry = samples.find((x) => x.id === id) ?? samples[0];
-        return loadLayeredFromUrl(entry.id, entry.base);
+        // the split kept with the pack is read alongside its parts, so the layer list is there once the sample is open
+        const manifest = await fetch(`${entry.base}manifest.json`).then((r) => (r.ok ? r.json() : null)).catch(() => null);
+        const [model, split] = await Promise.all([loadLayeredFromUrl(entry.id, entry.base), readSampleSplit(entry.base, manifest)]);
+        this.holdSplit(split);
+        return model;
       }, false, true),
     );
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
@@ -370,6 +374,12 @@ export class Studio {
   /** A work saved before its split was kept cannot go back to the split panel: say so once it is open. */
   private hintNoSplit(): void {
     if (this.snap.model && !this.pendingSplit) this.say(t('noSplitData'));
+  }
+
+  /** Keeps a split read from somewhere other than a saved work (a built-in sample) for the split panel; null clears it. */
+  private holdSplit(split: { layers: Map<string, File>; source: Blob; tierId: string } | null): void {
+    this.pendingSplit = split;
+    this.heldSplit = split ? { layers: [...split.layers].map(([id, file]) => ({ file, id })), source: split.source, tierId: split.tierId } : null;
   }
 
   /** Reads the split kept with a saved work; an unreadable one is the same as none, so the work still opens. */

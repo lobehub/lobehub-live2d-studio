@@ -243,6 +243,17 @@ export interface DetectedPart {
   onHead: boolean;
 }
 
+/**
+ * Parts a built-in sample pack splits out that the accessory search does not name (the ahoge, the animal ears and the tail). A split
+ * opened again from such a pack lists them as accessories too, so redrawing another layer does not drop them from the model.
+ */
+export const PACK_EXTRAS: Record<string, DetectedPart> = {
+  ahoge: { description: 'the single stray hair strand (ahoge) sticking up from the top of the head', id: 'ahoge', name: 'Ahoge', nameZh: '呆毛', onHead: true, soft: false },
+  cat_ear_l: { description: 'the animal ear on the LEFT side of the image, from its base to its tip', id: 'cat_ear_l', name: 'Left Ear', nameZh: '左耳', onHead: true, soft: false },
+  cat_ear_r: { description: 'the animal ear on the RIGHT side of the image, from its base to its tip', id: 'cat_ear_r', name: 'Right Ear', nameZh: '右耳', onHead: true, soft: false },
+  tail: { description: 'the animal tail hanging behind the body, from its root to its tip', id: 'tail', name: 'Tail', nameZh: '尾巴', onHead: false, soft: true },
+};
+
 /** `acc_<soft|hard>_<head|body>_<slug>`: the id says how the part moves, so the rig needs no extra data. */
 export const isCustomLayer = (id: string): boolean => /^acc_(soft|hard)_(head|body)_[a-z0-9]{1,20}$/.test(id);
 

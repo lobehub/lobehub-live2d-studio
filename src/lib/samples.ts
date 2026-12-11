@@ -62,3 +62,24 @@ export function fetchSamples(): Promise<SampleEntry[]> {
   })();
   return cached;
 }
+
+/** the raw split a sample pack keeps (`split` in its manifest.json): the picture it came from and each layer as drawn */
+export interface SampleSplit { layers: Map<string, File>; source: Blob; tierId: string }
+
+/** Reads the split kept with a sample pack, or null when the pack has none (or it cannot be read: the sample still opens). */
+export async function readSampleSplit(base: string, manifest: unknown): Promise<SampleSplit | null> {
+  const split = (manifest as { split?: { layers?: { file: string; id: string }[]; source?: { file: string }; tier?: string } })?.split;
+  if (!split?.source?.file || !Array.isArray(split.layers) || !split.layers.length) return null;
+  const get = async (file: string): Promise<Blob> => {
+    const res = await fetch(new URL(file, base).toString());
+    if (!res.ok) throw new Error(`fetch ${file}: ${res.status}`);
+    return res.blob();
+  };
+  try {
+    const [source, files] = await Promise.all([get(split.source.file), Promise.all(split.layers.map(async (l) => [l.id, new File([await get(l.file)], `${l.id}.png`, { type: 'image/png' })] as const))]);
+    return { layers: new Map(files), source, tierId: split.tier ?? 'standard' };
+  } catch (e) {
+    console.warn('[live2d-studio] the sample split could not be read', e);
+    return null;
+  }
+}

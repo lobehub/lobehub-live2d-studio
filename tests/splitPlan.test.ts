@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { CLOSEUPS, closeupGeom, closeupToModel, expandRect, LAYERS, nearestRatio, paddedSize, TIERS, tierCredits, tierImages, unionRect, opaqueShare } from '../src/lib/splitPlan.ts';
+import { CLOSEUPS, closeupGeom, closeupToModel, expandRect, LAYERS, nearestRatio, paddedSize, TIERS, tierCredits, tierImages, unionRect, opaqueShare, PACK_EXTRAS } from '../src/lib/splitPlan.ts';
 
 describe('split plan', () => {
   it('picks the supported ratio closest to the picture', () => {
@@ -154,5 +154,12 @@ describe('detected accessories', () => {
     expect(tierPrompt(parts[0].id, 'ultra', parts)).toContain('shoulder bag');
     expect(tierPrompt(parts[0].id, 'fine', parts)).toBeUndefined();
     expect(layerResolution(parts[0].id)).toBe('1K');
+  });
+});
+
+describe('pack extras', () => {
+  it('names the parts a sample pack splits out beyond the accessory search', () => {
+    expect(Object.keys(PACK_EXTRAS).sort()).toEqual(['ahoge', 'cat_ear_l', 'cat_ear_r', 'tail']);
+    for (const [id, p] of Object.entries(PACK_EXTRAS)) expect(p.id).toBe(id);
   });
 });

@@ -45,7 +45,7 @@
       "group": "hair",
       "id": "back_hair",
       "name": "Back Hair",
-      "nameZh": "\u540e\u53d1",
+      "nameZh": "后发",
       "x": 120,
       "y": 102,
       "z": 1
@@ -55,7 +55,7 @@
       "group": "hair",
       "id": "front_hair",
       "name": "Front Hair",
-      "nameZh": "\u524d\u53d1",
+      "nameZh": "前发",
       "x": 287,
       "y": 322,
       "z": 11
@@ -65,7 +65,7 @@
       "group": "hair",
       "id": "hair_side_l",
       "name": "Left Side Hair",
-      "nameZh": "\u5de6\u4fa7\u53d1",
+      "nameZh": "左侧发",
       "x": 349,
       "y": 349,
       "z": 10.5
@@ -75,7 +75,7 @@
       "group": "hair",
       "id": "hair_side_r",
       "name": "Right Side Hair",
-      "nameZh": "\u53f3\u4fa7\u53d1",
+      "nameZh": "右侧发",
       "x": 828,
       "y": 347,
       "z": 10.5
@@ -85,7 +85,7 @@
       "group": "hair",
       "id": "hair_tip_l",
       "name": "Left Hair Tips",
-      "nameZh": "\u5de6\u53d1\u68a2",
+      "nameZh": "左发梢",
       "x": 120,
       "y": 922,
       "z": 5
@@ -95,7 +95,7 @@
       "group": "hair",
       "id": "hair_tip_r",
       "name": "Right Hair Tips",
-      "nameZh": "\u53f3\u53d1\u68a2",
+      "nameZh": "右发梢",
       "x": 879,
       "y": 967,
       "z": 5
@@ -105,7 +105,7 @@
       "group": "body",
       "id": "body",
       "name": "Body & Legs",
-      "nameZh": "\u8eab\u4f53\u4e0e\u53cc\u817f",
+      "nameZh": "身体与双腿",
       "x": 529,
       "y": 1108,
       "z": 3
@@ -115,7 +115,7 @@
       "group": "body",
       "id": "arm_l",
       "name": "Left Arm",
-      "nameZh": "\u5de6\u81c2",
+      "nameZh": "左臂",
       "x": 424,
       "y": 1161,
       "z": 4.5,
@@ -129,7 +129,7 @@
       "group": "body",
       "id": "arm_r",
       "name": "Right Arm",
-      "nameZh": "\u53f3\u81c2",
+      "nameZh": "右臂",
       "x": 936,
       "y": 1158,
       "z": 4.5,
@@ -143,7 +143,7 @@
       "group": "body",
       "id": "skirt",
       "name": "Skirt",
-      "nameZh": "\u88d9\u5b50",
+      "nameZh": "裙子",
       "x": 198,
       "y": 1350,
       "z": 4
@@ -153,7 +153,7 @@
       "group": "body",
       "id": "leg_l",
       "name": "Left Leg",
-      "nameZh": "\u5de6\u817f",
+      "nameZh": "左腿",
       "x": 627,
       "y": 1524,
       "z": 2.8
@@ -163,7 +163,7 @@
       "group": "body",
       "id": "leg_r",
       "name": "Right Leg",
-      "nameZh": "\u53f3\u817f",
+      "nameZh": "右腿",
       "x": 835,
       "y": 1448,
       "z": 2.8
@@ -173,7 +173,7 @@
       "group": "accessory",
       "id": "headwear",
       "name": "Headwear",
-      "nameZh": "\u5934\u9970",
+      "nameZh": "头饰",
       "x": 379,
       "y": 232,
       "z": 12
@@ -183,7 +183,7 @@
       "group": "accessory",
       "id": "hair_ornament",
       "name": "Hair Ornaments",
-      "nameZh": "\u53d1\u9970\u6302\u4ef6",
+      "nameZh": "发饰挂件",
       "x": 439,
       "y": 434,
       "z": 11.5
@@ -193,7 +193,7 @@
       "group": "accessory",
       "id": "chest_bow",
       "name": "Neck Bow",
-      "nameZh": "\u80f8\u524d\u8774\u8776\u7ed3",
+      "nameZh": "胸前蝴蝶结",
       "x": 766,
       "y": 1134,
       "z": 5
@@ -203,7 +203,7 @@
       "group": "accessory",
       "id": "waist_ornament",
       "name": "Waist Ornaments",
-      "nameZh": "\u8170\u95f4\u6302\u9970",
+      "nameZh": "腰间挂饰",
       "x": 876,
       "y": 1386,
       "z": 4.8
@@ -213,7 +213,7 @@
       "group": "hair",
       "id": "ahoge",
       "name": "Ahoge",
-      "nameZh": "\u5446\u6bdb",
+      "nameZh": "呆毛",
       "x": 445,
       "y": 102,
       "z": 11.2
@@ -223,7 +223,7 @@
       "group": "head",
       "id": "face",
       "name": "Face Base",
-      "nameZh": "\u8138\u5e95",
+      "nameZh": "脸底",
       "x": 507,
       "y": 503,
       "z": 7
@@ -233,7 +233,7 @@
       "group": "face",
       "id": "brow_l",
       "name": "Left Brow",
-      "nameZh": "\u5de6\u7709",
+      "nameZh": "左眉",
       "x": 607,
       "y": 733,
       "z": 9.6
@@ -243,7 +243,7 @@
       "group": "face",
       "id": "brow_r",
       "name": "Right Brow",
-      "nameZh": "\u53f3\u7709",
+      "nameZh": "右眉",
       "x": 921,
       "y": 730,
       "z": 9.6
@@ -253,7 +253,7 @@
       "group": "face",
       "id": "nose_shadow",
       "name": "Nose Shadow",
-      "nameZh": "\u9f3b\u5f71",
+      "nameZh": "鼻影",
       "x": 823,
       "y": 960,
       "z": 7.6
@@ -263,7 +263,7 @@
       "group": "face",
       "id": "blush",
       "name": "Blush",
-      "nameZh": "\u816e\u7ea2",
+      "nameZh": "腮红",
       "x": 591,
       "y": 972,
       "z": 7.5
@@ -273,7 +273,7 @@
       "group": "face",
       "id": "mouth_cavity",
       "name": "Mouth Cavity",
-      "nameZh": "\u53e3\u8154",
+      "nameZh": "口腔",
       "x": 781,
       "y": 1002,
       "z": 8.8
@@ -283,7 +283,7 @@
       "group": "face",
       "id": "mouth_lip",
       "name": "Lips",
-      "nameZh": "\u5634\u5507",
+      "nameZh": "嘴唇",
       "x": 808,
       "y": 1030,
       "z": 9.4
@@ -293,7 +293,7 @@
       "group": "face",
       "id": "eye_l_sclera",
       "name": "L eye sclera",
-      "nameZh": "\u5de6\u773c \u773c\u767d",
+      "nameZh": "左眼 眼白",
       "x": 594,
       "y": 853,
       "z": 9
@@ -303,7 +303,7 @@
       "group": "face",
       "id": "eye_r_sclera",
       "name": "R eye sclera",
-      "nameZh": "\u53f3\u773c \u773c\u767d",
+      "nameZh": "右眼 眼白",
       "x": 920,
       "y": 851,
       "z": 9
@@ -313,7 +313,7 @@
       "group": "face",
       "id": "eye_l_iris",
       "name": "L eye iris",
-      "nameZh": "\u5de6\u773c \u8679\u819c",
+      "nameZh": "左眼 虹膜",
       "x": 633,
       "y": 855,
       "z": 9.1
@@ -323,7 +323,7 @@
       "group": "face",
       "id": "eye_r_iris",
       "name": "R eye iris",
-      "nameZh": "\u53f3\u773c \u8679\u819c",
+      "nameZh": "右眼 虹膜",
       "x": 927,
       "y": 852,
       "z": 9.1
@@ -333,7 +333,7 @@
       "group": "face",
       "id": "eye_l_highlight",
       "name": "L eye highlight",
-      "nameZh": "\u5de6\u773c \u9ad8\u5149",
+      "nameZh": "左眼 高光",
       "x": 650,
       "y": 873,
       "z": 9.2
@@ -343,7 +343,7 @@
       "group": "face",
       "id": "eye_r_highlight",
       "name": "R eye highlight",
-      "nameZh": "\u53f3\u773c \u9ad8\u5149",
+      "nameZh": "右眼 高光",
       "x": 944,
       "y": 872,
       "z": 9.2
@@ -353,7 +353,7 @@
       "group": "face",
       "id": "eye_l_lashes",
       "name": "L eye lashes",
-      "nameZh": "\u5de6\u773c \u776b\u6bdb",
+      "nameZh": "左眼 睫毛",
       "x": 548,
       "y": 827,
       "z": 9.3
@@ -363,7 +363,7 @@
       "group": "face",
       "id": "eye_r_lashes",
       "name": "R eye lashes",
-      "nameZh": "\u53f3\u773c \u776b\u6bdb",
+      "nameZh": "右眼 睫毛",
       "x": 914,
       "y": 824,
       "z": 9.3
@@ -373,7 +373,7 @@
       "group": "face",
       "id": "eye_l_closed",
       "name": "L eye closed",
-      "nameZh": "\u5de6\u773c \u95ed\u773c",
+      "nameZh": "左眼 闭眼",
       "x": 557,
       "y": 909,
       "z": 10
@@ -383,7 +383,7 @@
       "group": "face",
       "id": "eye_r_closed",
       "name": "R eye closed",
-      "nameZh": "\u53f3\u773c \u95ed\u773c",
+      "nameZh": "右眼 闭眼",
       "x": 913,
       "y": 909,
       "z": 10
@@ -393,7 +393,7 @@
       "group": "face",
       "id": "eye_l_smile",
       "name": "L eye smile",
-      "nameZh": "\u5de6\u773c \u7b11\u773c",
+      "nameZh": "左眼 笑眼",
       "x": 557,
       "y": 872,
       "z": 10
@@ -403,7 +403,7 @@
       "group": "face",
       "id": "eye_r_smile",
       "name": "R eye smile",
-      "nameZh": "\u53f3\u773c \u7b11\u773c",
+      "nameZh": "右眼 笑眼",
       "x": 912,
       "y": 872,
       "z": 10
@@ -413,7 +413,7 @@
       "group": "face",
       "id": "eye_l_starry",
       "name": "L eye starry",
-      "nameZh": "\u5de6\u773c \u661f\u661f\u773c",
+      "nameZh": "左眼 星星眼",
       "x": 548,
       "y": 827,
       "z": 10
@@ -423,7 +423,7 @@
       "group": "face",
       "id": "eye_r_starry",
       "name": "R eye starry",
-      "nameZh": "\u53f3\u773c \u661f\u661f\u773c",
+      "nameZh": "右眼 星星眼",
       "x": 914,
       "y": 824,
       "z": 10
@@ -433,7 +433,7 @@
       "group": "face",
       "id": "mouth_open",
       "name": "mouth_open",
-      "nameZh": "\u5634 \u5f20\u5f00",
+      "nameZh": "嘴 张开",
       "x": 794,
       "y": 1007,
       "z": 10
@@ -443,7 +443,7 @@
       "group": "face",
       "id": "mouth_a",
       "name": "mouth_a",
-      "nameZh": "\u5634 \u554a",
+      "nameZh": "嘴 啊",
       "x": 769,
       "y": 986,
       "z": 10
@@ -453,7 +453,7 @@
       "group": "face",
       "id": "mouth_i",
       "name": "mouth_i",
-      "nameZh": "\u5634 \u54bf",
+      "nameZh": "嘴 咿",
       "x": 775,
       "y": 1018,
       "z": 10
@@ -463,7 +463,7 @@
       "group": "face",
       "id": "mouth_o",
       "name": "mouth_o",
-      "nameZh": "\u5634 \u54e6",
+      "nameZh": "嘴 哦",
       "x": 812,
       "y": 1008,
       "z": 10
@@ -473,10 +473,158 @@
       "group": "face",
       "id": "mouth_smile",
       "name": "mouth_smile",
-      "nameZh": "\u5634 \u5fae\u7b11",
+      "nameZh": "嘴 微笑",
       "x": 808,
       "y": 1030,
       "z": 10
     }
-  ]
+  ],
+  "split": {
+    "layers": [
+      {
+        "file": "split-ahoge.webp",
+        "id": "ahoge"
+      },
+      {
+        "file": "split-arm_l.webp",
+        "id": "arm_l"
+      },
+      {
+        "file": "split-arm_r.webp",
+        "id": "arm_r"
+      },
+      {
+        "file": "split-back_hair.webp",
+        "id": "back_hair"
+      },
+      {
+        "file": "split-blush.webp",
+        "id": "blush"
+      },
+      {
+        "file": "split-body.webp",
+        "id": "body"
+      },
+      {
+        "file": "split-brow.webp",
+        "id": "brow"
+      },
+      {
+        "file": "split-chest_bow.webp",
+        "id": "chest_bow"
+      },
+      {
+        "file": "split-eye_highlight.webp",
+        "id": "eye_highlight"
+      },
+      {
+        "file": "split-eye_iris.webp",
+        "id": "eye_iris"
+      },
+      {
+        "file": "split-eye_lashes.webp",
+        "id": "eye_lashes"
+      },
+      {
+        "file": "split-eye_sclera.webp",
+        "id": "eye_sclera"
+      },
+      {
+        "file": "split-eyes_closed.webp",
+        "id": "eyes_closed"
+      },
+      {
+        "file": "split-eyes_smile.webp",
+        "id": "eyes_smile"
+      },
+      {
+        "file": "split-eyes_starry.webp",
+        "id": "eyes_starry"
+      },
+      {
+        "file": "split-face.webp",
+        "id": "face"
+      },
+      {
+        "file": "split-front_hair.webp",
+        "id": "front_hair"
+      },
+      {
+        "file": "split-hair_ornament.webp",
+        "id": "hair_ornament"
+      },
+      {
+        "file": "split-hair_side_l.webp",
+        "id": "hair_side_l"
+      },
+      {
+        "file": "split-hair_side_r.webp",
+        "id": "hair_side_r"
+      },
+      {
+        "file": "split-hair_tip_l.webp",
+        "id": "hair_tip_l"
+      },
+      {
+        "file": "split-hair_tip_r.webp",
+        "id": "hair_tip_r"
+      },
+      {
+        "file": "split-headwear.webp",
+        "id": "headwear"
+      },
+      {
+        "file": "split-leg_l.webp",
+        "id": "leg_l"
+      },
+      {
+        "file": "split-leg_r.webp",
+        "id": "leg_r"
+      },
+      {
+        "file": "split-mouth_a.webp",
+        "id": "mouth_a"
+      },
+      {
+        "file": "split-mouth_cavity.webp",
+        "id": "mouth_cavity"
+      },
+      {
+        "file": "split-mouth_i.webp",
+        "id": "mouth_i"
+      },
+      {
+        "file": "split-mouth_lip.webp",
+        "id": "mouth_lip"
+      },
+      {
+        "file": "split-mouth_o.webp",
+        "id": "mouth_o"
+      },
+      {
+        "file": "split-mouth_open.webp",
+        "id": "mouth_open"
+      },
+      {
+        "file": "split-mouth_smile.webp",
+        "id": "mouth_smile"
+      },
+      {
+        "file": "split-nose_shadow.webp",
+        "id": "nose_shadow"
+      },
+      {
+        "file": "split-skirt.webp",
+        "id": "skirt"
+      },
+      {
+        "file": "split-waist_ornament.webp",
+        "id": "waist_ornament"
+      }
+    ],
+    "source": {
+      "file": "split-source.webp"
+    },
+    "tier": "ultra"
+  }
 }

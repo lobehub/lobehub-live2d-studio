@@ -1,5 +1,5 @@
 import { NotSignedInError } from '../lib/lobehub.ts';
-import { type DetectedPart, TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
+import { type DetectedPart, PACK_EXTRAS, TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
 import { type Assembled, assembleSplit, type DoneLayer, detectExtras, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
 
 export type LayerStatus = 'idle' | 'queued' | 'running' | 'done' | 'error';
@@ -104,6 +104,14 @@ export class SplitSession {
     this.detected = true;
     this.muted = opts.assemble === false;
     this.setTier((opts.tierId as Tier['id'] | undefined) ?? tierForLayers([...layers.keys()]));
+    // accessories that came with the layers (a sample pack's ahoge, ears, tail) are listed and kept, as if they had been found
+    if (this.tier.id === 'ultra') {
+      for (const id of layers.keys()) {
+        const part = PACK_EXTRAS[id];
+        if (part && !this.extras.some((e) => e.id === id)) { this.extras.push(part); this.chosen.add(id); }
+      }
+      this.syncPrompts();
+    }
     for (const [id, file] of layers) {
       if (!this.ids().includes(id)) continue;
       this.done.set(id, { file, version: 1 });
