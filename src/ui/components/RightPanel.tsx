@@ -174,7 +174,7 @@ function SettingRow({ def }: { def: (typeof SETTINGS)[number] }) {
 function PhysicsTab() {
   const studio = useStudio();
   const s = useSnapshot();
-  const rows: [keyof Controller['toggles'], string][] = [['physics', t('physics')], ['breath', t('breath')], ['blink', t('blink')], ['glow', t('glow')]];
+  const rows: [keyof Controller['toggles'], string][] = [['follow', t('follow')], ['physics', t('physics')], ['breath', t('breath')], ['blink', t('blink')], ['glow', t('glow')]];
   return (
     <Flexbox gap={8}>
       <PanelBlock padding={'0 12px'}>

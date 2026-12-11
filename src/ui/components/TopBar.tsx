@@ -1,6 +1,6 @@
-import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
+import { Button, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Camera, Check, ChevronDown, Images, Layers, Store, RotateCcw, Save } from 'lucide-react';
+import { Camera, Images, Layers, Store, RotateCcw, Save } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -18,18 +18,8 @@ export function TopBar() {
   const [naming, setNaming] = useState(false);
   const [workshop, setWorkshop] = useState(false);
   const canSave = !!s.model && !!account.user && !account.readOnly;
-  const KEYS = ['follow', 'blink', 'breath', 'physics'] as const;
-  const on = KEYS.filter((k) => s.toggles[k]).length;
   return (
     <Flexbox className={styles.top} horizontal>
-      <DropdownMenu
-        items={KEYS.map((k) => ({ closeOnClick: false, key: k, label: (<span aria-checked={s.toggles[k]} role="menuitemcheckbox" style={{ alignItems: 'center', display: 'flex', gap: 24, justifyContent: 'space-between', minWidth: 140 }}><span>{t(k)}</span><span style={{ display: 'inline-flex', width: 14 }}>{s.toggles[k] && <Check size={14} />}</span></span>), onClick: () => studio.setToggle(k, !s.toggles[k]) }))}
-        placement={'bottomLeft'}
-      >
-        <Button data-testid="behaviors" shape={'round'} size={'small'} variant={'outline'}>
-          {t('behaviors')} {on}/{KEYS.length} <ChevronDown size={12} />
-        </Button>
-      </DropdownMenu>
       <ToggleButton data-toggle="mesh" onClick={() => studio.setMesh(!s.mesh)} pressed={s.mesh} shape={'round'} size={'small'}>
         {t('meshBtn')}
       </ToggleButton>
