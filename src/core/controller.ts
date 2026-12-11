@@ -2,7 +2,7 @@ import { PARAMS, PARAM_BY_ID, clampParam, defaultValues, type Values } from './p
 import { DEFAULT_SETTINGS, type PhysicsSettings } from './physics.ts';
 
 export type ExpressionId = 'normal' | 'happy' | 'smug' | 'tsun' | 'shy' | 'wink' | 'surprised' | 'sleep' | 'angry' | 'sad' | 'cry' | 'sleepy' | 'laugh' | 'pout';
-export type MotionId = 'nod' | 'tilt' | 'talk' | 'breeze' | 'jump' | 'shake' | 'bow' | 'lookaround' | 'stretch' | 'cheer' | 'sway';
+export type MotionId = 'nod' | 'tilt' | 'talk' | 'breeze' | 'jump' | 'shake' | 'lookaround' | 'cheer' | 'sway';
 
 const E = (o: Partial<Record<string, number>>): Values => ({
   ParamEyeLOpen: 1, ParamEyeROpen: 1, ParamEyeLSmile: 0, ParamEyeRSmile: 0, ParamEyeStarry: 0, ParamCatEarGlow: 0.9, ParamBrowY: 0, ParamBrowAngle: 0, ParamMouthOpenY: 0,
@@ -36,7 +36,7 @@ const VISEMES: { open: number; form: number; funnel: number }[] = [
   { open: 0.82, form: -0.35, funnel: 0.95 },
 ];
 
-export const MOTION_DURATION: Record<MotionId, number> = { nod: 1.2, tilt: 1.4, talk: 3, breeze: 3.5, jump: 0.65, shake: 1.3, bow: 1.8, lookaround: 3, stretch: 2.4, cheer: 1.4, sway: 3.2 };
+export const MOTION_DURATION: Record<MotionId, number> = { nod: 1.2, tilt: 1.4, talk: 3, breeze: 3.5, jump: 0.65, shake: 1.3, lookaround: 3, cheer: 1.4, sway: 3.2 };
 
 interface Active {
   id: MotionId;
@@ -228,33 +228,12 @@ export class Controller {
           v.ParamAngleZ += 3 * Math.sin(p * Math.PI * 4 + 0.5) * (1 - p);
           v.ParamBodyAngleX += 2.5 * Math.sin(p * Math.PI * 4 - 0.6) * (1 - p);
           break;
-        case 'bow': {
-          // down, hold, up again
-          const k = p < 0.35 ? p / 0.35 : p < 0.6 ? 1 : 1 - (p - 0.6) / 0.4;
-          const e = k * k * (3 - 2 * k);
-          v.ParamAngleY += -16 * e;
-          v.ParamBodyAngleZ += 4 * e;
-          v.ParamEyeLOpen *= 1 - 0.55 * e;
-          v.ParamEyeROpen *= 1 - 0.55 * e;
-          break;
-        }
         case 'lookaround': {
           // left, right, back to the middle: head and eyes lead, the body stays
           const sweep = Math.sin(p * Math.PI * 2) * Math.min(1, Math.sin(p * Math.PI) * 2.2);
           v.ParamAngleX += 16 * sweep;
           v.ParamEyeBallX += 0.7 * sweep;
           v.ParamAngleZ += 3 * sweep;
-          break;
-        }
-        case 'stretch': {
-          // both arms rise, the head tips back, then everything relaxes
-          const e = Math.sin(p * Math.PI);
-          v.ParamArmL += 1.1 * e;
-          v.ParamArmR += 1.1 * e;
-          v.ParamAngleY += 8 * e;
-          v.ParamBreath = Math.max(v.ParamBreath, e);
-          v.ParamEyeLOpen *= 1 - 0.6 * e;
-          v.ParamEyeROpen *= 1 - 0.6 * e;
           break;
         }
         case 'cheer': {

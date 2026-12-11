@@ -17,7 +17,7 @@ const SCRIPT: { expression: ExpressionId; motion: MotionId }[] = [
   { expression: 'shy', motion: 'tilt' },
   { expression: 'wink', motion: 'sway' },
   { expression: 'surprised', motion: 'jump' },
-  { expression: 'smug', motion: 'bow' },
+  { expression: 'smug', motion: 'lookaround' },
 ];
 const STEP_SECONDS = 2.6;
 

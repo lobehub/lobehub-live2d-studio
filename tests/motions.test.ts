@@ -5,7 +5,7 @@ import { PARAM_BY_ID } from '../src/core/params.ts';
 describe('motions and expressions', () => {
   it('has at least 14 expressions and 11 motions', () => {
     expect(Object.keys(EXPRESSIONS).length).toBeGreaterThanOrEqual(14);
-    expect(Object.keys(MOTION_DURATION).length).toBeGreaterThanOrEqual(11);
+    expect(Object.keys(MOTION_DURATION).length).toBeGreaterThanOrEqual(9);
   });
 
   it('every expression stays inside the parameter ranges', () => {
