@@ -19,6 +19,8 @@ import {
   scaleLayout,
   type Ratio,
   type Rect,
+  type Tier,
+  tierPrompt,
   unionRect,
 } from '../lib/splitPlan.ts';
 import { blobToRaw, rawToCanvas } from './imageio.ts';
@@ -112,7 +114,7 @@ export async function prepareSplit(source: Blob, layout?: Partial<Layout>): Prom
 }
 
 /** What a layer is, in words: the part of its prompt a person can edit. */
-export const layerDefaultPrompt = (id: SplitLayerId): string => (id in LAYERS ? LAYERS[id as keyof typeof LAYERS] : CLOSEUPS[id as CloseupId].prompt);
+export const layerDefaultPrompt = (id: SplitLayerId, tierId: Tier['id'] = 'standard'): string => tierPrompt(id, tierId) ?? (id in LAYERS ? LAYERS[id as keyof typeof LAYERS] : CLOSEUPS[id as CloseupId].prompt);
 
 const referenceUrl = (ctx: SplitCtx, which: 'full' | CropId): Promise<string> => {
   let p = ctx.uploads.get(which);

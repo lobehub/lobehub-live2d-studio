@@ -108,18 +108,23 @@ export class SplitSession {
     const next = TIERS.find((t) => t.id === id);
     if (!next || !next.available || next.id === this.tier.id) return;
     this.tier = next;
+    // body and front hair read differently in the ultra tier: an unedited prompt follows the tier
+    for (const id of ['body', 'front_hair']) {
+      const st = this.states.get(id);
+      if (st && !st.edited) this.states.set(id, { ...st, prompt: layerDefaultPrompt(id, next.id) });
+    }
     this.refresh();
     void this.assemble();
   }
 
   setPrompt(id: SplitLayerId, text: string): void {
     const s = this.state(id);
-    this.states.set(id, { ...s, edited: text !== layerDefaultPrompt(id), prompt: text });
+    this.states.set(id, { ...s, edited: text !== layerDefaultPrompt(id, this.tier.id), prompt: text });
     this.refresh();
   }
 
   resetPrompt(id: SplitLayerId): void {
-    this.setPrompt(id, layerDefaultPrompt(id));
+    this.setPrompt(id, layerDefaultPrompt(id, this.tier.id));
   }
 
   /** the layers of the chosen tier that are not drawn yet (or failed) */
@@ -164,7 +169,7 @@ export class SplitSession {
   private state(id: SplitLayerId): Omit<SplitLayerState, 'id'> {
     let s = this.states.get(id);
     if (!s) {
-      s = { edited: false, error: '', prompt: layerDefaultPrompt(id), status: 'idle', thumb: null, version: 0, warn: '' };
+      s = { edited: false, error: '', prompt: layerDefaultPrompt(id, this.tier.id), status: 'idle', thumb: null, version: 0, warn: '' };
       this.states.set(id, s);
     }
     return s;

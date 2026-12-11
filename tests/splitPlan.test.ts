@@ -70,7 +70,7 @@ describe('split plan', () => {
   it('the fine tier draws every layer the sample model has for the eyes and mouth, each as one generation', () => {
     const fine = TIERS.find((t) => t.id === 'fine')!;
     expect(fine.available).toBe(true);
-    expect(tierImages(fine)).toBe(23);
+    expect(tierImages(fine)).toBe(27);
     expect(new Set(fine.closeups).size).toBe(fine.closeups.length);
     const roles = fine.closeups.flatMap((id) => { const sp = (CLOSEUPS[id] as { split?: { role: string } }).split; return sp ? [sp.role] : []; });
     expect(roles.sort()).toEqual(['brow', 'closed', 'highlight', 'iris', 'lashes', 'sclera', 'smile', 'starry']);
@@ -127,5 +127,19 @@ describe('layerResolution', () => {
     expect(layerResolution('face')).toBe('1K');
     expect(layerResolution('mouth_a')).toBe('1K');
     expect(layerResolution('eye_iris')).toBe('1K');
+  });
+});
+
+describe('ultra tier', () => {
+  it('has the fine closeups plus the ultra layers, redraws body/front hair, and draws small parts at 1K', async () => {
+    const { ULTRA_DEFAULT, layerResolution, tierForLayers, tierPrompt } = await import('../src/lib/splitPlan.ts');
+    const ultra = TIERS.find((t) => t.id === 'ultra')!;
+    expect(ultra.layers).toEqual(expect.arrayContaining([...ULTRA_DEFAULT, 'body', 'hair_side_l']));
+    expect(tierPrompt('body', 'ultra')).toContain('nothing below the hips');
+    expect(tierPrompt('body', 'fine')).toBeUndefined();
+    expect(layerResolution('hair_ornament')).toBe('1K');
+    expect(layerResolution('skirt')).toBe('2K');
+    expect(tierForLayers(['skirt'])).toBe('ultra');
+    expect(TIERS.some((t) => (t.id as string) === 'hair')).toBe(false);
   });
 });

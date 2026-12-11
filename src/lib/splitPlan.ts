@@ -132,7 +132,8 @@ export type CropId = 'eyes' | 'face';
  * The resolution a layer is drawn at. Full-canvas layers (hair, body, arms) are the main pieces and keep 2K; a close-up (face,
  * eyes, mouth) is a small part that ends up a few hundred pixels wide, so 1K is plenty and costs and waits much less.
  */
-export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS ? '1K' : '2K');
+export const SMALL_LAYERS = new Set<string>(['hair_ornament', 'waist_ornament', 'chest_bow', 'headwear', 'ahoge', 'cat_ear_l', 'cat_ear_r']);
+export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS || SMALL_LAYERS.has(id) ? '1K' : '2K');
 
 /**
  * The hair is drawn as six independent blocks so each can swing on its own spring (see SWAY in core/rig.ts): a commercial rig
@@ -205,14 +206,14 @@ export interface Tier {
   /** layers cut from a close-up (one generation each) */
   closeups: CloseupId[];
   /** what the picture can do with it */
-  id: 'basic' | 'standard' | 'fine' | 'hair';
+  id: 'basic' | 'standard' | 'fine' | 'ultra';
   /** layers the image model draws on the full canvas (one generation each) */
   layers: LayerId[];
 }
 
 const BASE_LAYERS: LayerId[] = ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'];
 
-/** The base layers with the hair redrawn as six blocks (the hair-only layers replace back_hair / front_hair of the base set). */
+/** The fine tier draws the hair as six blocks (they replace back_hair / front_hair of the base set), each on its own spring. */
 const HAIR_TIER_LAYERS: LayerId[] = [...HAIR_LAYER_IDS, 'body', 'arm_l', 'arm_r'];
 
 export const TIERS: Tier[] = [
@@ -222,10 +223,19 @@ export const TIERS: Tier[] = [
     available: true,
     closeups: ['face', 'brow', 'nose_shadow', 'blush', 'mouth_cavity', 'mouth_lip', 'eye_sclera', 'eye_iris', 'eye_highlight', 'eye_lashes', 'eyes_closed', 'eyes_smile', 'eyes_starry', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile'],
     id: 'fine',
-    layers: BASE_LAYERS,
+    layers: HAIR_TIER_LAYERS,
   },
-  { available: true, closeups: ['face', 'eye_l', 'eye_r', 'mouth'], id: 'hair', layers: HAIR_TIER_LAYERS },
+  {
+    available: true,
+    closeups: ['face', 'brow', 'nose_shadow', 'blush', 'mouth_cavity', 'mouth_lip', 'eye_sclera', 'eye_iris', 'eye_highlight', 'eye_lashes', 'eyes_closed', 'eyes_smile', 'eyes_starry', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile'],
+    id: 'ultra',
+    layers: [...HAIR_TIER_LAYERS, ...ULTRA_DEFAULT],
+  },
 ];
+
+/** Layers whose prompt changes in the ultra tier: the body and front hair are redrawn without the parts that have their own layer. */
+export const tierPrompt = (id: string, tierId: Tier['id']): string | undefined =>
+  tierId !== 'ultra' ? undefined : id === 'body' ? ultraBodyPrompt(ULTRA_DEFAULT) : id === 'front_hair' ? ultraFrontHairPrompt(ULTRA_DEFAULT) : undefined;
 
 /** The image generations a tier costs: one per layer drawn by the model. */
 export const tierImages = (tier: Tier): number => tier.layers.length + tier.closeups.length;
@@ -318,7 +328,8 @@ export const layerIdOfPrompt = (prompt: string): string | null => {
 
 /** The smallest tier that holds every one of these layers (a layer of the fine tier only needs the fine tier). */
 export const tierForLayers = (ids: string[]): Tier['id'] => {
-  if (ids.some((id) => (HAIR_LAYER_IDS as string[]).includes(id) && id !== 'back_hair' && id !== 'front_hair')) return 'hair';
+  if (ids.some((id) => (ULTRA_DEFAULT as string[]).includes(id))) return 'ultra';
+  if (ids.some((id) => (HAIR_LAYER_IDS as string[]).includes(id) && id !== 'back_hair' && id !== 'front_hair')) return 'fine';
   const std = new Set(TIERS.find((t) => t.id === 'standard')!.closeups as readonly string[]);
   return ids.some((id) => id in CLOSEUPS && !std.has(id)) ? 'fine' : ids.some((id) => id in CLOSEUPS) ? 'standard' : 'basic';
 };
