@@ -22,19 +22,21 @@ function StartCard({ hint, icon: Icon, id, onClick, title }: { hint: ReactNode; 
 
 /** The “New” tab: every way of creating a work is a card. Importing a layered file needs no account, so it sits outside the sign-in gate. */
 export function NewWorkPane({ wb }: { wb: Workbench }) {
+  const cards = (
+    <>
+      <StartCard hint={t('sw.byGenerateHint')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.byGenerate')} />
+      <PanelBlock data-testid="new-card-gallery" gap={8} padding={12}>
+        <Text weight={600}>{t('sp.pickArtwork')}</Text>
+        <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
+        <Button block data-testid="new-gallery" icon={<Images size={14} />} onClick={fire('studio:gallery')} size={'small'}>{t('tab.works')}</Button>
+        <Button block data-testid="new-upload" icon={<Wand2 size={14} />} onClick={fire('studio:upload')} size={'small'}>{t('sp.uploadOwn')}</Button>
+      </PanelBlock>
+    </>
+  );
   return (
     <Flexbox data-testid="new-work-pane" gap={8}>
-      <Gate wb={wb}>
-        <Flexbox gap={8}>
-          <StartCard hint={t('sw.byGenerateHint')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.byGenerate')} />
-          <PanelBlock data-testid="new-card-gallery" gap={8} padding={12}>
-            <Text weight={600}>{t('sp.pickArtwork')}</Text>
-            <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
-            <Button block data-testid="new-gallery" icon={<Images size={14} />} onClick={fire('studio:gallery')} size={'small'}>{t('tab.works')}</Button>
-            <Button block data-testid="new-upload" icon={<Wand2 size={14} />} onClick={fire('studio:upload')} size={'small'}>{t('sp.uploadOwn')}</Button>
-          </PanelBlock>
-        </Flexbox>
-      </Gate>
+      {/* a usable account gets the cards directly; otherwise the gate explains why they are not there */}
+      {wb.user && wb.ready && !wb.readOnly ? cards : <Gate wb={wb}>{cards}</Gate>}
       <StartCard hint={t('sw.byLayeredHint')} icon={Images} id="layered" onClick={fire('studio:layered')} title={t('importLayered')} />
     </Flexbox>
   );
