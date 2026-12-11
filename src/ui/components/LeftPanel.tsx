@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGalleryBlob } from '../../lib/gallery.ts';
+import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { fetchGeneratedBlob, type SplitRecord } from '../../lib/lobehub.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
@@ -38,6 +39,10 @@ function Section({ children, title }: { children: React.ReactNode; title: string
 
 export function LeftPanel() {
   const studio = useStudio();
+  const [samples, setSamples] = useState<SampleEntry[]>([]);
+  useEffect(() => {
+    void fetchSamples().then(setSamples);
+  }, []);
   const s = useSnapshot();
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
@@ -167,6 +172,15 @@ export function LeftPanel() {
         <Button block icon={Sparkles} id="btn-sample2" loading={s.loading} onClick={() => void studio.loadSample()}>
           {t('sample2')}
         </Button>
+        {samples.length > 1 && (
+          <Flexbox gap={6} horizontal style={{ flexWrap: 'wrap' }}>
+            {samples.map((x) => (
+              <ToggleButton data-sample={x.id} key={x.id} onClick={() => void studio.loadSample(x.id)} pressed={false} size={'small'}>
+                {x.name}
+              </ToggleButton>
+            ))}
+          </Flexbox>
+        )}
         <Button block icon={Images} id="btn-layered" onClick={() => layerRef.current?.click()}>
           {t('importLayered')}
         </Button>
