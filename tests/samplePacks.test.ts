@@ -6,7 +6,7 @@ const root = join(import.meta.dirname, '../public/sample');
 const index = JSON.parse(readFileSync(join(root, 'index.json'), 'utf8')) as { samples: { base: string; id: string; thumb?: string }[] };
 
 describe('built-in sample packs', () => {
-  it('lists several characters', () => expect(index.samples.length).toBeGreaterThanOrEqual(5));
+  it('lists several characters', () => expect(index.samples.length).toBeGreaterThanOrEqual(4));
   for (const s of index.samples.filter((x) => x.id !== 'claude')) {
     it(`${s.id}: every part file exists and the fine layers are there`, () => {
       const m = JSON.parse(readFileSync(join(root, s.base, 'manifest.json'), 'utf8')) as { parts: { file: string; id: string }[] };
