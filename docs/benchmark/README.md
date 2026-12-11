@@ -10,7 +10,6 @@ scripts/benchmark-shots.sh docs/benchmark/shots/<label> http://127.0.0.1:5173/
 
 - `latest.md`：当前评分表（美术网格、变形器、参数、物理链、表情、动作对 `docs/pro-model-gap.md` 里商用模型的得分）。
 - `history.jsonl`：每次跑的记录，一行一次，用来看趋势。
-- `shots/baseline/`：改动前基线截图（静止、转头、眨眼、口型、起风）。之后每次用同一脚本输出到 `shots/<label>/`，与 baseline 逐张对比。
 
 口径：
 - 参照数字从 `docs/pro-model-gap.md` 第 1 节表格解析，改表格式要同步改 `scripts/benchmark.ts`。
