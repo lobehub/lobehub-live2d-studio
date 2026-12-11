@@ -1,5 +1,5 @@
-import { Button, DropdownMenu, Flexbox, Modal, Select, Text } from '@lobehub/ui';
-import { ChevronDown, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Button, DropdownMenu, Flexbox, Input, Modal, Select, Text } from '@lobehub/ui';
+import { ChevronDown, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -17,37 +17,44 @@ function SampleModal({ onClose, open, samples }: { onClose: () => void; open: bo
   const studio = useStudio();
   const { lang } = useSnapshot();
   const [chosen, setChosen] = useState<string | null>(null);
+  const [query, setQuery] = useState('');
   // the first character is shown moving as soon as the dialog opens
   useEffect(() => { if (open && !chosen && samples.length) setChosen(samples[0].id); }, [open, chosen, samples]);
   const picked = samples.find((x) => x.id === chosen) ?? null;
   const label = (x: SampleEntry) => (lang === 'zh' && x.nameZh ? x.nameZh : x.name);
+  const q = query.trim().toLowerCase();
+  const shown = q ? samples.filter((x) => `${x.name} ${x.nameZh ?? ''}`.toLowerCase().includes(q)) : samples;
   return (
-    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={960}>
+    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={1240}>
       <Flexbox data-testid="new-work-samples" gap={16} horizontal style={{ alignItems: 'stretch' }}>
-        <div style={{ alignContent: 'start', display: 'grid', flex: '0 0 400px', gap: 12, gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', maxHeight: 500, overflowY: 'auto', padding: 2 }}>
-          {samples.map((x) => {
-            const on = chosen === x.id;
-            return (
-              <div
-                data-active={on || undefined}
-                data-testid={`sample-${x.id}`}
-                key={x.id}
-                onClick={() => setChosen(x.id)}
-                onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
-                role="button"
-                style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8 }}
-                tabIndex={0}
-              >
-                <div style={{ aspectRatio: '1 / 1', background: '#fff', border: `2px solid ${on ? '#3b9eff' : 'transparent'}`, borderRadius: 14, boxShadow: on ? '0 6px 20px rgba(22,119,255,.28)' : undefined, overflow: 'hidden', position: 'relative', transition: 'border-color .15s, box-shadow .15s' }}>
-                  {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
-                  {on && <span style={{ background: '#3b9eff', borderRadius: 999, color: '#fff', fontSize: 12, left: 8, padding: '2px 10px', position: 'absolute', top: 8 }}>{t('sw.picked')}</span>}
-                </div>
-                <Text ellipsis fontSize={14} weight={600}>{label(x)}</Text>
-              </div>
-            );
-          })}
-        </div>
         <Flexbox gap={12} style={{ flex: 1, minWidth: 0 }}>
+          <Input allowClear onChange={(e) => setQuery(e.target.value)} placeholder={t('sw.search')} prefix={<Search size={14} />} value={query} />
+          <div data-testid="sample-grid" style={{ alignContent: 'start', display: 'grid', gap: 14, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', maxHeight: 520, overflowY: 'auto', padding: 3 }}>
+            {shown.map((x) => {
+              const on = chosen === x.id;
+              return (
+                <div
+                  data-active={on || undefined}
+                  data-testid={`sample-${x.id}`}
+                  key={x.id}
+                  onClick={() => setChosen(x.id)}
+                  onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
+                  role="button"
+                  style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
+                  tabIndex={0}
+                >
+                  <div style={{ aspectRatio: '1 / 1', background: '#fff', border: `2px solid ${on ? '#3b9eff' : 'transparent'}`, borderRadius: 14, boxShadow: on ? '0 6px 20px rgba(22,119,255,.28)' : undefined, overflow: 'hidden', position: 'relative', transition: 'border-color .15s, box-shadow .15s' }}>
+                    {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
+                    {on && <span style={{ background: '#3b9eff', borderRadius: 999, color: '#fff', fontSize: 12, left: 8, padding: '2px 10px', position: 'absolute', top: 8 }}>{t('sw.picked')}</span>}
+                  </div>
+                  <Text ellipsis fontSize={14} weight={600}>{label(x)}</Text>
+                </div>
+              );
+            })}
+            {!shown.length && <Text fontSize={12} type={'secondary'}>{t('sw.noMatch')}</Text>}
+          </div>
+        </Flexbox>
+        <Flexbox gap={12} style={{ flex: '0 0 380px', minWidth: 0 }}>
           <div style={{ flex: 1, minHeight: 440 }}>
             <CharacterStage sample={picked} />
           </div>

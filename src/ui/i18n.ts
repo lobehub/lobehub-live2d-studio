@@ -5,6 +5,8 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.search': '搜索角色名字',
+  'sw.noMatch': '没有找到匹配的角色',
   'sw.picked': '已选',
   'wb.errorHint': '检查描述后点左侧的“重新生成”再试一次。',
   'stage.loading': '正在载入角色…',
@@ -370,6 +372,8 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.search': 'キャラ名で検索',
+  'sw.noMatch': '一致するキャラがありません',
   'sw.picked': '選択中',
   'wb.errorHint': '説明を見直して、左の「再生成」をもう一度押してください。',
   'stage.loading': 'キャラを読み込み中…',
@@ -710,6 +714,8 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.search': 'Search by name',
+  'sw.noMatch': 'No characters match',
   'sw.picked': 'Selected',
   'wb.errorHint': 'Check the description and try Regenerate on the left.',
   'stage.loading': 'Loading the character…',
