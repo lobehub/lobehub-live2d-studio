@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { ChevronDown, Download, Eye, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
+import { Camera, ChevronDown, Download, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 
 import type { Controller } from '../../core/controller.ts';
@@ -116,7 +116,6 @@ function LayersTab() {
     <Flexbox gap={8}>
       <Flexbox align={'center'} horizontal justify={'space-between'} style={{ paddingInline: 4 }}>
         <Text weight={600}>{t('layers')} ({parts.length})</Text>
-        <Button icon={Download} id="btn-layers-export" onClick={() => void studio.exportZip()} size={'small'}>{t('export')}</Button>
       </Flexbox>
       <Segmented block data-filters onChange={(v) => setFilter(v as LayerGroup | 'all')} options={options} size={'small'} value={filter} />
       <Flexbox gap={8}>
@@ -191,6 +190,25 @@ function PhysicsTab() {
   );
 }
 
+function ExportTab() {
+  const studio = useStudio();
+  const s = useSnapshot();
+  const rows = [
+    { icon: Camera, id: 'btn-export-png', label: t('snapshot'), run: () => void studio.takeSnapshot() },
+    { icon: FileArchive, id: 'btn-export-zip', label: t('exportZip'), run: () => void studio.exportZip() },
+    { icon: FileJson, id: 'btn-export-json', label: t('exportJson'), run: () => studio.exportJson() },
+  ];
+  return (
+    <Flexbox gap={8}>
+      {rows.map((r) => (
+        <PanelBlock gap={8} key={r.id} padding={'8px 12px'}>
+          <Button block disabled={!s.model} icon={r.icon} id={r.id} onClick={r.run}>{r.label}</Button>
+        </PanelBlock>
+      ))}
+    </Flexbox>
+  );
+}
+
 export function RightPanel() {
   const [tab, setTab] = useState('params');
   return (
@@ -202,13 +220,14 @@ export function RightPanel() {
             { icon: <SlidersHorizontal size={14} />, key: 'params', label: t('tab.params') },
             { icon: <Layers size={14} />, key: 'layers', label: t('tab.layers') },
             { icon: <Wind size={14} />, key: 'physics', label: t('tab.physics') },
+            { icon: <Download size={14} />, key: 'export', label: t('tab.export') },
           ]}
           onChange={setTab}
           size={'small'}
           variant={'rounded'}
         />
       </PanelBlock>
-      {tab === 'params' ? <ParamsTab /> : tab === 'layers' ? <LayersTab /> : <PhysicsTab />}
+      {tab === 'params' ? <ParamsTab /> : tab === 'layers' ? <LayersTab /> : tab === 'export' ? <ExportTab /> : <PhysicsTab />}
     </Flexbox>
   );
 }

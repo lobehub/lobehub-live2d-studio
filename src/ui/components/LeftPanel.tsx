@@ -1,7 +1,7 @@
-import { Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
+import { Button, Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { Images, Layers, Lightbulb, Package, SlidersHorizontal, Wand2 } from 'lucide-react';
+import { Images, Layers, Lightbulb, Package, ScanFace, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -36,6 +36,9 @@ function Section({ children, title }: { children: React.ReactNode; title: string
     </PanelBlock>
   );
 }
+
+// Perf counter is a diagnostic: shown only with ?debug in the URL.
+const SHOW_FPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
 
 export function LeftPanel() {
   const studio = useStudio();
@@ -107,7 +110,7 @@ export function LeftPanel() {
         <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>
           {t('title')}
         </Text>
-        <Tag className={styles.mono} id="fps">{s.fps ? `${s.fps} FPS` : '-- FPS'}</Tag>
+        {SHOW_FPS && <Tag className={styles.mono} id="fps">{s.fps ? `${s.fps} FPS` : '-- FPS'}</Tag>}
         <a aria-label="GitHub" href={REPO_URL} rel="noreferrer" style={{ color: 'inherit', display: 'inline-flex', opacity: 0.7 }} target="_blank" title="GitHub">
           <svg fill="currentColor" height="18" viewBox="0 0 24 24" width="18">
             <path d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.68 1.25 3.34.96.1-.74.4-1.25.73-1.54-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.28 1.19-3.09-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.83 1.19 3.09 0 4.42-2.69 5.39-5.25 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z" />
@@ -212,6 +215,12 @@ export function LeftPanel() {
       )}
       {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} onPickArtwork={(item) => void fetchGalleryBlob(item.id).then((b) => openAi(b, item.name), (e: Error) => studio.say(`${t('failed')}: ${e.message}`))} onRestore={(r) => void restore(r)} session={session} wb={wb} />}
+      {tab === 'split' && (
+        <Flexbox gap={8}>
+          <Button block data-testid="import-layered" icon={Images} onClick={() => document.getElementById('layered-input')?.click()} size={'small'}>{t('importLayered')}</Button>
+          <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
+        </Flexbox>
+      )}
       {tab === 'projects' && <ProjectsPane wb={wb} />}
       {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
       {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
