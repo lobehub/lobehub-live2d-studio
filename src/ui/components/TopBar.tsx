@@ -41,9 +41,7 @@ export function TopBar() {
       <Button data-testid="stage-bg" icon={Layers} onClick={studio.cycleStageBg} shape={'round'} size={'small'} title={t('stageBg')} variant={'outline'}>
         {t(`stageBg.${s.stageBg}`)}
       </Button>
-      <Button data-toggle="bg" icon={ICON[s.themeMode]} onClick={() => studio.setThemeMode(NEXT[s.themeMode])} shape={'round'} size={'small'} title={t('theme')} variant={'outline'}>
-        {t('theme')}: {t(`theme.${s.themeMode}`)}
-      </Button>
+      <Button data-toggle="bg" icon={ICON[s.themeMode]} onClick={() => studio.setThemeMode(NEXT[s.themeMode])} shape={'round'} size={'small'} title={`${t('theme')}: ${t(`theme.${s.themeMode}`)}`} aria-label={`${t('theme')}: ${t(`theme.${s.themeMode}`)}`} variant={'outline'} />
       {canSave && (
         <>
           <Button
