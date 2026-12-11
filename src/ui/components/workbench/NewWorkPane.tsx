@@ -1,5 +1,5 @@
 import { Button, Flexbox, Text } from '@lobehub/ui';
-import { Images, ImagePlus, RefreshCw, Wand2 } from 'lucide-react';
+import { Images, RefreshCw, Wand2 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 
 import { t } from '../../i18n.ts';
@@ -42,7 +42,6 @@ export function NewWorkPane({ wb }: { wb: Workbench }) {
     <Flexbox data-testid="new-work-pane" gap={8}>
       {/* a usable account gets the cards directly; otherwise the gate explains why they are not there */}
       {wb.user && wb.ready && !wb.readOnly ? cards : <Gate wb={wb}>{cards}</Gate>}
-      <StartCard hint={t('sw.byLocalHint')} icon={ImagePlus} id="local" onClick={fire('studio:local')} title={t('upload')} />
       <StartCard disabled={!hasModel} hint={t('sw.byResplitHint')} icon={RefreshCw} id="resplit" onClick={fire('studio:resplit')} title={t('resplitCurrent')} />
       <StartCard hint={t('sw.byLayeredHint')} icon={Images} id="layered" onClick={fire('studio:layered')} title={t('importLayered')} />
     </Flexbox>
