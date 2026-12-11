@@ -50,7 +50,7 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   return (
     <>
       <PanelBlock align={'center'} gap={8} horizontal padding={12}>
-        {thumb ? <Avatar avatar={thumb} data-testid="brand-avatar" shape={'circle'} size={28} /> : <LobeHub.Color size={22} />}
+        {thumb ? <Avatar avatar={thumb} data-testid="brand-avatar" shape={'circle'} size={28} style={{ aspectRatio: '1 / 1', flex: 'none', minWidth: 28 }} /> : <LobeHub.Color size={22} />}
         <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
         {actions}
       </PanelBlock>
@@ -104,7 +104,7 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
   };
 
   const avatar = (name: string, thumb: string | undefined, size: number) => thumb
-    ? <Avatar avatar={thumb} shape={'circle'} size={size} title={name} />
+    ? <Avatar avatar={thumb} shape={'circle'} size={size} style={{ aspectRatio: '1 / 1', flex: 'none', minWidth: size }} title={name} />
     : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: '50%', display: 'inline-flex', flex: 'none', fontSize: size / 2, fontWeight: 600, height: size, justifyContent: 'center', width: size }}>{name.slice(0, 1).toUpperCase()}</span>;
 
   const row = (o: { label: string; tag?: string; thumb?: string; value: string }, own = false, locked = false) => (
