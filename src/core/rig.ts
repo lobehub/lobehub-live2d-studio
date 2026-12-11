@@ -58,6 +58,7 @@ const SWAY: SwayRule[] = [
   { re: /^back_hair_low$/i, physics: 'hair_back_low', name: 'Back hair (tips)', gain: 'ParamPhysicsGain', stiffness: 30, damping: 2.8, inertia: 24, idle: 1.1, weightPower: 1.0, manual: '' },
   { re: /^twintail_l_low$/i, physics: 'tail_l_low', name: 'Twintail L (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
   { re: /^twintail_r_low$/i, physics: 'tail_r_low', name: 'Twintail R (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
+  { re: /^tail$/i, physics: 'body_tail', name: 'Tail', gain: 'ParamSkirtSway', stiffness: 28, damping: 2.4, inertia: 26, idle: 1.3, weightPower: 1.0, manual: '' },
   { re: /^ahoge$/i, physics: 'ahoge', name: 'Ahoge', gain: 'ParamPhysicsGain', stiffness: 120, damping: 5, inertia: 22, idle: 0.9, weightPower: 1.0, manual: '' },
   { re: /^skirt/i, physics: 'skirt', name: 'Skirt', gain: 'ParamSkirtSway', stiffness: 60, damping: 4, inertia: 7, idle: 0.25, weightPower: 1.0, manual: '' },
   { re: /^(hip_pouch_ribbon_[lr]|ribbon_[lr]|ribbon_bow|strap_[lr])$/i, physics: 'ribbon', name: 'Ribbon / pouch', gain: 'ParamSkirtSway', stiffness: 55, damping: 3, inertia: 12, idle: 0.5, weightPower: 1.2, manual: '' },
