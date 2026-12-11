@@ -19,13 +19,15 @@ export function depthOf(id: string): number {
   if (k.startsWith('brow_')) return 1.0;
   if (k.startsWith('mouth')) return 0.9;
   if (k === 'ahoge') return 1.0;
+  if (k === 'headwear') return 1.25;
+  if (k === 'hair_ornament') return 1.15;
   if (k.startsWith('hair_side')) return 1.1;
   if (k.startsWith('hair_tip')) return 0.6;
   if (k === 'front_hair' || k === 'hair_bangs') return 1.2;
   return 0;
 }
 
-const HEAD_RE = /^(back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|blush|nose|eye_|brow_|mouth)/i;
+const HEAD_RE = /^(headwear|back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|blush|nose|eye_|brow_|mouth)/i;
 export const HEAD_PARTS: PartId[] = ['back_hair', 'twintail_l', 'twintail_r', 'face', 'eye_l', 'eye_r', 'mouth', 'front_hair'];
 
 export function isHeadPart(id: AnyPartId): boolean {
@@ -59,6 +61,8 @@ const SWAY: SwayRule[] = [
   { re: /^twintail_l_low$/i, physics: 'tail_l_low', name: 'Twintail L (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
   { re: /^twintail_r_low$/i, physics: 'tail_r_low', name: 'Twintail R (tip)', gain: 'ParamTwintailSway', stiffness: 22, damping: 2.0, inertia: 32, idle: 1.5, weightPower: 1.0, manual: '' },
   { re: /^tail$/i, physics: 'body_tail', name: 'Tail', gain: 'ParamSkirtSway', stiffness: 28, damping: 2.4, inertia: 26, idle: 1.3, weightPower: 1.0, manual: '' },
+  { re: /^hair_ornament$/i, physics: 'hair_ornament', name: 'Hair ornaments', gain: 'ParamTwintailSway', stiffness: 30, damping: 2.3, inertia: 26, idle: 1.3, weightPower: 1.0, manual: '' },
+  { re: /^waist_ornament$/i, physics: 'waist_ornament', name: 'Waist ornaments', gain: 'ParamSkirtSway', stiffness: 40, damping: 2.8, inertia: 14, idle: 0.7, weightPower: 1.1, manual: '' },
   { re: /^ahoge$/i, physics: 'ahoge', name: 'Ahoge', gain: 'ParamPhysicsGain', stiffness: 120, damping: 5, inertia: 22, idle: 0.9, weightPower: 1.0, manual: '' },
   { re: /^skirt/i, physics: 'skirt', name: 'Skirt', gain: 'ParamSkirtSway', stiffness: 60, damping: 4, inertia: 7, idle: 0.25, weightPower: 1.0, manual: '' },
   { re: /^(hip_pouch_ribbon_[lr]|ribbon_[lr]|ribbon_bow|strap_[lr])$/i, physics: 'ribbon', name: 'Ribbon / pouch', gain: 'ParamSkirtSway', stiffness: 55, damping: 3, inertia: 12, idle: 0.5, weightPower: 1.2, manual: '' },
@@ -250,6 +254,8 @@ export function buildRig(parts: Part[], layout: Layout, canvas: { width: number;
       add(id, { id: `brow_${id}`, type: 'brow', y: 'ParamBrowY', angle: 'ParamBrowAngle', sign: cxp < layout.axisX ? 1 : -1 });
     } else if (/^cat_ear_[lr]$/i.test(id)) {
       add(id, { id: `ear_${id}`, type: 'catEar', physics: 'cat_ear', sign: p.x + p.image.width / 2 > layout.axisX ? 1 : -1 });
+    } else if (/^leg_[lr]$/i.test(id)) {
+      add(id, { id: `leg_${id}`, type: 'legSwing', param: `ParamLeg${id.slice(-1).toUpperCase()}`, sign: p.x + p.image.width / 2 > layout.axisX ? -1 : 1 });
     } else if (/^arm_[lr]$/i.test(id)) {
       // the arm on the right of the image is the model's left arm and swings the opposite way
       add(id, { id: `arm_${id}`, type: 'armSwing', param: `ParamArm${id.slice(-1).toUpperCase()}`, sign: p.x + p.image.width / 2 > layout.axisX ? -1 : 1, physics: 'arm' });

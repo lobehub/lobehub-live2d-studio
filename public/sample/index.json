@@ -34,6 +34,34 @@
       "nameZh": "青花折扇",
       "base": "blue-fan/",
       "thumb": "blue-fan/thumb.png"
+    },
+    {
+      "id": "moon-pianist-ultra",
+      "name": "Moon Pianist · Ultra",
+      "nameZh": "月夜钢琴师 · 超高精",
+      "base": "moon-pianist-ultra/",
+      "thumb": "moon-pianist/thumb.png"
+    },
+    {
+      "id": "field-reporter-ultra",
+      "name": "Field Reporter · Ultra",
+      "nameZh": "录音小记者 · 超高精",
+      "base": "field-reporter-ultra/",
+      "thumb": "field-reporter/thumb.png"
+    },
+    {
+      "id": "sleepy-fox-ultra",
+      "name": "Sleepy Fox · Ultra",
+      "nameZh": "晚安狐狸 · 超高精",
+      "base": "sleepy-fox-ultra/",
+      "thumb": "sleepy-fox/thumb.png"
+    },
+    {
+      "id": "blue-fan-ultra",
+      "name": "Blue Fan · Ultra",
+      "nameZh": "青花折扇 · 超高精",
+      "base": "blue-fan-ultra/",
+      "thumb": "blue-fan/thumb.png"
     }
   ]
 }

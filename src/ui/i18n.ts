@@ -947,6 +947,8 @@ const LABELS: Record<string, { zh: string; ja: string; en: string }> = {
   ParamEyeStarry: { zh: '星星眼', ja: 'キラキラ目', en: 'Starry eyes' },
   ParamBrowAngle: { zh: '眉 倾角', ja: '眉 角度', en: 'Brow angle' },
   ParamArmL: { zh: '左臂摆动', ja: '左腕 揺れ', en: 'Arm L' },
+  ParamLegL: { zh: '左腿摆动', ja: '左脚 揺れ', en: 'Leg L' },
+  ParamLegR: { zh: '右腿摆动', ja: '右脚 揺れ', en: 'Leg R' },
   ParamArmR: { zh: '右臂摆动', ja: '右腕 揺れ', en: 'Arm R' },
   ParamSkirtSway: { zh: '裙摆·飘带摇摆', ja: 'スカート・リボン揺れ', en: 'Skirt / ribbon sway' },
   ParamEyeLSmile: { zh: '左眼 微笑', ja: '左目 笑顔', en: 'Eye L smile' },

@@ -114,6 +114,12 @@ function applyDeformer(ctx: FrameCtx, d: Deformer, part: RigPart, x: number, y: 
       rot(x, py + (y - py) * (1 + bounce * 0.055), px, py, rad / DEG, out);
       return;
     }
+    case 'legSwing': {
+      // about the hip: the leg slider, a little weight shift with the body lean, and a kick out when the body hops
+      const rad = d.sign * ((v[d.param] ?? 0) * 0.2 + (v._jump ?? 0) * 0.07) + 0.12 * (v.ParamBodyAngleZ ?? 0) * DEG;
+      rot(x, y, part.anchor.x, part.anchor.y, rad / DEG, out);
+      return;
+    }
     case 'armSwing': {
       // about the shoulder: the arm slider, breathing, body lean and a little inertia
       const rad = d.sign * ((v[d.param] ?? 0) * 0.25 + ((v.ParamBreath ?? 0) - 0.5) * 0.048) + 0.25 * (v.ParamBodyAngleZ ?? 0) * DEG + (ctx.phys[d.physics] ?? 0) * 0.012 * d.sign;

@@ -17,3 +17,13 @@ describe('built-in sample packs', () => {
     });
   }
 });
+
+describe('ultra sample packs', () => {
+  for (const s of index.samples.filter((x) => x.id.endsWith('-ultra'))) {
+    it(`${s.id}: skirt, legs, headwear and the redrawn body are separate layers`, () => {
+      const m = JSON.parse(readFileSync(join(root, s.base, 'manifest.json'), 'utf8')) as { parts: { id: string }[] };
+      const ids = new Set(m.parts.map((p) => p.id));
+      for (const id of ['skirt', 'leg_l', 'leg_r', 'headwear', 'body', 'front_hair']) expect(ids.has(id), id).toBe(true);
+    });
+  }
+});

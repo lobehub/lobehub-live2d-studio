@@ -21,6 +21,8 @@ export const PARAMS: ParamDef[] = [
   { id: 'ParamBodyAngleZ', name: 'Body Z (twist)', group: 'body', min: -10, max: 10, default: 0, step: 0.1, unit: '°' },
   { id: 'ParamArmL', name: 'Arm L', group: 'body', min: -1, max: 1, default: 0, step: 0.01 },
   { id: 'ParamArmR', name: 'Arm R', group: 'body', min: -1, max: 1, default: 0, step: 0.01 },
+  { id: 'ParamLegL', name: 'Leg L', group: 'body', min: -1, max: 1, default: 0, step: 0.01 },
+  { id: 'ParamLegR', name: 'Leg R', group: 'body', min: -1, max: 1, default: 0, step: 0.01 },
   { id: 'ParamSkirtSway', name: 'Skirt / ribbon sway strength', group: 'physics', min: 0, max: 2, default: 0.5, step: 0.01 },
   { id: 'ParamCatEarGlow', name: 'Cat ear LED glow', group: 'body', min: 0, max: 1.5, default: 0.9, step: 0.01 },
   { id: 'ParamCatEarBounce', name: 'Cat ear bounce', group: 'body', min: -1.5, max: 1.5, default: 0, step: 0.01 },

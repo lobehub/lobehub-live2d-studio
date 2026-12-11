@@ -24,13 +24,14 @@ const require = createRequire(import.meta.url);
 const { chromium } = require(process.env.PLAYWRIGHT_CORE ?? '/home/ubuntu/develop/lobe-pet/node_modules/playwright-core');
 const here = new URL('.', import.meta.url).pathname;
 const repo = resolve(here, '../..');
-mkdirSync(join(work, 'layers'), { recursive: true });
+const LAYERS_DIR = cfg.layersDir ?? 'layers';
+mkdirSync(join(work, LAYERS_DIR), { recursive: true });
 const out = join(repo, 'public/sample', sampleId);
 mkdirSync(out, { recursive: true });
 
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM, args: ['--no-sandbox'] });
 const page = await browser.newPage();
-page.on('pageerror', (e) => console.log('pageerror', e.message));
+page.on('crash', () => console.log('PAGE CRASH')); page.on('console', (m) => m.type() === 'error' && console.log('console', m.text().slice(0, 200))); page.on('pageerror', (e) => console.log('pageerror', e.message));
 await page.goto(`${process.env.STUDIO_URL ?? 'http://localhost:5174'}/scripts/pack/harness.html`);
 await page.waitForFunction(() => window.ready === true, null, { timeout: 60000 });
 
@@ -47,7 +48,7 @@ if (flags.includes('--refs')) {
   await browser.close();
   process.exit(0);
 }
-const plan = await page.evaluate(([a, b]) => window.plan(a, b), [full, close]);
+const plan = await page.evaluate(([a, b, c]) => window.plan(a, b, c), [full, close, cfg.ultra ?? []]);
 const extra = cfg.extra ?? {}; // { id: { prompt, ref, aspect, resolution } } characters with parts the standard set does not cover
 Object.assign(plan, extra);
 const ids = Object.keys(plan);
@@ -55,12 +56,12 @@ const ids = Object.keys(plan);
 if (draw) {
   const urls = {};
   for (const id of ids) urls[plan[id].ref] ??= upload(plan[id].ref);
-  const pending = ids.filter((id) => !existsSync(join(work, 'layers', `${id}.png`)));
+  const pending = ids.filter((id) => !existsSync(join(work, LAYERS_DIR, `${id}.png`)));
   console.log(`drawing ${pending.length} of ${ids.length} layers`);
   const gen = join(repo, 'scripts/nanobanana/generate.py');
   let broke = false;
   const run = (id) => new Promise((ok) => {
-    const target = join(work, 'layers', `${id}.png`);
+    const target = join(work, LAYERS_DIR, `${id}.png`);
     const attempt = (n) => {
       if (broke) return ok();
       const p = spawn('python3', [gen, target, plan[id].prompt, urls[plan[id].ref], `aspectRatio=${plan[id].aspect}`, `resolution=${plan[id].resolution}`], { env: process.env });
@@ -81,11 +82,16 @@ if (draw) {
   await Promise.all(Array.from({ length: 6 }, async () => { for (let id; (id = queue.shift()); ) await run(id); }));
 }
 
-const files = {};
-for (const id of ids) { const f = join(work, 'layers', `${id}.png`); if (existsSync(f)) files[id] = readFileSync(f).toString('base64'); }
-const missing = ids.filter((id) => !files[id]);
+// layers go to the page one by one: a single message with every picture can exceed what the browser accepts
+const missing = [];
+await page.evaluate(() => { window.__files = {}; });
+for (const id of ids) {
+  const f = join(work, LAYERS_DIR, `${id}.png`);
+  if (!existsSync(f)) { missing.push(id); continue; }
+  await page.evaluate(([k, v]) => { window.__files[k] = v; }, [id, readFileSync(f).toString('base64')]);
+}
 if (missing.length) console.log('missing layers:', missing.join(', '));
-const res = await page.evaluate(([n, i, f]) => window.assemble(n, i, f), [cfg.name ?? sampleId, ids, files]);
+const res = await page.evaluate(([n, i]) => window.assemble(n, i, window.__files), [cfg.name ?? sampleId, ids]);
 for (const e of res.entries) writeFileSync(join(out, e.name), Buffer.from(e.b64, 'base64'));
 writeFileSync(join(out, 'manifest.json'), JSON.stringify(res.manifest, null, 2));
 console.log('warnings', JSON.stringify(res.warnings), 'parts', res.manifest.parts.length);

@@ -177,6 +177,9 @@ export class Controller {
     // arms: a slow idle sway, and they follow the head a little
     v.ParamArmL += Math.sin(this.time * 1.15) * 0.14 - this.follow.x * 0.14 + this.follow.y * 0.08;
     v.ParamArmR += Math.sin(this.time * 1.15 + 0.6) * 0.14 + this.follow.x * 0.14 + this.follow.y * 0.08;
+    // legs: a faint weight shift
+    v.ParamLegL += Math.sin(this.time * 0.9) * 0.06;
+    v.ParamLegR += Math.sin(this.time * 0.9 + 2.2) * 0.06;
     v.ParamEyeBallY += this.gaze.y;
     v.ParamBodyAngleX += this.follow.x * 2;
     v.ParamEyeLOpen *= blink;

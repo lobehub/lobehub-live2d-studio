@@ -1,0 +1,482 @@
+{
+  "canvas": {
+    "height": 2496,
+    "width": 1664
+  },
+  "format": "lobehub-live2d-studio/parts@1",
+  "name": "Moon Pianist (Ultra)",
+  "layout": {
+    "bounds": {
+      "h": 2233.2952380952383,
+      "w": 1394.5904761904762,
+      "x": 117.02857142857144,
+      "y": 102.4
+    },
+    "axisX": 840.0000000000001,
+    "face": {
+      "h": 455.00000000000006,
+      "w": 575,
+      "x": 555,
+      "y": 640.0000000000001
+    },
+    "eyeL": {
+      "h": 175.00000000000003,
+      "w": 225.00000000000003,
+      "x": 550,
+      "y": 835.0000000000001
+    },
+    "eyeR": {
+      "h": 175.00000000000003,
+      "w": 210.00000000000003,
+      "x": 915.0000000000001,
+      "y": 835.0000000000001
+    },
+    "mouth": {
+      "h": 40.00000000000001,
+      "w": 100.00000000000001,
+      "x": 790.0000000000001,
+      "y": 1015.0000000000001
+    },
+    "neckY": 1095
+  },
+  "parts": [
+    {
+      "file": "back_hair.png",
+      "group": "hair",
+      "id": "back_hair",
+      "name": "Back Hair",
+      "nameZh": "\u540e\u53d1",
+      "x": 120,
+      "y": 102,
+      "z": 1
+    },
+    {
+      "file": "front_hair.png",
+      "group": "hair",
+      "id": "front_hair",
+      "name": "Front Hair",
+      "nameZh": "\u524d\u53d1",
+      "x": 287,
+      "y": 322,
+      "z": 11
+    },
+    {
+      "file": "hair_side_l.png",
+      "group": "hair",
+      "id": "hair_side_l",
+      "name": "Left Side Hair",
+      "nameZh": "\u5de6\u4fa7\u53d1",
+      "x": 349,
+      "y": 349,
+      "z": 10.5
+    },
+    {
+      "file": "hair_side_r.png",
+      "group": "hair",
+      "id": "hair_side_r",
+      "name": "Right Side Hair",
+      "nameZh": "\u53f3\u4fa7\u53d1",
+      "x": 828,
+      "y": 347,
+      "z": 10.5
+    },
+    {
+      "file": "hair_tip_l.png",
+      "group": "hair",
+      "id": "hair_tip_l",
+      "name": "Left Hair Tips",
+      "nameZh": "\u5de6\u53d1\u68a2",
+      "x": 120,
+      "y": 922,
+      "z": 5
+    },
+    {
+      "file": "hair_tip_r.png",
+      "group": "hair",
+      "id": "hair_tip_r",
+      "name": "Right Hair Tips",
+      "nameZh": "\u53f3\u53d1\u68a2",
+      "x": 879,
+      "y": 967,
+      "z": 5
+    },
+    {
+      "file": "body.png",
+      "group": "body",
+      "id": "body",
+      "name": "Body & Legs",
+      "nameZh": "\u8eab\u4f53\u4e0e\u53cc\u817f",
+      "x": 529,
+      "y": 1108,
+      "z": 3
+    },
+    {
+      "file": "arm_l.png",
+      "group": "body",
+      "id": "arm_l",
+      "name": "Left Arm",
+      "nameZh": "\u5de6\u81c2",
+      "x": 424,
+      "y": 1161,
+      "z": 4.5,
+      "pivot": [
+        699.0799999999999,
+        1200.36
+      ]
+    },
+    {
+      "file": "arm_r.png",
+      "group": "body",
+      "id": "arm_r",
+      "name": "Right Arm",
+      "nameZh": "\u53f3\u81c2",
+      "x": 936,
+      "y": 1158,
+      "z": 4.5,
+      "pivot": [
+        960.16,
+        1197.68
+      ]
+    },
+    {
+      "file": "skirt.png",
+      "group": "body",
+      "id": "skirt",
+      "name": "Skirt",
+      "nameZh": "\u88d9\u5b50",
+      "x": 198,
+      "y": 1350,
+      "z": 4
+    },
+    {
+      "file": "leg_l.png",
+      "group": "body",
+      "id": "leg_l",
+      "name": "Left Leg",
+      "nameZh": "\u5de6\u817f",
+      "x": 627,
+      "y": 1524,
+      "z": 2.8
+    },
+    {
+      "file": "leg_r.png",
+      "group": "body",
+      "id": "leg_r",
+      "name": "Right Leg",
+      "nameZh": "\u53f3\u817f",
+      "x": 835,
+      "y": 1448,
+      "z": 2.8
+    },
+    {
+      "file": "headwear.png",
+      "group": "hair",
+      "id": "headwear",
+      "name": "Headwear",
+      "nameZh": "\u5934\u9970",
+      "x": 379,
+      "y": 232,
+      "z": 12
+    },
+    {
+      "file": "hair_ornament.png",
+      "group": "hair",
+      "id": "hair_ornament",
+      "name": "Hair Ornaments",
+      "nameZh": "\u53d1\u9970\u6302\u4ef6",
+      "x": 439,
+      "y": 434,
+      "z": 11.5
+    },
+    {
+      "file": "chest_bow.png",
+      "group": "body",
+      "id": "chest_bow",
+      "name": "Neck Bow",
+      "nameZh": "\u80f8\u524d\u8774\u8776\u7ed3",
+      "x": 766,
+      "y": 1134,
+      "z": 5
+    },
+    {
+      "file": "waist_ornament.png",
+      "group": "body",
+      "id": "waist_ornament",
+      "name": "Waist Ornaments",
+      "nameZh": "\u8170\u95f4\u6302\u9970",
+      "x": 876,
+      "y": 1386,
+      "z": 4.8
+    },
+    {
+      "file": "ahoge.png",
+      "group": "hair",
+      "id": "ahoge",
+      "name": "Ahoge",
+      "nameZh": "\u5446\u6bdb",
+      "x": 445,
+      "y": 102,
+      "z": 11.2
+    },
+    {
+      "file": "face.png",
+      "group": "head",
+      "id": "face",
+      "name": "Face Base",
+      "nameZh": "\u8138\u5e95",
+      "x": 507,
+      "y": 503,
+      "z": 7
+    },
+    {
+      "file": "brow_l.png",
+      "group": "face",
+      "id": "brow_l",
+      "name": "Left Brow",
+      "nameZh": "\u5de6\u7709",
+      "x": 607,
+      "y": 733,
+      "z": 9.6
+    },
+    {
+      "file": "brow_r.png",
+      "group": "face",
+      "id": "brow_r",
+      "name": "Right Brow",
+      "nameZh": "\u53f3\u7709",
+      "x": 921,
+      "y": 730,
+      "z": 9.6
+    },
+    {
+      "file": "nose_shadow.png",
+      "group": "face",
+      "id": "nose_shadow",
+      "name": "Nose Shadow",
+      "nameZh": "\u9f3b\u5f71",
+      "x": 823,
+      "y": 960,
+      "z": 7.6
+    },
+    {
+      "file": "blush.png",
+      "group": "face",
+      "id": "blush",
+      "name": "Blush",
+      "nameZh": "\u816e\u7ea2",
+      "x": 591,
+      "y": 972,
+      "z": 7.5
+    },
+    {
+      "file": "mouth_cavity.png",
+      "group": "face",
+      "id": "mouth_cavity",
+      "name": "Mouth Cavity",
+      "nameZh": "\u53e3\u8154",
+      "x": 781,
+      "y": 1002,
+      "z": 8.8
+    },
+    {
+      "file": "mouth_lip.png",
+      "group": "face",
+      "id": "mouth_lip",
+      "name": "Lips",
+      "nameZh": "\u5634\u5507",
+      "x": 808,
+      "y": 1030,
+      "z": 9.4
+    },
+    {
+      "file": "eye_l_sclera.png",
+      "group": "face",
+      "id": "eye_l_sclera",
+      "name": "L eye sclera",
+      "nameZh": "\u5de6\u773c \u773c\u767d",
+      "x": 594,
+      "y": 853,
+      "z": 9
+    },
+    {
+      "file": "eye_r_sclera.png",
+      "group": "face",
+      "id": "eye_r_sclera",
+      "name": "R eye sclera",
+      "nameZh": "\u53f3\u773c \u773c\u767d",
+      "x": 920,
+      "y": 851,
+      "z": 9
+    },
+    {
+      "file": "eye_l_iris.png",
+      "group": "face",
+      "id": "eye_l_iris",
+      "name": "L eye iris",
+      "nameZh": "\u5de6\u773c \u8679\u819c",
+      "x": 633,
+      "y": 855,
+      "z": 9.1
+    },
+    {
+      "file": "eye_r_iris.png",
+      "group": "face",
+      "id": "eye_r_iris",
+      "name": "R eye iris",
+      "nameZh": "\u53f3\u773c \u8679\u819c",
+      "x": 927,
+      "y": 852,
+      "z": 9.1
+    },
+    {
+      "file": "eye_l_highlight.png",
+      "group": "face",
+      "id": "eye_l_highlight",
+      "name": "L eye highlight",
+      "nameZh": "\u5de6\u773c \u9ad8\u5149",
+      "x": 650,
+      "y": 873,
+      "z": 9.2
+    },
+    {
+      "file": "eye_r_highlight.png",
+      "group": "face",
+      "id": "eye_r_highlight",
+      "name": "R eye highlight",
+      "nameZh": "\u53f3\u773c \u9ad8\u5149",
+      "x": 944,
+      "y": 872,
+      "z": 9.2
+    },
+    {
+      "file": "eye_l_lashes.png",
+      "group": "face",
+      "id": "eye_l_lashes",
+      "name": "L eye lashes",
+      "nameZh": "\u5de6\u773c \u776b\u6bdb",
+      "x": 548,
+      "y": 827,
+      "z": 9.3
+    },
+    {
+      "file": "eye_r_lashes.png",
+      "group": "face",
+      "id": "eye_r_lashes",
+      "name": "R eye lashes",
+      "nameZh": "\u53f3\u773c \u776b\u6bdb",
+      "x": 914,
+      "y": 824,
+      "z": 9.3
+    },
+    {
+      "file": "eye_l_closed.png",
+      "group": "face",
+      "id": "eye_l_closed",
+      "name": "L eye closed",
+      "nameZh": "\u5de6\u773c \u95ed\u773c",
+      "x": 557,
+      "y": 909,
+      "z": 10
+    },
+    {
+      "file": "eye_r_closed.png",
+      "group": "face",
+      "id": "eye_r_closed",
+      "name": "R eye closed",
+      "nameZh": "\u53f3\u773c \u95ed\u773c",
+      "x": 913,
+      "y": 909,
+      "z": 10
+    },
+    {
+      "file": "eye_l_smile.png",
+      "group": "face",
+      "id": "eye_l_smile",
+      "name": "L eye smile",
+      "nameZh": "\u5de6\u773c \u7b11\u773c",
+      "x": 557,
+      "y": 872,
+      "z": 10
+    },
+    {
+      "file": "eye_r_smile.png",
+      "group": "face",
+      "id": "eye_r_smile",
+      "name": "R eye smile",
+      "nameZh": "\u53f3\u773c \u7b11\u773c",
+      "x": 912,
+      "y": 872,
+      "z": 10
+    },
+    {
+      "file": "eye_l_starry.png",
+      "group": "face",
+      "id": "eye_l_starry",
+      "name": "L eye starry",
+      "nameZh": "\u5de6\u773c \u661f\u661f\u773c",
+      "x": 548,
+      "y": 827,
+      "z": 10
+    },
+    {
+      "file": "eye_r_starry.png",
+      "group": "face",
+      "id": "eye_r_starry",
+      "name": "R eye starry",
+      "nameZh": "\u53f3\u773c \u661f\u661f\u773c",
+      "x": 914,
+      "y": 824,
+      "z": 10
+    },
+    {
+      "file": "mouth_open.png",
+      "group": "face",
+      "id": "mouth_open",
+      "name": "mouth_open",
+      "nameZh": "\u5634 \u5f20\u5f00",
+      "x": 794,
+      "y": 1007,
+      "z": 10
+    },
+    {
+      "file": "mouth_a.png",
+      "group": "face",
+      "id": "mouth_a",
+      "name": "mouth_a",
+      "nameZh": "\u5634 \u554a",
+      "x": 769,
+      "y": 986,
+      "z": 10
+    },
+    {
+      "file": "mouth_i.png",
+      "group": "face",
+      "id": "mouth_i",
+      "name": "mouth_i",
+      "nameZh": "\u5634 \u54bf",
+      "x": 775,
+      "y": 1018,
+      "z": 10
+    },
+    {
+      "file": "mouth_o.png",
+      "group": "face",
+      "id": "mouth_o",
+      "name": "mouth_o",
+      "nameZh": "\u5634 \u54e6",
+      "x": 812,
+      "y": 1008,
+      "z": 10
+    },
+    {
+      "file": "mouth_smile.png",
+      "group": "face",
+      "id": "mouth_smile",
+      "name": "mouth_smile",
+      "nameZh": "\u5634 \u5fae\u7b11",
+      "x": 808,
+      "y": 1030,
+      "z": 10
+    }
+  ]
+}

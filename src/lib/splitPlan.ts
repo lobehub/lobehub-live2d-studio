@@ -39,6 +39,16 @@ export const LAYERS = {
     'the back hair only: all of the hair mass behind the head and body, including any twin tails or long strands falling behind, WITHOUT the front bangs; where the face and neck were, draw the hair mass as a solid shape. No face, no skin, no clothes.',
   body: 'the body and clothes below the head only, WITHOUT the arms and sleeves: collar, upper body, any bow or tie, belt, skirt or trousers, neck, legs, stockings and shoes. No head, no hair, no hat, no arms or sleeves; paint naturally and completely what the sleeves and hair covered.',
   tail: 'only the animal tail (for example a fox or cat tail) hanging behind the body, complete from its root to its tip, with its fur and colours. Complete the root and the part the body, skirt or hair covered. No body, no hair, no clothes, no legs.',
+  skirt: 'only the skirt or the lower part of the dress that hangs from the waist, with all its layers, frills, hem and any cloth trails; complete the part that the legs, hands and body covered. No legs, no socks, no shoes, no upper body, no bow or hanging charm at the waist.',
+  leg_l: 'only the leg on the LEFT side of the image, from the top of the thigh to the foot: skin, sock or stocking and the shoe, complete as one piece; paint the upper thigh that the skirt covered. No skirt, no other leg, no body.',
+  leg_r: 'only the leg on the RIGHT side of the image, from the top of the thigh to the foot: skin, sock or stocking and the shoe, complete as one piece; paint the upper thigh that the skirt covered. No skirt, no other leg, no body.',
+  headwear: 'only the headwear: the hat, cap, headband, hair frill, mask or headdress worn on top of the head, with any bow or badge attached to it; complete the part hidden behind the hair. No hair, no face, no hanging charms.',
+  hair_ornament: 'only the ornaments that hang from the hair and ears: hair clips with their dangling charms, ribbons and tails, bells, tassels and earrings. Complete each one as a whole object. No hair, no hat, no face, no clothes.',
+  chest_bow: 'only the bow, tie, brooch or necklace at the neck and collar. Complete the part hidden behind it. No clothes, no skin, no hair.',
+  waist_ornament: 'only the things that hang at the waist and hips: bows, tags, tassels, pouches, bags, recorders, charms and their cords. Complete each one as a whole object. No clothes, no skin, no arms.',
+  ahoge: 'only the single stray hair strand (ahoge antenna) sticking up from the top of the head, complete from root to tip. Nothing else.',
+  cat_ear_l: 'only the animal ear on the LEFT side of the image (fox or cat ear), complete from its base to its tip, with its inner fur. Nothing else.',
+  cat_ear_r: 'only the animal ear on the RIGHT side of the image (fox or cat ear), complete from its base to its tip, with its inner fur. Nothing else.',
   hair_side_l: HAIR_SIDE_PROMPT('LEFT'),
   hair_side_r: HAIR_SIDE_PROMPT('RIGHT'),
   hair_tip_l: HAIR_TIP_PROMPT('LEFT'),
@@ -159,7 +169,35 @@ export const HAIR_BLOCKS: HairBlock[] = [
   { chain: 'hair_tip_l', completion: 'complete the part under the body, arm and other hair, with a clean root edge', id: 'hair_tip_l', name: 'Left hair tips', prompt: LAYERS.hair_tip_l },
   { chain: 'hair_tip_r', completion: 'complete the part under the body, arm and other hair, with a clean root edge', id: 'hair_tip_r', name: 'Right hair tips', prompt: LAYERS.hair_tip_r },
 ];
+const HAIR_BLOCK_FRONT = HAIR_BLOCKS.find((b) => b.id === 'front_hair')!.prompt;
 export const HAIR_LAYER_IDS: LayerId[] = HAIR_BLOCKS.map((b) => b.id);
+
+/**
+ * The ultra tier splits everything that can move on its own. `ULTRA_DEFAULT` are the parts almost every outfit has; a picture adds
+ * what it has (`ahoge`, `cat_ear_l/r`, `tail`) and leaves out what it lacks. The body and the front hair are then redrawn WITHOUT
+ * whatever was cut out, or the cut-out part would sit twice (once in its own layer, once in the body) and ghost when it moves.
+ */
+export const ULTRA_DEFAULT: LayerId[] = ['skirt', 'leg_l', 'leg_r', 'headwear', 'hair_ornament', 'chest_bow', 'waist_ornament'];
+const EXCLUDES: Partial<Record<LayerId, string>> = {
+  ahoge: 'the stray ahoge hair strand',
+  cat_ear_l: 'animal ears',
+  cat_ear_r: 'animal ears',
+  chest_bow: 'the bow, brooch or necklace at the neck',
+  hair_ornament: 'hair clips, dangling charms, bells, tassels and earrings',
+  headwear: 'any hat, cap, headband, mask or headdress',
+  leg_l: 'legs, socks and shoes',
+  leg_r: 'legs, socks and shoes',
+  skirt: 'the skirt',
+  tail: 'any tail',
+  waist_ornament: 'bows, tags, bags and charms hanging at the waist',
+};
+const unique = (a: string[]) => [...new Set(a)];
+/** The body without whatever the chosen layers take over; paints plainly what they covered. */
+export const ultraBodyPrompt = (chosen: LayerId[]): string =>
+  `the upper body and clothes only, WITHOUT the arms and sleeves: collar, chest, blouse or jacket body, belt, and the neck. No head, no hair, no hat, no arms or sleeves, ${unique(chosen.filter((c) => c !== 'front_hair').map((c) => EXCLUDES[c] ?? '').filter(Boolean)).join(', ')}, and nothing below the hips. Paint naturally and completely what the sleeves and the removed parts covered.`;
+/** The front hair without the ornaments, headwear, ears and ahoge that have their own layers. */
+export const ultraFrontHairPrompt = (chosen: LayerId[]): string =>
+  `${HAIR_BLOCK_FRONT} Do NOT draw ${unique(chosen.map((c) => (['headwear', 'hair_ornament', 'ahoge', 'cat_ear_l', 'cat_ear_r'].includes(c) ? (EXCLUDES[c] ?? '') : '')).filter(Boolean)).join(', ')}; paint the hair plainly where they were.`;
 
 export interface Tier {
   /** false while a tier is not built */

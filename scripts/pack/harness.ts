@@ -4,7 +4,7 @@
  */
 import { assembleSplit, prepareSplit, type SplitCtx } from '../../src/ui/nbSplit.ts';
 import { rawToPngBytes } from '../../src/ui/imageio.ts';
-import { CLOSEUPS, HAIR_BLOCKS, LAYER_PREFIX, LAYERS, layerResolution } from '../../src/lib/splitPlan.ts';
+import { CLOSEUPS, HAIR_BLOCKS, LAYER_PREFIX, LAYERS, layerResolution, type LayerId, ultraBodyPrompt, ultraFrontHairPrompt } from '../../src/lib/splitPlan.ts';
 
 const b64 = (b: Uint8Array) => { let s = ''; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode(...b.subarray(i, i + 0x8000)); return btoa(s); };
 const unb64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -21,8 +21,13 @@ w.prep = async (src: string, layout?: Record<string, unknown> | null) => {
 };
 
 /** every layer's full prompt, reference ('full' or a crop), aspect ratio and resolution */
-w.plan = (full: string[], closeups: string[]) => {
+w.plan = (full: string[], closeups: string[], ultra: string[] = []) => {
   const hair = new Map(HAIR_BLOCKS.map((b) => [b.id as string, b.prompt]));
+  if (ultra.length) {
+    hair.set('body', ultraBodyPrompt(ultra as LayerId[]));
+    hair.set('front_hair', ultraFrontHairPrompt(ultra as LayerId[]));
+    for (const id of ultra) if (!full.includes(id)) full = [...full, id];
+  }
   const out: Record<string, unknown> = {};
   for (const id of full) out[id] = { prompt: LAYER_PREFIX + (hair.get(id) ?? LAYERS[id as keyof typeof LAYERS]), ref: 'full', aspect: ctx.ref.ratio, resolution: layerResolution(id) };
   for (const id of closeups) {
