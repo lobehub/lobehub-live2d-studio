@@ -1,10 +1,11 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Camera, Check, ChevronDown, Layers, Moon, RotateCcw, Save, Sun } from 'lucide-react';
+import { Camera, Check, ChevronDown, Layers, Moon, Store, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
 import { NameModal } from './NameModal.tsx';
+import { WorkshopModal } from './workshop/WorkshopModal.tsx';
 
 import type { ThemeMode } from '../themeMode.ts';
 
@@ -20,6 +21,7 @@ export function TopBar() {
   const s = useSnapshot();
   const account = useAccount();
   const [naming, setNaming] = useState(false);
+  const [workshop, setWorkshop] = useState(false);
   const canSave = !!s.model && !!account.user && !account.readOnly;
   const KEYS = ['follow', 'blink', 'breath', 'physics'] as const;
   const on = KEYS.filter((k) => s.toggles[k]).length;
@@ -61,6 +63,10 @@ export function TopBar() {
           <NameModal busy={!!s.saving} initial={s.model!.name} note onClose={() => setNaming(false)} onOk={(name, note) => { void studio.saveProject(name, note).then((ok) => ok && setNaming(false)); }} open={naming} title={t('proj.save')} />
         </>
       )}
+      <Button data-testid="workshop-open" icon={Store} onClick={() => setWorkshop(true)} shape={'round'} size={'small'} variant={'outline'}>
+        {t('ws.open')}
+      </Button>
+      <WorkshopModal onClose={() => setWorkshop(false)} open={workshop} />
       <Button data-testid="snapshot" disabled={!s.model} icon={Camera} onClick={() => void studio.takeSnapshot()} shape={'round'} size={'small'} variant={'outline'}>
         {t('snapshot')}
       </Button>

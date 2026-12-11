@@ -1,3 +1,4 @@
+import { workshopEn, workshopJa, workshopZh } from './workshopStrings.ts';
 import { DEFAULT_PROMPT, IDEA_PROMPTS } from './prompts.ts';
 export type Lang = 'zh' | 'ja' | 'en';
 
@@ -987,7 +988,7 @@ const PART_LABELS: Record<string, { zh: string; ja: string; en: string }> = {
   mouth_smile: { zh: '嘴 微笑', ja: '口 笑顔', en: 'Mouth smile' },
 };
 
-const dicts: Record<Lang, Dict> = { zh, ja, en };
+const dicts: Record<Lang, Dict> = { en: { ...en, ...workshopEn }, ja: { ...ja, ...workshopJa }, zh: { ...zh, ...workshopZh } };
 let lang: Lang = 'zh';
 
 export function getLang(): Lang {
