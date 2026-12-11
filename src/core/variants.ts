@@ -148,8 +148,9 @@ export function partAlpha(id: string, v: Values, vis: Visibility = visibility(v)
     case 'eyeSmile': return vis.smile[r.side];
     // sparkles only show on an open eye: a smiling or closed eye must not get a ghost of them on top
     case 'eyeStarry': return vis.starry * Math.max(0, 1 - vis.closed[r.side] * 1.2) * (1 - vis.smile[r.side]);
-    case 'eyeCrease': return Math.max(0.28, 1 - vis.closed[r.side] * 0.7) * (1 - vis.smile[r.side]);
-    case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side], vis.smile[r.side]));
+    case 'eyeCrease': return Math.max(0.28, 1 - vis.closed[r.side] * 0.7) * (1 - c01(vis.smile[r.side] * 1.6));
+    // the open eye is fully gone well before the smile reaches its preset strength (0.9), or its lashes/iris ghost beside the smile arc
+    case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side], c01(vis.smile[r.side] * 1.6)));
     case 'mouthBase': return vis.mouthBase;
     case 'mouthOpen': return vis.mouthOpen;
     case 'mouthCavity': return vis.cavity;

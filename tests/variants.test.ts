@@ -7,7 +7,7 @@ const vals = (o: Record<string, number>) => ({ ...defaultValues(), ...o });
 
 describe('rigs without expression layers keep their base eyes and mouth visible', () => {
   it('a blink or open mouth never fades a base layer that has no replacement', () => {
-    const has = new Set(['eye_l', 'eye_r', 'mouth']);
+    const has = new Set(['eye_l', 'eye_l_iris', 'eye_l_lashes', 'eye_l_crease', 'eye_r', 'mouth']);
     const v = vals({ ParamEyeLOpen: 0, ParamEyeROpen: 0, ParamMouthOpenY: 1, ParamMouthForm: 1, ParamEyeLSmile: 1 });
     const vis = visibility(v, has);
     expect(partAlpha('eye_l', v, vis)).toBe(1);
@@ -121,12 +121,19 @@ describe('wide-open "ah" and teeth "ee" mouths', () => {
 });
 
 describe('starry eyes never ghost over a smiling or closed eye', () => {
-  const has = new Set(['eye_l', 'eye_l_smile', 'eye_l_closed', 'eye_l_starry', 'eye_r', 'eye_r_smile', 'eye_r_closed', 'eye_r_starry']);
+  const has = new Set(['eye_l', 'eye_l_iris', 'eye_l_lashes', 'eye_l_crease', 'eye_l_smile', 'eye_l_closed', 'eye_l_starry', 'eye_r', 'eye_r_smile', 'eye_r_closed', 'eye_r_starry']);
   const a = (id: string, v: Record<string, number>) => partAlpha(id, vals(v), visibility(vals(v), has));
   it('the "happy" preset (smile 0.9 + starry 0.35) shows the smile eye with no star layer', () => {
     const happy = { ParamEyeLSmile: 0.9, ParamEyeRSmile: 0.9, ParamEyeStarry: 0.35 };
     expect(a('eye_l_starry', happy)).toBeLessThan(0.05);
     expect(a('eye_l_smile', happy)).toBeCloseTo(0.9);
+  });
+  it('the open eye layers are fully hidden under the happy smile, so nothing ghosts beside the arc', () => {
+    const happy = { ParamEyeLSmile: 0.9, ParamEyeRSmile: 0.9, ParamEyeStarry: 0.35 };
+    expect(a('eye_l', happy)).toBe(0);
+    expect(a('eye_l_iris', happy)).toBe(0);
+    expect(a('eye_l_lashes', happy)).toBe(0);
+    expect(a('eye_l_crease', happy)).toBe(0);
   });
   it('an open eye still gets the stars', () => {
     expect(a('eye_l_starry', { ParamEyeStarry: 0.35 })).toBeCloseTo(0.35);
