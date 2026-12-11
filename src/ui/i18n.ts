@@ -5,6 +5,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.createFromSample': '用这个示例创建作品',
   'sw.tagRec': '推荐',
   'sw.tagFree': '免费',
   'sw.byGenerate': 'AI 生成',
@@ -365,6 +366,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.createFromSample': 'このサンプルで作品を作成',
   'sw.tagRec': 'おすすめ',
   'sw.tagFree': '無料',
   'sw.byGenerate': 'AI 生成',
@@ -700,6 +702,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.createFromSample': 'Create a work from this sample',
   'sw.tagRec': 'Recommended',
   'sw.tagFree': 'Free',
   'sw.byGenerate': 'Generate with AI',

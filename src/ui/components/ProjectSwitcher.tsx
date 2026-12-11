@@ -53,9 +53,41 @@ function OptionCard({ active, badge, desc, icon: Icon, onClick, testId, title }:
 }
 
 /** The dialog behind “New work”: the three ways to start one. */
-function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; samples: SampleEntry[]; setView: (v: 'choose' | 'generate') => void; view: 'choose' | 'generate'; wb: Workbench }) {
+function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; samples: SampleEntry[]; setView: (v: 'choose' | 'generate' | 'sample') => void; view: 'choose' | 'generate' | 'sample'; wb: Workbench }) {
   const studio = useStudio();
-  const [picking, setPicking] = useState(false);
+  const [chosen, setChosen] = useState<string | null>(null);
+  const { lang } = useSnapshot();
+  if (view === 'sample') {
+    return (
+      <Modal footer={null} onCancel={onClose} open={open} title={<Flexbox align={'center'} gap={4} horizontal><Button aria-label={t('art.cancel')} icon={ChevronLeft} onClick={() => setView('choose')} size={'small'} variant={'text'} />{t('sw.bySample')}</Flexbox>} width={640}>
+        <Flexbox data-testid="new-work-samples" gap={14}>
+          <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+            {samples.map((x) => {
+              const on = chosen === x.id;
+              return (
+                <div
+                  data-active={on || undefined}
+                  data-testid={`sample-${x.id}`}
+                  key={x.id}
+                  onClick={() => setChosen(x.id)}
+                  onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
+                  role="button"
+                  style={{ background: on ? 'rgba(22,119,255,.14)' : 'var(--lobe-color-fill-quaternary, rgba(128,128,128,.06))', border: `1px solid ${on ? '#3b9eff' : 'var(--lobe-color-border-secondary, rgba(128,128,128,.25))'}`, borderRadius: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, padding: 8, transition: 'border-color .15s, background .15s' }}
+                  tabIndex={0}
+                >
+                  <div style={{ aspectRatio: '3 / 4', background: '#fff', borderRadius: 8, overflow: 'hidden' }}>
+                    {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
+                  </div>
+                  <Text ellipsis fontSize={13} weight={600}>{lang === 'zh' && x.nameZh ? x.nameZh : x.name}</Text>
+                </div>
+              );
+            })}
+          </div>
+          <Button block data-testid="sample-confirm" disabled={!chosen} onClick={() => { const id = chosen; if (!id) return; onClose(); void studio.loadSample(id); }} type={'primary'}>{t('sw.createFromSample')}</Button>
+        </Flexbox>
+      </Modal>
+    );
+  }
   if (view === 'generate') {
     return (
       <Modal footer={null} onCancel={onClose} open={open} title={<Flexbox align={'center'} gap={4} horizontal><Button aria-label={t('art.cancel')} icon={ChevronLeft} onClick={() => setView('choose')} size={'small'} variant={'text'} />{t('sw.byGenerate')}</Flexbox>} width={640}>
@@ -71,15 +103,8 @@ function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: 
         <Flexbox gap={10} horizontal>
           <OptionCard badge={{ color: 'processing', text: t('sw.tagRec') }} desc={t('sw.byGenerateHint')} icon={Wand2} onClick={() => setView('generate')} testId="new-generate" title={t('sw.byGenerate')} />
           <OptionCard desc={t('sw.byUploadHint')} icon={Upload} onClick={() => { onClose(); void studio.startCreating('split').then(() => window.dispatchEvent(new CustomEvent('studio:upload'))); }} testId="new-upload" title={t('sw.byUpload')} />
-          <OptionCard active={picking} badge={{ color: 'success', text: t('sw.tagFree') }} desc={t('sw.bySampleHint')} icon={Sparkles} onClick={() => setPicking(!picking)} testId="new-sample" title={t('sw.bySample')} />
+          <OptionCard badge={{ color: 'success', text: t('sw.tagFree') }} desc={t('sw.bySampleHint')} icon={Sparkles} onClick={() => setView('sample')} testId="new-sample" title={t('sw.bySample')} />
         </Flexbox>
-        {picking && samples.length > 0 && (
-          <Flexbox gap={6} horizontal wrap={'wrap'}>
-            {samples.map((x) => (
-              <Button data-testid={`sample-${x.id}`} key={x.id} onClick={() => { onClose(); setPicking(false); void studio.loadSample(x.id); }} size={'small'}>{x.name}</Button>
-            ))}
-          </Flexbox>
-        )}
       </Flexbox>
     </Modal>
   );
@@ -97,10 +122,10 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [creating, setCreating] = useState(false);
-  const [view, setView] = useState<'choose' | 'generate'>('choose');
+  const [view, setView] = useState<'choose' | 'generate' | 'sample'>('choose');
   // other panels (the ideas list) can open the dialog straight on the generate step
   useEffect(() => {
-    const on = (e: Event) => { setView((e as CustomEvent<'choose' | 'generate'>).detail ?? 'choose'); setCreating(true); };
+    const on = (e: Event) => { setView((e as CustomEvent<'choose' | 'generate' | 'sample'>).detail ?? 'choose'); setCreating(true); };
     window.addEventListener('studio:newwork', on);
     return () => window.removeEventListener('studio:newwork', on);
   }, []);
