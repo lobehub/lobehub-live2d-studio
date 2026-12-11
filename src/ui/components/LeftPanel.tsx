@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Button, Flexbox, Modal, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
 import { Images, Layers, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -41,13 +41,17 @@ export function LeftPanel() {
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
   const [tab, setTab] = useState('control');
+  // the gallery is a dialog opened from the top bar, next to the workshop
+  const [galleryOpen, setGalleryOpen] = useState(false);
   // the new-work dialog picks where creating begins; uploading goes straight to the file picker
   useEffect(() => {
     const on = (e: Event) => setTab((e as CustomEvent<string>).detail);
     const upload = () => aiRef.current?.click();
+    const gallery = () => setGalleryOpen(true);
     window.addEventListener('studio:tab', on);
     window.addEventListener('studio:upload', upload);
-    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); };
+    window.addEventListener('studio:gallery', gallery);
+    return () => { window.removeEventListener('studio:tab', on); window.removeEventListener('studio:upload', upload); window.removeEventListener('studio:gallery', gallery); };
   }, []);
   const account = useAccount();
   // autosave needs an account that may write in this space
@@ -122,7 +126,6 @@ export function LeftPanel() {
           items={(
             [
               ['control', SlidersHorizontal, t('tab.control')],
-              ['works', Images, t('tab.works')],
               ['split', Layers, t('tab.split')],
             ] as const
           ).map(([key, Icon, label]) => ({
@@ -203,7 +206,9 @@ export function LeftPanel() {
           <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
         </Flexbox>
       )}
-      {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
+      <Modal destroyOnHidden footer={null} onCancel={() => setGalleryOpen(false)} open={galleryOpen} title={t('tab.works')} width={720}>
+        <CreationsPane onAiSplit={(blob, name) => { setGalleryOpen(false); void openAi(blob, name); }} wb={wb} />
+      </Modal>
 
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
