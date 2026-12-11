@@ -272,10 +272,18 @@ function Mine() {
 }
 
 /** The workshop: browse what others published, submit one of your own models for review, and follow your submissions. */
+/** The workshop backend is not ready: show a plain under-construction note instead of tabs that fail. Flip to true when it ships. */
+export const WORKSHOP_READY = false;
+
 export function WorkshopModal({ onClose, open }: { onClose: () => void; open: boolean }) {
   const [tab, setTab] = useState('browse');
   return (
     <Modal destroyOnHidden footer={null} onCancel={onClose} open={open} title={t('ws.title')} width={720}>
+      {!WORKSHOP_READY ? (
+        <Flexbox align={'center'} data-testid="ws-wip" justify={'center'} style={{ minHeight: 240 }}>
+          <Text type={'secondary'}>{t('ws.wip')}</Text>
+        </Flexbox>
+      ) : (
       <Flexbox gap={12} style={{ minHeight: 320 }}>
         <Tabs
           activeKey={tab}
@@ -286,6 +294,7 @@ export function WorkshopModal({ onClose, open }: { onClose: () => void; open: bo
         />
         {tab === 'browse' ? <Browse /> : tab === 'upload' ? <Upload /> : <Mine />}
       </Flexbox>
+      )}
     </Modal>
   );
 }
