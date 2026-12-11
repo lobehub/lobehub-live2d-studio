@@ -6,7 +6,6 @@ import { useEffect, useRef, useState } from 'react';
 import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { rawToCanvas } from '../imageio.ts';
-import { fetchGalleryBlob } from '../../lib/gallery.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { ProjectSwitcher } from './ProjectSwitcher.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
@@ -198,7 +197,7 @@ export function LeftPanel() {
 
         </>
       )}
-      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} onPickArtwork={(item) => void fetchGalleryBlob(item.id).then((b) => openAi(b, item.name), (e: Error) => studio.say(`${t('failed')}: ${e.message}`))} session={session} wb={wb} />}
+      {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} session={session} wb={wb} />}
       {tab === 'split' && (
         <Flexbox gap={8}>
           <Button block data-testid="import-layered" icon={Images} onClick={() => document.getElementById('layered-input')?.click()} size={'small'}>{t('importLayered')}</Button>

@@ -1,14 +1,12 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
-import { AlertTriangle, Check, Clock, ImagePlus, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
+import { AlertTriangle, Check, Clock, ImagePlus, Images, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
-import type { GalleryItem } from '../../../lib/gallery.ts';
 import { layerResolution, TIERS, tierImages } from '../../../lib/splitPlan.ts';
 import { t } from '../../i18n.ts';
 import type { SplitLayerState, SplitSession } from '../../splitSession.ts';
 import { PanelBlock } from '../PanelBlock.tsx';
-import { ArtworkGrid } from './ArtworkPicker.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
@@ -67,7 +65,7 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
  * A split in progress, kept open: every layer with its state, a preview that follows the stage, and a way to draw any of them again
  * with an edited prompt. Whatever is drawn is on the stage at once, so the result can be judged while it is being made.
  */
-export function SplitPane({ onPick, onPickLocal, onPickArtwork, onClose, session, wb }: { onClose: () => void; onPick: () => void; onPickLocal: () => void; onPickArtwork: (item: GalleryItem) => void; session: SplitSession | null; wb: Workbench }) {
+export function SplitPane({ onPick, onPickLocal, onClose, session, wb }: { onClose: () => void; onPick: () => void; onPickLocal: () => void; session: SplitSession | null; wb: Workbench }) {
   return (
     <>
     <Gate wb={wb}>
@@ -75,7 +73,7 @@ export function SplitPane({ onPick, onPickLocal, onPickArtwork, onClose, session
         <Flexbox data-testid="split-empty" gap={10}>
           <Text weight={600}>{t('sp.pickArtwork')}</Text>
           <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
-          <ArtworkGrid onPick={onPickArtwork} refreshKey={wb.refreshKey} />
+          <Button block data-testid="split-open-gallery" icon={Images} onClick={() => window.dispatchEvent(new CustomEvent('studio:gallery'))} size={'small'}>{t('tab.works')}</Button>
           <Button block icon={Wand2} onClick={onPick} size={'small'}>{t('sp.uploadOwn')}</Button>
         </Flexbox>
       )}
