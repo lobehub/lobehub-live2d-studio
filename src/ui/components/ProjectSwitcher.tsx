@@ -1,4 +1,4 @@
-import { Avatar, Button, DropdownMenu, Flexbox, Modal, Popover, Tag, Text } from '@lobehub/ui';
+import { Avatar, Button, DropdownMenu, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { Check, ChevronDown, MoreHorizontal, Pencil, Plus, Upload, Wand2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -12,16 +12,7 @@ import { PanelBlock } from './PanelBlock.tsx';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import type { Workbench } from './workbench/useWorkbench.ts';
 
-const HOVER_CSS = `
-.l2d-pick{transition:background-color .15s ease,color .15s ease}
-.l2d-pick:hover{background:var(--lobe-color-fill-secondary,rgba(128,128,128,.16)) !important}
-.l2d-pick:active{background:var(--lobe-color-fill,rgba(128,128,128,.24)) !important}
-.l2d-pick:focus-visible{outline:2px solid var(--lobe-color-primary,#1677ff);outline-offset:-2px}
-.l2d-pick[aria-current]{background:var(--lobe-color-fill-secondary,rgba(128,128,128,.16))}
-.l2d-pick[aria-current]:hover{background:var(--lobe-color-fill,rgba(128,128,128,.24)) !important}
-`;
 const BUILTIN = 'builtin:';
-const ROW = { alignItems: 'center', background: 'transparent', border: 0, borderRadius: 6, color: 'inherit', cursor: 'pointer', display: 'flex', font: 'inherit', gap: 8, padding: '6px 8px', textAlign: 'left', width: '100%' } as const;
 
 /** “AI generate”: the form and the picture side by side. */
 function GenerateModal({ onAiSplit, onClose, open, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; wb: Workbench }) {
@@ -93,21 +84,19 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   const avatar = (name: string, thumb?: string) => thumb
     ? <Avatar avatar={thumb} shape={'square'} size={22} title={name} />
     : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: 12, fontWeight: 600, height: 22, justifyContent: 'center', width: 22 }}>{name.slice(0, 1).toUpperCase()}</span>;
-  const item = (label: string, value: string, thumb?: string, tag?: string) => (
-    <button aria-current={value === currentValue || undefined} className="l2d-pick" data-testid="work-option" key={value} onClick={() => choose(value)} style={{ ...ROW, background: undefined, padding: '8px 10px' }} type="button">
-      {avatar(label, thumb)}
-      <span style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{label}</span>
-      {tag && <Tag size={'small'}>{tag}</Tag>}
-      {value === currentValue && <Check size={14} />}
-    </button>
-  );
-  // the list only switches: no groups, the built-in ones carry a small tag
-  const content = (
-    <Flexbox data-testid="work-menu" gap={2} style={{ maxHeight: 420, maxWidth: 320, minWidth: 180, overflowY: 'auto', width: 'max-content' }}>
-      {all.length === 0 && <Text fontSize={12} style={{ padding: '2px 8px' }} type={'secondary'}>{t('sw.none')}</Text>}
-      {all.map((o) => item(o.label, o.value, o.thumb, o.tag))}
-    </Flexbox>
-  );
+  // the Lobe UI dropdown menu brings the hover, press, keyboard and selected states; a row is its logo, name, tag and check
+  const menuItems = all.map((o) => ({
+    icon: avatar(o.label, o.thumb),
+    key: o.value,
+    label: (
+      <Flexbox align={'center'} gap={8} horizontal justify={'space-between'} style={{ minWidth: 0 }}>
+        <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{o.label}</Text>
+        {o.tag && <Tag size={'small'}>{o.tag}</Tag>}
+        {o.value === currentValue && <Check size={14} />}
+      </Flexbox>
+    ),
+    onClick: () => choose(o.value),
+  }));
   const currentThumb = sampleNow?.thumb ?? all.find((o) => o.value === currentValue)?.thumb;
 
   // signed out: the header is just the brand, there are no works to switch between
@@ -123,15 +112,20 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   return (
     <>
       <PanelBlock gap={6} padding={8}>
-        <style>{HOVER_CSS}</style>
         <Flexbox align={'center'} gap={8} horizontal>
-          <Popover content={content} onOpenChange={setOpen} open={open} placement={'bottomLeft'} trigger={'click'}>
-            <button aria-label={`${t('sw.title')}: ${title}`} className="l2d-pick" data-testid="work-select" style={{ ...ROW, background: undefined, flex: '0 1 auto', maxWidth: '100%', minWidth: 0, padding: '4px 8px', width: 'auto' }} type="button">
+          <DropdownMenu
+            items={menuItems.length > 0 ? menuItems : [{ disabled: true, key: 'none', label: t('sw.none') }]}
+            onOpenChange={setOpen}
+            open={open}
+            placement={'bottomLeft'}
+            popupProps={{ style: { maxWidth: 320, minWidth: 'var(--anchor-width)' } }}
+          >
+            <Button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ flex: '0 1 auto', gap: 8, height: 'auto', maxWidth: '100%', minWidth: 0, padding: '4px 8px' }} variant={'text'}>
               {avatar(title, currentThumb)}
               <Text ellipsis style={{ minWidth: 0 }} weight={600}>{title}</Text>
               <ChevronDown size={14} style={{ flex: 'none', opacity: 0.6 }} />
-            </button>
-          </Popover>
+            </Button>
+          </DropdownMenu>
           <span style={{ flex: 1 }} />
           {actions}
         </Flexbox>
