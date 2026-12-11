@@ -1,4 +1,4 @@
-import { Button, DropdownMenu, Flexbox, Modal, Select, Text } from '@lobehub/ui';
+import { Button, DropdownMenu, Flexbox, Modal, Select, Tag, Text } from '@lobehub/ui';
 import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -59,14 +59,21 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   const currentId = projectId ?? draftId ?? undefined;
   // a sample on the stage is only a preview until it is edited: it is neither a work nor a draft
   const isSample = !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
-  const options = [
-    ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, id: p.id, label: `${p.name}${pending.has(p.id) ? ` · ${t('home.changed')}` : ''}` })),
-    ...loose.map((d) => ({ at: d.updatedAt, id: d.id, label: `${d.name} · ${t('home.draftOnly')}` })),
-  ].sort((x, y) => (x.at < y.at ? 1 : -1)).map((o) => ({ label: o.label, value: o.id }));
-  // the built-in works: characters that come with the studio, opened as a copy to edit
+  // one flat list: the works first, then the built-in ones; a state is a small tag on the right of the name
+  const row = (name: string, tag?: { color: 'processing' | 'warning'; text: string }) => (
+    <Flexbox align={'center'} gap={8} horizontal justify={'space-between'}>
+      <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{name}</Text>
+      {tag && <Tag color={tag.color} size={'small'}>{tag.text}</Tag>}
+    </Flexbox>
+  );
   const { lang } = useSnapshot();
-  const builtin = samples.map((x) => ({ label: lang === 'zh' && x.nameZh ? x.nameZh : x.name, value: `${BUILTIN}${x.id}` }));
-  const groups = [...(options.length ? [{ label: t('sw.mine'), options }] : []), ...(builtin.length ? [{ label: t('sw.builtin'), options: builtin }] : [])];
+  const mine = [
+    ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, label: row(p.name, pending.has(p.id) ? { color: 'warning' as const, text: t('home.changed') } : undefined), value: p.id })),
+    ...loose.map((d) => ({ at: d.updatedAt, label: row(d.name, { color: 'warning' as const, text: t('home.draftOnly') }), value: d.id })),
+  ].sort((x, y) => (x.at < y.at ? 1 : -1));
+  const builtin = samples.map((x) => ({ label: row(lang === 'zh' && x.nameZh ? x.nameZh : x.name, { color: 'processing' as const, text: t('sw.sample') }), value: `${BUILTIN}${x.id}` }));
+  const groups = [...mine, ...builtin];
+  const options = mine;
   const placeholder = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
 
   const choose = (id: string) => {
