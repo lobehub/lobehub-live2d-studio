@@ -1,5 +1,5 @@
 import { Button, DropdownMenu, Flexbox, Modal, Select, Text } from '@lobehub/ui';
-import { MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
+import { ChevronLeft, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -8,19 +8,29 @@ import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
 import { NameModal } from './NameModal.tsx';
 import { PanelBlock } from './PanelBlock.tsx';
+import { GeneratePane } from './workbench/GeneratePane.tsx';
 import type { Workbench } from './workbench/useWorkbench.ts';
 
 const optionStyle = { alignItems: 'flex-start', border: '1px solid var(--lobe-color-border, rgba(128,128,128,.3))', borderRadius: 10, cursor: 'pointer', padding: 12 } as const;
 
 /** The dialog behind “New work”: the three ways to start one. */
-function NewWorkModal({ onClose, open, samples }: { onClose: () => void; open: boolean; samples: SampleEntry[] }) {
+function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; samples: SampleEntry[]; setView: (v: 'choose' | 'generate') => void; view: 'choose' | 'generate'; wb: Workbench }) {
   const studio = useStudio();
   const [picking, setPicking] = useState(false);
+  if (view === 'generate') {
+    return (
+      <Modal footer={null} onCancel={onClose} open={open} title={<Flexbox align={'center'} gap={4} horizontal><Button aria-label={t('art.cancel')} icon={ChevronLeft} onClick={() => setView('choose')} size={'small'} variant={'text'} />{t('sw.byGenerate')}</Flexbox>} width={640}>
+        <div data-testid="new-work-generate" style={{ maxHeight: '70vh', overflowY: 'auto' }}>
+          <GeneratePane onAiSplit={(url) => { onClose(); onAiSplit(url); }} wb={wb} />
+        </div>
+      </Modal>
+    );
+  }
   return (
     <Modal footer={null} onCancel={onClose} open={open} title={t('sw.new')} width={560}>
       <Flexbox data-testid="new-work" gap={10}>
         <Flexbox gap={8} horizontal>
-          <Flexbox data-testid="new-generate" flex={1} gap={4} onClick={() => { onClose(); void studio.startCreating('generate'); }} role="button" style={optionStyle} tabIndex={0}>
+          <Flexbox data-testid="new-generate" flex={1} gap={4} onClick={() => setView('generate')} role="button" style={optionStyle} tabIndex={0}>
             <Wand2 size={18} />
             <Text weight={600}>{t('sw.byGenerate')}</Text>
             <Text fontSize={12} type={'secondary'}>{t('sw.byGenerateHint')}</Text>
@@ -53,13 +63,20 @@ function NewWorkModal({ onClose, open, samples }: { onClose: () => void; open: b
  * dialog for starting one. Every panel after it edits this work: its autosaved draft is what is on the stage, and its saved
  * versions are in the Settings tab.
  */
-export function ProjectSwitcher({ wb }: { wb: Workbench }) {
+export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) => void; wb: Workbench }) {
   const studio = useStudio();
   const { blank, draftId, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
   const [items, setItems] = useState<ProjectRow[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [creating, setCreating] = useState(false);
+  const [view, setView] = useState<'choose' | 'generate'>('choose');
+  // other panels (the ideas list) can open the dialog straight on the generate step
+  useEffect(() => {
+    const on = (e: Event) => { setView((e as CustomEvent<'choose' | 'generate'>).detail ?? 'choose'); setCreating(true); };
+    window.addEventListener('studio:newwork', on);
+    return () => window.removeEventListener('studio:newwork', on);
+  }, []);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
   const [confirming, setConfirming] = useState(false);
   const usable = !!wb.user && wb.ready;
@@ -109,7 +126,7 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
             </DropdownMenu>
           )}
         </Flexbox>
-        <Button block data-testid="new-project" icon={Plus} onClick={() => setCreating(true)} size={'small'}>{t('sw.new')}</Button>
+        <Button block data-testid="new-project" icon={Plus} onClick={() => { setView('choose'); setCreating(true); }} size={'small'}>{t('sw.new')}</Button>
         {confirming && currentId && (
           <Flexbox align={'center'} data-testid="confirm-delete-project" gap={6} horizontal justify={'flex-end'}>
             <Text fontSize={12}>{t('proj.deleteAsk')}</Text>
@@ -118,7 +135,7 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
           </Flexbox>
         )}
       </PanelBlock>
-      <NewWorkModal onClose={() => setCreating(false)} open={creating} samples={samples} />
+      <NewWorkModal onAiSplit={onAiSplit} onClose={() => setCreating(false)} open={creating} samples={samples} setView={setView} view={view} wb={wb} />
       <NameModal
         initial={renaming?.name ?? ''}
         onClose={() => setRenaming(null)}

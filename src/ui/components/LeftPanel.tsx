@@ -1,7 +1,7 @@
 import { ActionIcon, Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { Images, Layers, Lightbulb, Moon, ScanFace, SlidersHorizontal, Sun, Wand2 } from 'lucide-react';
+import { Images, Layers, Lightbulb, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -14,7 +14,6 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
 import { useAccount } from '../account.tsx';
 import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
-import { GeneratePane } from './workbench/GeneratePane.tsx';
 import { IdeasPane } from './workbench/IdeasPane.tsx';
 import { useWorkbench } from './workbench/useWorkbench.ts';
 
@@ -58,7 +57,7 @@ export function LeftPanel() {
   const aiRef = useRef<HTMLInputElement>(null);
   // the split in progress: kept while the page is open, so it can be looked at and changed
   const [session, setSession] = useState<SplitSessionType | null>(null);
-  const wb = useWorkbench(tab !== 'control' || session !== null);
+  const wb = useWorkbench(true);
   useEffect(() => () => session?.dispose(), [session]);
   // a project, draft, sample or file opened on the stage replaces what the split was showing: drop the old session instead of listing its layers
   const loadRev = useRef(s.loadRev);
@@ -116,7 +115,7 @@ export function LeftPanel() {
         </a>
       </PanelBlock>
 
-      <ProjectSwitcher wb={wb} />
+      <ProjectSwitcher onAiSplit={(url) => void openAi(url)} wb={wb} />
 
       <PanelBlock className={styles.sticky} padding={4}>
         <Tabs
@@ -124,7 +123,6 @@ export function LeftPanel() {
           items={(
             [
               ['control', SlidersHorizontal, t('tab.control')],
-              ['generate', Wand2, t('wb.tabGenerate')],
               ['works', Images, t('tab.works')],
               ['split', Layers, t('tab.split')],
               ['ideas', Lightbulb, t('tab.ideas')],
@@ -199,7 +197,6 @@ export function LeftPanel() {
 
         </>
       )}
-      {tab === 'generate' && <GeneratePane onAiSplit={(url) => void openAi(url)} wb={wb} />}
       {tab === 'split' && <SplitPane onClose={() => setSession(null)} onPick={() => aiRef.current?.click()} onPickLocal={() => fileRef.current?.click()} onPickArtwork={(item) => void fetchGalleryBlob(item.id).then((b) => openAi(b, item.name), (e: Error) => studio.say(`${t('failed')}: ${e.message}`))} session={session} wb={wb} />}
       {tab === 'split' && (
         <Flexbox gap={8}>
@@ -209,7 +206,7 @@ export function LeftPanel() {
         </Flexbox>
       )}
       {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
-      {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); setTab('generate'); }} />}
+      {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); window.dispatchEvent(new CustomEvent('studio:newwork', { detail: 'generate' })); }} />}
 
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
