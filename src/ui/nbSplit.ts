@@ -86,9 +86,12 @@ export async function prepareSplit(source: Blob, layout?: Partial<Layout>): Prom
   const ref = await prepareReference(source);
   const raw = await blobToRaw(ref.blob, 2048);
   const local = splitLocal('source', raw);
-  // a layout given in reference-canvas pixels replaces the one found in the picture (local detection is unreliable on pale hair)
+  // a layout given in pixels of the source picture replaces the one found in it (local detection is unreliable on pale hair).
+  // The source is assumed to have a supported ratio already, so the reference canvas is just the source scaled.
   if (layout) {
-    const k = raw.width / ref.width;
+    const src = await createImageBitmap(source);
+    const k = raw.width / src.width;
+    src.close();
     const box = (r: Rect): Rect => ({ h: r.h * k, w: r.w * k, x: r.x * k, y: r.y * k });
     const l = local.layout;
     if (layout.face) l.face = box(layout.face);

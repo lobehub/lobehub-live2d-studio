@@ -1,6 +1,6 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Camera, Check, ChevronDown, FileArchive, FileJson, FolderInput, ImagePlus, Images, Layers, ScanFace, Wand2, Moon, Store, RotateCcw, Save, Sun } from 'lucide-react';
+import { Camera, Check, ChevronDown, FileArchive, FileJson, FolderInput, Images, Layers, ScanFace, Moon, Store, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -37,8 +37,6 @@ export function TopBar() {
       </DropdownMenu>
       <DropdownMenu
         items={[
-          { icon: <Wand2 size={14} />, key: 'ai', label: t('split.pick'), onClick: () => document.getElementById('ai-input')?.click() },
-          { icon: <ImagePlus size={14} />, key: 'upload', label: t('upload'), onClick: () => document.getElementById('file-input')?.click() },
           { icon: <Images size={14} />, key: 'layered', label: t('importLayered'), onClick: () => document.getElementById('layered-input')?.click() },
           { type: 'divider' },
           { disabled: !s.model, icon: <ScanFace size={14} />, key: 'inspector', label: t('inspector'), onClick: studio.openInspector },
