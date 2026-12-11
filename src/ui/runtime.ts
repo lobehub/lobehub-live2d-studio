@@ -391,7 +391,7 @@ export class Studio {
       const detail = await getDraft(id);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
       return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
-    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, projectName: m.name })));
+    }, true, false, (m) => this.set({ draftAt: Date.now(), draftId: id, projectName: m.name })));
 
   removeDraft = async (id: string): Promise<void> => {
     await deleteDraft(id);
@@ -405,7 +405,7 @@ export class Studio {
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, version), 4096), name: p.file })));
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;
-    }, false, true, (m) => this.set({ projectId: id, projectName: m.name })));
+    }, true, true, (m) => this.set({ projectId: id, projectName: m.name })));
 
   removeProject = async (id: string): Promise<void> => {
     await deleteProject(id);
