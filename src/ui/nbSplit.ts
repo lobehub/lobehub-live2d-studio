@@ -142,6 +142,15 @@ export async function drawLayer(ctx: SplitCtx, id: SplitLayerId, prompt: string,
 }
 
 export interface DoneLayer { file: File; version: number }
+
+/** A number for each drawn file, so a placed layer is found again only for the very drawing it was made from (two tiers can both have a version 1 of the body). */
+const fileIds = new WeakMap<File, number>();
+let lastFileId = 0;
+const fileKey = (f: File): number => {
+  let n = fileIds.get(f);
+  if (!n) fileIds.set(f, (n = ++lastFileId));
+  return n;
+};
 export interface Assembled { entries: { image: RawImage; name: string }[]; manifest: PartManifest; warnings: Record<string, string> }
 type Placed = { parts: PlacedLayer[]; warn?: string };
 /** Layers already cut and placed, so reassembling after one layer changes does not redo the others. */
@@ -180,7 +189,7 @@ export async function assembleSplit(ctx: SplitCtx, name: string, ids: SplitLayer
 
   const placeLayer = async (id: SplitLayerId): Promise<Placed> => {
     const entry = done.get(id)!;
-    const key = `${id}:${entry.version}:${aiW}`;
+    const key = `${id}:${fileKey(entry.file)}:${aiW}`;
     const hit = cache.get(key);
     if (hit) return hit;
     const bmp = await createImageBitmap(entry.file);

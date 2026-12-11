@@ -69,6 +69,8 @@ export class SplitSession {
   private assembledOnce = false;
   private assembling = false;
   private readonly done = new Map<SplitLayerId, DoneLayer>();
+  /** the other reading of the layers that are drawn differently in the ultra tier (the body and front hair), kept while the tier is not the one they belong to */
+  private readonly otherReading = new Map<SplitLayerId, { done?: DoneLayer; state?: Omit<SplitLayerState, 'id'> }>();
   private readonly listeners = new Set<() => void>();
   private active = 0;
   private readonly queue: (() => Promise<void>)[] = [];
@@ -145,11 +147,29 @@ export class SplitSession {
   setTier(id: Tier['id']): void {
     const next = TIERS.find((t) => t.id === id);
     if (!next || !next.available || next.id === this.tier.id) return;
+    const crossesUltra = (next.id === 'ultra') !== (this.tier.id === 'ultra');
     this.tier = next;
+    if (crossesUltra) this.swapReadings();
     this.syncPrompts();
     this.refresh();
     if (next.id === 'ultra' && !this.detected) void this.detect();
     void this.assemble();
+  }
+
+  /**
+   * The ultra tier redraws the body and front hair without the skirt, legs and headwear that have their own layers there. Those drawings
+   * are not the body and front hair of the other tiers (which must carry all of it), so each reading is kept apart: moving between ultra
+   * and the rest puts the other one back, and a layer with none yet waits to be drawn (the local split stands in for it until then).
+   */
+  private swapReadings(): void {
+    for (const id of ['body', 'front_hair'] as const) {
+      const kept = this.otherReading.get(id);
+      this.otherReading.set(id, { done: this.done.get(id), state: this.states.get(id) });
+      if (kept?.done) this.done.set(id, kept.done);
+      else this.done.delete(id);
+      if (kept?.state) this.states.set(id, kept.state);
+      else this.states.delete(id);
+    }
   }
 
   /** body, front hair and detected accessories read differently in the ultra tier: an unedited prompt follows the tier and the choice */
