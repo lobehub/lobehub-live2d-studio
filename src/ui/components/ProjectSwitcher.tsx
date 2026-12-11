@@ -60,7 +60,7 @@ function NewWorkModal({ onAiSplit, onClose, open, samples, setView, view, wb }: 
   const { lang } = useSnapshot();
   const [chosen, setChosen] = useState<string | null>(null);
   return (
-    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.new')} width={680}>
+    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.new')} width={880}>
       <Flexbox data-testid="new-work" gap={14}>
         <Flexbox gap={10} horizontal>
           <OptionCard active={view === 'generate'} badge={{ color: 'processing', text: t('sw.tagRec') }} desc={t('sw.byGenerateHint')} icon={Wand2} onClick={() => setView('generate')} testId="new-generate" title={t('sw.byGenerate')} />
@@ -92,25 +92,27 @@ function NewWorkModal({ onAiSplit, onClose, open, samples, setView, view, wb }: 
         )}
 
         {view === 'sample' && (
-          <Flexbox data-testid="new-work-samples" gap={12}>
-            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fill, minmax(120px, 1fr))' }}>
+          <Flexbox data-testid="new-work-samples" gap={14}>
+            <style>{`@keyframes l2d-bob{0%,100%{transform:translateY(0) rotate(0)}30%{transform:translateY(-6px) rotate(-1.2deg)}70%{transform:translateY(-3px) rotate(1.2deg)}} .l2d-sample img{transition:transform .25s} .l2d-sample:hover img,.l2d-sample[data-active] img{animation:l2d-bob 2.4s ease-in-out infinite;transform-origin:50% 90%}`}</style>
+            <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
               {samples.map((x) => {
                 const on = chosen === x.id;
                 return (
                   <div
+                    className="l2d-sample"
                     data-active={on || undefined}
                     data-testid={`sample-${x.id}`}
                     key={x.id}
                     onClick={() => setChosen(x.id)}
                     onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
                     role="button"
-                    style={{ background: on ? 'rgba(22,119,255,.14)' : 'var(--lobe-color-fill-quaternary, rgba(128,128,128,.06))', border: `1px solid ${on ? '#3b9eff' : 'var(--lobe-color-border-secondary, rgba(128,128,128,.25))'}`, borderRadius: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, padding: 8, transition: 'border-color .15s, background .15s' }}
+                    style={{ background: on ? 'rgba(22,119,255,.14)' : 'var(--lobe-color-fill-quaternary, rgba(128,128,128,.06))', border: `1px solid ${on ? '#3b9eff' : 'var(--lobe-color-border-secondary, rgba(128,128,128,.25))'}`, borderRadius: 14, cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 10, padding: 10, transition: 'border-color .15s, background .15s, box-shadow .15s', boxShadow: on ? '0 6px 20px rgba(22,119,255,.25)' : undefined }}
                     tabIndex={0}
                   >
-                    <div style={{ aspectRatio: '3 / 4', background: '#fff', borderRadius: 8, overflow: 'hidden' }}>
+                    <div style={{ aspectRatio: '3 / 4', background: '#fff', borderRadius: 10, overflow: 'hidden' }}>
                       {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
                     </div>
-                    <Text ellipsis fontSize={13} weight={600}>{lang === 'zh' && x.nameZh ? x.nameZh : x.name}</Text>
+                    <Text ellipsis fontSize={14} weight={600}>{lang === 'zh' && x.nameZh ? x.nameZh : x.name}</Text>
                   </div>
                 );
               })}
