@@ -1,6 +1,6 @@
 /**
  * Gap benchmark: reads the pro-model numbers from docs/pro-model-gap.md (section 1 table), measures the same
- * numbers on the bundled sample (public/sample/nanobanana) with the same pipeline the web app uses, and writes a score table.
+ * numbers on the bundled sample (public/sample/moon-pianist-ultra) with the same pipeline the web app uses, and writes a score table.
  *
  *   pnpm benchmark [--label "before: baseline"]
  *
@@ -16,7 +16,7 @@ import { buildRig } from '../src/core/rig.ts';
 import { assembleLayered } from '../src/core/zip.ts';
 import { layoutFromParts } from '../src/core/zip.ts';
 
-const SAMPLE = 'public/sample/nanobanana/';
+const SAMPLE = 'public/sample/moon-pianist-ultra/';
 const OUT = 'docs/benchmark';
 const labelArg = process.argv.indexOf('--label');
 const label = labelArg > 0 ? process.argv[labelArg + 1] : 'run';

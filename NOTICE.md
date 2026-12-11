@@ -12,6 +12,7 @@ The Studio layout also follows that project's information architecture: expressi
 The overall idea (layered parts from an image model, rigged in the browser) follows a demo by [@de_nier_ai](https://x.com/de_nier_ai/status/2130450398960091426).
 
 ## Sample assets (not covered by the MIT license)
+Every sample asset and its source is listed in [docs/SAMPLE_PROVENANCE.md](docs/SAMPLE_PROVENANCE.md).
 - `public/sample/claude/` and the screenshots in `docs/assets/`: an original character ("Claude") created for this project by its maintainers with image generation, then split into transparent layers with this studio. No third-party character is used; it is released under the same MIT license as the code.
 - `public/sample/sample-character.*`: an original illustration drawn for this project's tests (MIT).
 - Nano Banana is a Google model; check its terms for the outputs you generate with it.

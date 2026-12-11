@@ -1,35 +1,35 @@
 {
-  "label": "T-15513 网格与转头",
-  "commit": "2ec8660",
-  "date": "2026-12-10T19:07:36.028Z",
+  "label": "sample: original character",
+  "commit": "eff0ecc",
+  "date": "2026-12-11T08:37:15.496Z",
   "scores": {
-    "vsHD": 27,
-    "vsMid": 59
+    "vsHD": 38,
+    "vsMid": 70
   },
   "measured": {
-    "artMesh": 33,
-    "deformers": 32,
-    "params": 32,
-    "physics": 11,
-    "expressions": 8,
-    "motions": 5
+    "artMesh": 43,
+    "deformers": 38,
+    "params": 34,
+    "physics": 12,
+    "expressions": 14,
+    "motions": 11
   },
   "extra": {
-    "meshVertices": 11573,
-    "meshTriangles": 14802,
-    "deformerTypes": 10,
-    "textures": 33,
+    "meshVertices": 14730,
+    "meshTriangles": 16234,
+    "deformerTypes": 12,
+    "textures": 43,
     "warnings": 0,
     "canvas": {
-      "width": 1664,
-      "height": 2432
+      "height": 2496,
+      "width": 1664
     }
   },
   "table": [
     {
       "key": "artMesh",
       "zh": "美术网格",
-      "ours": 33,
+      "ours": 43,
       "docOurs": 33,
       "ref": {
         "大肥鱼 HD": 269,
@@ -37,13 +37,13 @@
         "Hiyori": 134,
         "Haru": 84
       },
-      "vsHD": 12,
-      "vsMid": 25
+      "vsHD": 16,
+      "vsMid": 32
     },
     {
       "key": "deformers",
       "zh": "变形器",
-      "ours": 32,
+      "ours": 38,
       "docOurs": 10,
       "ref": {
         "大肥鱼 HD": 425,
@@ -51,13 +51,13 @@
         "Hiyori": 104,
         "Haru": 97
       },
-      "vsHD": 8,
-      "vsMid": 31
+      "vsHD": 9,
+      "vsMid": 37
     },
     {
       "key": "params",
       "zh": "参数",
-      "ours": 32,
+      "ours": 34,
       "docOurs": 32,
       "ref": {
         "大肥鱼 HD": 247,
@@ -65,13 +65,13 @@
         "Hiyori": 70,
         "Haru": 42
       },
-      "vsHD": 13,
-      "vsMid": 46
+      "vsHD": 14,
+      "vsMid": 49
     },
     {
       "key": "physics",
       "zh": "物理链",
-      "ours": 11,
+      "ours": 12,
       "docOurs": 10,
       "ref": {
         "大肥鱼 HD": 22,
@@ -79,13 +79,13 @@
         "Hiyori": 11,
         "Haru": 4
       },
-      "vsHD": 50,
+      "vsHD": 55,
       "vsMid": 100
     },
     {
       "key": "expressions",
       "zh": "表情",
-      "ours": 8,
+      "ours": 14,
       "docOurs": 8,
       "ref": {
         "大肥鱼 HD": 44,
@@ -93,13 +93,13 @@
         "Hiyori": 0,
         "Haru": 8
       },
-      "vsHD": 18,
+      "vsHD": 32,
       "vsMid": 100
     },
     {
       "key": "motions",
       "zh": "动作",
-      "ours": 5,
+      "ours": 11,
       "docOurs": 5,
       "ref": {
         "大肥鱼 HD": 8,
@@ -107,8 +107,8 @@
         "Hiyori": 10,
         "Haru": 6
       },
-      "vsHD": 63,
-      "vsMid": 50
+      "vsHD": 100,
+      "vsMid": 100
     }
   ]
 }
