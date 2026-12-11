@@ -76,7 +76,7 @@ export function LeftPanel() {
     if (pending) {
       const next = new SplitSession(pending.source, 'restored', { onAssemble: (split, first) => studio.applySplit(split, first), onAuthError: wb.expire });
       setSession(next);
-      void next.init({ assemble: false }).then(() => next.restore(pending.layers, { assemble: false }));
+      void next.init({ assemble: false }).then(() => next.restore(pending.layers, { assemble: false, tierId: pending.tierId }));
     }
   }, [s.loadRev]);
   // what the split panel holds is stored with the work, so it can come back to it

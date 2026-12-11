@@ -353,8 +353,9 @@ export class Studio {
 
   private splitFiles(): { files: { blob: Blob; name: string }[]; meta: SplitMeta | null } {
     const live = this.splitProvider?.();
-    const st = live && live.layers.length > 0 ? live : this.heldSplit;
-    if (!st || st.layers.length === 0) return { files: [], meta: null };
+    // a split with nothing drawn yet is kept too: its picture and tier are what the work comes back to
+    const st = live ?? this.heldSplit;
+    if (!st) return { files: [], meta: null };
     const safe = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, '_');
     return {
       files: [{ blob: st.source, name: 'split-source.png' }, ...st.layers.map((l) => ({ blob: l.file, name: `split-${safe(l.id)}.png` }))],

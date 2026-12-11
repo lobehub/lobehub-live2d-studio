@@ -98,12 +98,12 @@ export class SplitSession {
   }
 
   /** Puts layers that were drawn earlier (read back from the history) in place, so nothing is drawn or paid for again. */
-  async restore(layers: Map<SplitLayerId, File>, opts: { assemble?: boolean } = {}): Promise<void> {
+  async restore(layers: Map<SplitLayerId, File>, opts: { assemble?: boolean; tierId?: string } = {}): Promise<void> {
     if (!this.ctx) return;
     // the accessories of an ultra split are not looked for again: that would be another paid call over what was already drawn
     this.detected = true;
     this.muted = opts.assemble === false;
-    this.setTier(tierForLayers([...layers.keys()]));
+    this.setTier((opts.tierId as Tier['id'] | undefined) ?? tierForLayers([...layers.keys()]));
     for (const [id, file] of layers) {
       if (!this.ids().includes(id)) continue;
       this.done.set(id, { file, version: 1 });
