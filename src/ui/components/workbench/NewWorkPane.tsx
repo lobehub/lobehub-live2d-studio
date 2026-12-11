@@ -24,7 +24,11 @@ function StartCard({ hint, icon: Icon, id, onClick, title }: { hint: ReactNode; 
 export function NewWorkPane({ wb }: { wb: Workbench }) {
   const cards = (
     <>
-      <StartCard hint={t('sw.byGenerateHint')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.byGenerate')} />
+      <PanelBlock data-testid="new-card-generate" gap={8} padding={12}>
+        <Text weight={600}>{t('sw.aiTitle')}</Text>
+        <Text fontSize={12} type={'secondary'}>{t('sw.aiBody')}</Text>
+        <Button block data-testid="new-generate" icon={<Wand2 size={14} />} onClick={fire('studio:newwork')} size={'small'}>{t('sw.byGenerate')}</Button>
+      </PanelBlock>
       <PanelBlock data-testid="new-card-gallery" gap={8} padding={12}>
         <Text weight={600}>{t('sp.pickArtwork')}</Text>
         <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
