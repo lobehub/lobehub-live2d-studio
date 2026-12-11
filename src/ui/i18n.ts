@@ -5,6 +5,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.builtin': '内置作品',
   'sw.search': '搜索角色名字',
   'sw.noMatch': '没有找到匹配的角色',
   'sw.picked': '已选',
@@ -23,7 +24,7 @@ const zh: Dict = {
   'sw.bySampleHint': '拿一个示例当起点',
   'sw.mine': '我的作品',
   'sw.fromSample': '从示例开始',
-  'sw.sample': '示例',
+  'sw.sample': '内置',
   'sw.new': '新建作品',
   'sw.none': '还没有作品',
   'sw.untitled': '未命名作品',
@@ -372,6 +373,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.builtin': '内蔵作品',
   'sw.search': 'キャラ名で検索',
   'sw.noMatch': '一致するキャラがありません',
   'sw.picked': '選択中',
@@ -390,7 +392,7 @@ const ja: Dict = {
   'sw.bySampleHint': 'サンプルを出発点にする',
   'sw.mine': 'マイ作品',
   'sw.fromSample': 'サンプルから始める',
-  'sw.sample': 'サンプル',
+  'sw.sample': '内蔵',
   'sw.new': '新しい作品',
   'sw.none': '作品はまだありません',
   'sw.untitled': '無題の作品',
@@ -714,6 +716,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.builtin': 'Built-in works',
   'sw.search': 'Search by name',
   'sw.noMatch': 'No characters match',
   'sw.picked': 'Selected',
@@ -732,7 +735,7 @@ const en: Dict = {
   'sw.bySampleHint': 'Start from a sample character',
   'sw.mine': 'My works',
   'sw.fromSample': 'Start from a sample',
-  'sw.sample': 'Sample',
+  'sw.sample': 'Built-in',
   'sw.new': 'New work',
   'sw.none': 'No works yet',
   'sw.untitled': 'Untitled work',

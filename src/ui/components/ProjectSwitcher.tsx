@@ -1,69 +1,17 @@
-import { Button, DropdownMenu, Flexbox, Input, Modal, Select, Text } from '@lobehub/ui';
-import { ChevronDown, MoreHorizontal, Pencil, Plus, Search, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Button, DropdownMenu, Flexbox, Modal, Select, Text } from '@lobehub/ui';
+import { ChevronDown, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { type DraftRow, listDrafts, listProjects, type ProjectRow, renameProject } from '../../lib/projects.ts';
 import { t } from '../i18n.ts';
 import { useSnapshot, useStudio } from '../store.tsx';
-import { CharacterStage } from './CharacterStage.tsx';
 import { NameModal } from './NameModal.tsx';
 import { PanelBlock } from './PanelBlock.tsx';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import type { Workbench } from './workbench/useWorkbench.ts';
 
-/** “From a sample”: the characters as picture cards on the left, the chosen one moving on a stage on the right. */
-function SampleModal({ onClose, open, samples }: { onClose: () => void; open: boolean; samples: SampleEntry[] }) {
-  const studio = useStudio();
-  const { lang } = useSnapshot();
-  const [chosen, setChosen] = useState<string | null>(null);
-  const [query, setQuery] = useState('');
-  // the first character is shown moving as soon as the dialog opens
-  useEffect(() => { if (open && !chosen && samples.length) setChosen(samples[0].id); }, [open, chosen, samples]);
-  const picked = samples.find((x) => x.id === chosen) ?? null;
-  const label = (x: SampleEntry) => (lang === 'zh' && x.nameZh ? x.nameZh : x.name);
-  const q = query.trim().toLowerCase();
-  const shown = q ? samples.filter((x) => `${x.name} ${x.nameZh ?? ''}`.toLowerCase().includes(q)) : samples;
-  return (
-    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={1240}>
-      <Flexbox data-testid="new-work-samples" gap={16} horizontal style={{ alignItems: 'stretch' }}>
-        <Flexbox gap={12} style={{ flex: 1, minWidth: 0 }}>
-          <Input allowClear onChange={(e) => setQuery(e.target.value)} placeholder={t('sw.search')} prefix={<Search size={14} />} value={query} />
-          <div data-testid="sample-grid" style={{ alignContent: 'start', display: 'grid', gap: 14, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', height: 'calc(88vh - 190px)', overflowY: 'auto', padding: 3 }}>
-            {shown.map((x) => {
-              const on = chosen === x.id;
-              return (
-                <div
-                  data-active={on || undefined}
-                  data-testid={`sample-${x.id}`}
-                  key={x.id}
-                  onClick={() => setChosen(x.id)}
-                  onDoubleClick={() => { onClose(); void studio.loadSample(x.id); }}
-                  role="button"
-                  style={{ cursor: 'pointer', display: 'flex', flexDirection: 'column', gap: 8, minWidth: 0 }}
-                  tabIndex={0}
-                >
-                  <div style={{ aspectRatio: '1 / 1', background: '#fff', border: `2px solid ${on ? '#3b9eff' : 'transparent'}`, borderRadius: 14, boxShadow: on ? '0 6px 20px rgba(22,119,255,.28)' : undefined, overflow: 'hidden', position: 'relative', transition: 'border-color .15s, box-shadow .15s' }}>
-                    {x.thumb && <img alt="" loading="lazy" src={x.thumb} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />}
-                    {on && <span style={{ background: '#3b9eff', borderRadius: 999, color: '#fff', fontSize: 12, left: 8, padding: '2px 10px', position: 'absolute', top: 8 }}>{t('sw.picked')}</span>}
-                  </div>
-                  <Text ellipsis fontSize={14} weight={600}>{label(x)}</Text>
-                </div>
-              );
-            })}
-            {!shown.length && <Text fontSize={12} type={'secondary'}>{t('sw.noMatch')}</Text>}
-          </div>
-        </Flexbox>
-        <Flexbox gap={12} style={{ flex: '0 0 400px', minWidth: 0 }}>
-          <div style={{ flex: 1, minHeight: 440 }}>
-            <CharacterStage sample={picked} />
-          </div>
-          <Button block data-testid="sample-confirm" disabled={!picked} onClick={() => { if (!picked) return; onClose(); void studio.loadSample(picked.id); }} size={'large'} type={'primary'}>{t('sw.createFromSample')}</Button>
-        </Flexbox>
-      </Flexbox>
-    </Modal>
-  );
-}
+const BUILTIN = 'builtin:';
 
 /** “AI generate”: the form and the picture side by side. */
 function GenerateModal({ onAiSplit, onClose, open, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; wb: Workbench }) {
@@ -87,7 +35,7 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   const [items, setItems] = useState<ProjectRow[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
-  const [dialog, setDialog] = useState<'generate' | 'sample' | null>(null);
+  const [dialog, setDialog] = useState<'generate' | null>(null);
   // other panels (the ideas list) can open the generate dialog directly
   useEffect(() => {
     const on = () => setDialog('generate');
@@ -115,9 +63,14 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
     ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, id: p.id, label: `${p.name}${pending.has(p.id) ? ` · ${t('home.changed')}` : ''}` })),
     ...loose.map((d) => ({ at: d.updatedAt, id: d.id, label: `${d.name} · ${t('home.draftOnly')}` })),
   ].sort((x, y) => (x.at < y.at ? 1 : -1)).map((o) => ({ label: o.label, value: o.id }));
+  // the built-in works: characters that come with the studio, opened as a copy to edit
+  const { lang } = useSnapshot();
+  const builtin = samples.map((x) => ({ label: lang === 'zh' && x.nameZh ? x.nameZh : x.name, value: `${BUILTIN}${x.id}` }));
+  const groups = [...(options.length ? [{ label: t('sw.mine'), options }] : []), ...(builtin.length ? [{ label: t('sw.builtin'), options: builtin }] : [])];
   const placeholder = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
 
   const choose = (id: string) => {
+    if (id.startsWith(BUILTIN)) { void studio.loadSample(id.slice(BUILTIN.length)); return; }
     if (id === currentId) return;
     const p = items.find((x) => x.id === id);
     void (p ? (pending.has(id) ? studio.openDraft(id, true) : studio.openProject(id)) : studio.openDraft(id));
@@ -130,7 +83,7 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
       <PanelBlock gap={6} padding={8}>
         <Text fontSize={11} type={'secondary'}>{t('sw.title')}</Text>
         <Flexbox align={'center'} gap={6} horizontal>
-          <Select data-testid="work-select" onChange={choose} options={options} placeholder={placeholder} style={{ flex: 1, minWidth: 0 }} value={currentId && options.some((o) => o.value === currentId) ? currentId : undefined} />
+          <Select data-testid="work-select" onChange={choose} options={groups} placeholder={placeholder} style={{ flex: 1, minWidth: 0 }} value={currentId && options.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined} />
           {(cur || (currentId && loose.some((d) => d.id === currentId))) && (
             <DropdownMenu
               items={[
@@ -148,7 +101,6 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
             { icon: Wand2, key: 'generate', label: t('sw.byGenerate'), onClick: () => setDialog('generate') },
             // the system file picker opens straight away: it has to happen inside the click
             { icon: Upload, key: 'upload', label: t('sw.byUpload'), onClick: () => window.dispatchEvent(new CustomEvent('studio:upload')) },
-            { icon: Sparkles, key: 'sample', label: t('sw.bySample'), onClick: () => setDialog('sample') },
           ]}
           placement={'bottomLeft'}
         >
@@ -163,7 +115,6 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
         )}
       </PanelBlock>
       <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />
-      <SampleModal onClose={() => setDialog(null)} open={dialog === 'sample'} samples={samples} />
       <NameModal
         initial={renaming?.name ?? ''}
         onClose={() => setRenaming(null)}
