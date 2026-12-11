@@ -11,6 +11,7 @@ import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeM
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
 import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, newProjectId, saveDraft, saveProject } from '../lib/projects.ts';
+import { fetchSamples } from '../lib/samples.ts';
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
@@ -58,7 +59,6 @@ export interface Snapshot {
   rev: number;
 }
 
-const SAMPLE_URL = `${import.meta.env.BASE_URL}sample/claude/`;
 
 /** The studio: controller + physics + renderer + model + render loop. No React in here. */
 export class Studio {
@@ -299,7 +299,14 @@ export class Studio {
     }
   }
 
-  loadSample = (): Promise<void> => this.ask(() => this.guard('sample', () => loadLayeredFromUrl('claude', SAMPLE_URL), false, true));
+  loadSample = (id?: string): Promise<void> =>
+    this.ask(() =>
+      this.guard('sample', async () => {
+        const samples = await fetchSamples();
+        const entry = samples.find((x) => x.id === id) ?? samples[0];
+        return loadLayeredFromUrl(entry.id, entry.base);
+      }, false, true),
+    );
   loadImageFile = (f: File): Promise<void> => this.ask(() => this.guard(f.name, async () => splitLocal(f.name.replace(/\.[^.]+$/, ''), await blobToRaw(f)), true));
   loadLayered = (files: File[]): Promise<void> => this.ask(() => this.guard(files[0].name, () => importLayered(files), true));
   /** Stores the model on the account (its part pictures and a record), as a new project or over the one it already is. */

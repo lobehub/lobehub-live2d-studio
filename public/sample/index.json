@@ -1,0 +1,5 @@
+{
+  "samples": [
+    { "id": "claude", "name": "Claude", "nameZh": "Claude", "base": "claude/", "thumb": "claude/thumb.png" }
+  ]
+}
