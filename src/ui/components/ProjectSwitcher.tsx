@@ -1,6 +1,6 @@
 import { Avatar, Button, DropdownMenu, Flexbox, Modal, Popover, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
-import { Check, ChevronDown, MoreHorizontal, Pencil, Plus, Trash2, Upload, Wand2 } from 'lucide-react';
+import { Check, ChevronDown, MoreHorizontal, Pencil, Plus, Upload, Wand2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -45,7 +45,6 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
     return () => window.removeEventListener('studio:newwork', on);
   }, []);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
-  const [confirming, setConfirming] = useState(false);
   const [open, setOpen] = useState(false);
   const usable = !!wb.user && wb.ready;
 
@@ -94,7 +93,6 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
       {value === currentValue && <Check size={14} />}
     </button>
   );
-  const canManage = !!cur || (!!currentId && loose.some((d) => d.id === currentId));
   // the list only switches: no groups, the built-in ones carry a small tag
   const content = (
     <Flexbox data-testid="work-menu" gap={2} style={{ maxHeight: 420, maxWidth: 320, minWidth: 180, overflowY: 'auto', width: 'max-content' }}>
@@ -141,11 +139,10 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
           >
             <Button block data-testid="new-project" icon={Plus} size={'small'} style={{ flex: 1 }}>{t('sw.new')} <ChevronDown size={12} /></Button>
           </DropdownMenu>
-          {canManage && (
+          {cur && (
             <DropdownMenu
               items={[
                 ...(cur ? [{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(cur) }] : []),
-                { danger: true, icon: Trash2, key: 'delete', label: t('wb.delete'), onClick: () => setConfirming(true) },
               ]}
               placement={'bottomRight'}
             >
@@ -154,15 +151,6 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
           )}
         </Flexbox>
       </PanelBlock>
-      {confirming && currentId && (
-        <PanelBlock gap={6} padding={8}>
-          <Flexbox align={'center'} data-testid="confirm-delete-project" gap={6} horizontal justify={'flex-end'}>
-            <Text fontSize={12}>{t('proj.deleteAsk')}</Text>
-            <Button onClick={() => setConfirming(false)} size={'small'}>{t('art.cancel')}</Button>
-            <Button danger onClick={async () => { await (cur ? studio.removeProject(currentId) : studio.removeDraft(currentId)).catch((e: Error) => studio.say(e.message)); setConfirming(false); }} size={'small'} variant={'primary'}>{t('wb.confirmDelete')}</Button>
-          </Flexbox>
-        </PanelBlock>
-      )}
       <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />
       <NameModal
         initial={renaming?.name ?? ''}

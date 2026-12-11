@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Camera, ChevronDown, Settings, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
+import { Camera, ChevronDown, Trash2, Settings, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
 
 import type { Controller } from '../../core/controller.ts';
@@ -203,6 +203,8 @@ function SettingsTab() {
     listProjects().then((rows) => { if (live) setProject(rows.find((p) => p.id === s.projectId) ?? null); }, () => { if (live) setProject(null); });
     return () => { live = false; };
   }, [s.projectId, s.projectsRev]);
+  const [confirming, setConfirming] = useState(false);
+  const currentId = s.projectId ?? s.draftId ?? undefined;
   const rows = [
     { icon: Camera, id: 'btn-export-png', label: t('snapshot'), run: () => void studio.takeSnapshot() },
     { icon: FileArchive, id: 'btn-export-zip', label: t('exportZip'), run: () => void studio.exportZip() },
@@ -223,6 +225,22 @@ function SettingsTab() {
           <Button block disabled={!s.model} icon={r.icon} id={r.id} key={r.id} onClick={r.run}>{r.label}</Button>
         ))}
       </PanelBlock>
+      {currentId && (
+        <PanelBlock data-testid="settings-advanced" gap={8} padding={12}>
+          <Text weight={600}>{t('tab.advanced')}</Text>
+          {confirming ? (
+            <Flexbox align={'center'} data-testid="confirm-delete-project" gap={6} horizontal justify={'space-between'}>
+              <Text fontSize={12}>{t('proj.deleteAsk')}</Text>
+              <Flexbox gap={6} horizontal>
+                <Button onClick={() => setConfirming(false)} size={'small'}>{t('art.cancel')}</Button>
+                <Button danger onClick={async () => { await (s.projectId ? studio.removeProject(currentId) : studio.removeDraft(currentId)).catch((e: Error) => studio.say(e.message)); setConfirming(false); }} size={'small'} variant={'primary'}>{t('wb.confirmDelete')}</Button>
+              </Flexbox>
+            </Flexbox>
+          ) : (
+            <Button block danger data-testid="delete-project" icon={Trash2} onClick={() => setConfirming(true)}>{t('proj.delete')}</Button>
+          )}
+        </PanelBlock>
+      )}
     </Flexbox>
   );
 }
