@@ -1,0 +1,226 @@
+{
+  "format": "lobehub-live2d-studio/parts@1",
+  "canvas": {
+    "width": 1752,
+    "height": 2336
+  },
+  "layout": {
+    "eyeL": {
+      "h": 149.04166666666666,
+      "w": 173.375,
+      "x": 606.8125,
+      "y": 915.5416666666666
+    },
+    "eyeR": {
+      "h": 149.04166666666666,
+      "w": 173.375,
+      "x": 898.8125,
+      "y": 915.5416666666666
+    },
+    "face": {
+      "h": 739.125,
+      "w": 666.125,
+      "x": 506.4375,
+      "y": 620.5
+    },
+    "axisX": 839.5,
+    "mouth": {
+      "h": 74.52083333333333,
+      "w": 146,
+      "x": 766.5,
+      "y": 1196.8958333333333
+    },
+    "neckY": 1359.625,
+    "bounds": {
+      "h": 2153.5,
+      "w": 1742.875,
+      "x": 4.5625,
+      "y": 91.25
+    }
+  },
+  "parts": [
+    {
+      "id": "back_hair",
+      "file": "parts/back_hair.png",
+      "x": 6,
+      "y": 93,
+      "z": 1
+    },
+    {
+      "id": "front_hair",
+      "file": "parts/front_hair.png",
+      "x": 124,
+      "y": 93,
+      "z": 11
+    },
+    {
+      "id": "body",
+      "file": "parts/body.png",
+      "x": 430,
+      "y": 952,
+      "z": 3
+    },
+    {
+      "id": "arm_l",
+      "file": "parts/arm_l.png",
+      "x": 598,
+      "y": 1074,
+      "z": 4.5
+    },
+    {
+      "id": "arm_r",
+      "file": "parts/arm_r.png",
+      "x": 970,
+      "y": 1034,
+      "z": 4.5
+    },
+    {
+      "id": "face",
+      "file": "parts/face.png",
+      "x": 395,
+      "y": 441,
+      "z": 7
+    },
+    {
+      "id": "mouth",
+      "file": "parts/mouth.png",
+      "x": 757,
+      "y": 1022,
+      "z": 9
+    },
+    {
+      "id": "eye_l_sclera",
+      "file": "parts/eye_l_sclera.png",
+      "x": 515,
+      "y": 953,
+      "z": 9
+    },
+    {
+      "id": "eye_r_sclera",
+      "file": "parts/eye_r_sclera.png",
+      "x": 864,
+      "y": 855,
+      "z": 9
+    },
+    {
+      "id": "eye_l_iris",
+      "file": "parts/eye_l_iris.png",
+      "x": 555,
+      "y": 945,
+      "z": 9.1
+    },
+    {
+      "id": "eye_r_iris",
+      "file": "parts/eye_r_iris.png",
+      "x": 877,
+      "y": 858,
+      "z": 9.1
+    },
+    {
+      "id": "eye_l_highlight",
+      "file": "parts/eye_l_highlight.png",
+      "x": 570,
+      "y": 954,
+      "z": 9.2
+    },
+    {
+      "id": "eye_r_highlight",
+      "file": "parts/eye_r_highlight.png",
+      "x": 926,
+      "y": 860,
+      "z": 9.2
+    },
+    {
+      "id": "eye_l_lashes",
+      "file": "parts/eye_l_lashes.png",
+      "x": 462,
+      "y": 925,
+      "z": 9.3
+    },
+    {
+      "id": "eye_r_lashes",
+      "file": "parts/eye_r_lashes.png",
+      "x": 848,
+      "y": 818,
+      "z": 9.3
+    },
+    {
+      "id": "eye_l_closed",
+      "file": "parts/eye_l_closed.png",
+      "x": 490,
+      "y": 925,
+      "z": 10
+    },
+    {
+      "id": "eye_r_closed",
+      "file": "parts/eye_r_closed.png",
+      "x": 847,
+      "y": 818,
+      "z": 10
+    },
+    {
+      "id": "eye_l_smile",
+      "file": "parts/eye_l_smile.png",
+      "x": 464,
+      "y": 944,
+      "z": 10
+    },
+    {
+      "id": "eye_r_smile",
+      "file": "parts/eye_r_smile.png",
+      "x": 852,
+      "y": 818,
+      "z": 10
+    },
+    {
+      "id": "eye_l_starry",
+      "file": "parts/eye_l_starry.png",
+      "x": 467,
+      "y": 924,
+      "z": 10
+    },
+    {
+      "id": "eye_r_starry",
+      "file": "parts/eye_r_starry.png",
+      "x": 848,
+      "y": 818,
+      "z": 10
+    },
+    {
+      "id": "mouth_open",
+      "file": "parts/mouth_open.png",
+      "x": 740,
+      "y": 1003,
+      "z": 10
+    },
+    {
+      "id": "mouth_a",
+      "file": "parts/mouth_a.png",
+      "x": 714,
+      "y": 972,
+      "z": 10
+    },
+    {
+      "id": "mouth_i",
+      "file": "parts/mouth_i.png",
+      "x": 721,
+      "y": 991,
+      "z": 10
+    },
+    {
+      "id": "mouth_o",
+      "file": "parts/mouth_o.png",
+      "x": 770,
+      "y": 1014,
+      "z": 10
+    },
+    {
+      "id": "mouth_smile",
+      "file": "parts/mouth_smile.png",
+      "x": 757,
+      "y": 1022,
+      "z": 10
+    }
+  ],
+  "name": "Claude"
+}

@@ -8,7 +8,7 @@ describe('workspace space in the path', () => {
     expect(readWorkspaceSlug('/acme/anything')).toBe('acme');
     expect(readWorkspaceSlug('/')).toBeNull();
     expect(readWorkspaceSlug('/api/session')).toBeNull();
-    expect(readWorkspaceSlug('/sample/nanobanana/a.png')).toBeNull();
+    expect(readWorkspaceSlug('/sample/claude/a.png')).toBeNull();
     expect(readWorkspaceSlug('/%E4%B8%AD%E6%96%87')).toBe('中文');
     expect(readWorkspaceSlug('/%E0%A4%A')).toBeNull();
   });
