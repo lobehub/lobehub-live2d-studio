@@ -333,7 +333,7 @@ export class Studio {
       });
       this.clearDraftTimer();
       this.set({ draftAt: null, draftId: null, projectId: row.id, projectName: row.name, projectsRev: this.snap.projectsRev + 1, saving: null, unsaved: false });
-      this.say(`${t('saved')}: ${row.name}`);
+      this.say(`${t('projectSaved')}: ${row.name}`);
       return true;
     } catch (e) {
       this.set({ saving: null });
