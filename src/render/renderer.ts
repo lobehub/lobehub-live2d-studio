@@ -19,7 +19,7 @@ export class Renderer implements MeshRenderer {
     this.ctx = c;
   }
 
-  setRig(rig: Rig, textures: Map<string, HTMLCanvasElement>): void {
+  setRig(rig: Rig | null, textures: Map<string, HTMLCanvasElement>): void {
     this.rig = rig;
     this.textures = textures;
     this.buffers.clear();

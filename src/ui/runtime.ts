@@ -141,6 +141,10 @@ export class Studio {
       if (m && this.renderer) {
         const ph = this.physics.step(dt, m.rig.physics, v, this.controller.toggles.physics, this.controller.settings);
         this.renderer.render(v, ph, { view: this.view, mesh: this.snap.mesh, hidden: this.hidden, opacity: this.opacity, solo: this.solo });
+      } else if (this.renderer && this.blank) {
+        // the work on the stage was deleted: one empty frame wipes the last picture
+        this.blank = false;
+        this.renderer.render(v, {}, { view: this.view, mesh: false, hidden: this.hidden, opacity: this.opacity, solo: null });
       }
       this.frames++;
       if (now - this.fpsAt >= 500) {
@@ -461,10 +465,11 @@ export class Studio {
   };
 
   /** Empties the stage after the work on it was deleted; left there, its unsaved state would autosave it straight back into the list. */
+  private blank = false;
   private clearStage(): void {
+    this.blank = true;
     this.clearDraftTimer();
-    const m = this.snap.model;
-    if (m) this.renderer?.setRig({ ...m.rig, parts: [] }, new Map());
+    this.renderer?.setRig(null, new Map());
     this.pendingSplit = null;
     this.heldSplit = null;
     this.hidden = new Set();

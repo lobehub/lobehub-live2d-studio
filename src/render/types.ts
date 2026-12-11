@@ -21,7 +21,7 @@ export interface MeshRenderer {
   readonly canvas: HTMLCanvasElement;
   readonly kind: 'webgl2' | 'canvas2d';
   triangleCount: number;
-  setRig(rig: Rig, textures: Map<string, HTMLCanvasElement>): void;
+  setRig(rig: Rig | null, textures: Map<string, HTMLCanvasElement>): void;
   fitView(cssW: number, cssH: number): View;
   render(values: Values, phys: Record<string, number>, opt: DrawOptions): void;
 }

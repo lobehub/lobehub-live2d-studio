@@ -123,7 +123,7 @@ export class GLRenderer implements MeshRenderer {
     return t;
   }
 
-  setRig(rig: Rig, textures: Map<string, HTMLCanvasElement>): void {
+  setRig(rig: Rig | null, textures: Map<string, HTMLCanvasElement>): void {
     const gl = this.gl;
     for (const g of this.gpu.values()) {
       gl.deleteBuffer(g.pos);
@@ -134,8 +134,8 @@ export class GLRenderer implements MeshRenderer {
     }
     this.gpu.clear();
     this.rig = rig;
-    this.plan = planPasses(rig.parts);
-    for (const part of rig.parts) {
+    this.plan = planPasses(rig?.parts ?? []);
+    for (const part of rig?.parts ?? []) {
       const tex = textures.get(part.id);
       if (!tex) continue;
       const m = part.mesh;
