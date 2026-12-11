@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Images, Layers, Lightbulb, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
+import { Images, Layers, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -13,7 +13,6 @@ import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
 import { useAccount } from '../account.tsx';
 import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
-import { IdeasPane } from './workbench/IdeasPane.tsx';
 import { useWorkbench } from './workbench/useWorkbench.ts';
 
 import { EXPRESSIONS, MOTION_DURATION, type ExpressionId, type MotionId } from '../../core/controller.ts';
@@ -125,7 +124,6 @@ export function LeftPanel() {
               ['control', SlidersHorizontal, t('tab.control')],
               ['works', Images, t('tab.works')],
               ['split', Layers, t('tab.split')],
-              ['ideas', Lightbulb, t('tab.ideas')],
             ] as const
           ).map(([key, Icon, label]) => ({
             // only the open tab spells its name, so five tabs fit a narrow panel; the others say theirs on hover
@@ -206,7 +204,6 @@ export function LeftPanel() {
         </Flexbox>
       )}
       {tab === 'works' && <CreationsPane onAiSplit={(blob, name) => void openAi(blob, name)} wb={wb} />}
-      {tab === 'ideas' && <IdeasPane onPick={(prompt) => { wb.setDescription(prompt); window.dispatchEvent(new CustomEvent('studio:newwork', { detail: 'generate' })); }} />}
 
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>

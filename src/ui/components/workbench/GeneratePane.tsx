@@ -8,6 +8,7 @@ import { formatCredits, formatUsd } from '../../../lib/imageCost.ts';
 import { t } from '../../i18n.ts';
 import { ArtworkPickerModal } from './ArtworkPicker.tsx';
 import { Gate } from './Gate.tsx';
+import { IdeaChips } from './IdeasPane.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
 const proxied = (url: string) => `/api/image?${new URLSearchParams({ url })}`;
@@ -27,6 +28,7 @@ export function GeneratePane({ onAiSplit, wb }: { onAiSplit: (url: string) => vo
         <Flexbox gap={14} style={{ flex: '0 0 340px', minWidth: 0 }}>
           <Flexbox gap={6}>
             <Text weight={600}>{t('wb.prompt')}</Text>
+            {!readOnly && <IdeaChips onPick={(prompt) => wb.setDescription(prompt)} />}
             <TextArea autoSize={{ maxRows: 9, minRows: 5 }} id="wb-prompt" onChange={(e) => wb.setDescription(e.target.value)} value={description} />
             <Text fontSize={12} type={'secondary'}>{t('wb.promptHint')}</Text>
           </Flexbox>
