@@ -1,6 +1,6 @@
 import { ActionIcon, Button, Flexbox, Modal, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
-import { Layers, Moon, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
+import { Layers, Moon, Plus, ScanFace, SlidersHorizontal, Sun } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -9,6 +9,7 @@ import { rawToCanvas } from '../imageio.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
 import { ProjectSwitcher } from './ProjectSwitcher.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
+import { NewWorkPane } from './workbench/NewWorkPane.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
 import { useAccount } from '../account.tsx';
 import { type SplitSession as SplitSessionType, SplitSession } from '../splitSession.ts';
@@ -126,6 +127,7 @@ export function LeftPanel() {
           activeKey={tab}
           items={(
             [
+              ['new', Plus, t('tab.new')],
               ['control', SlidersHorizontal, t('tab.control')],
               ['split', Layers, t('tab.split')],
             ] as const
@@ -141,6 +143,7 @@ export function LeftPanel() {
         />
       </PanelBlock>
 
+      {tab === 'new' && <NewWorkPane wb={wb} />}
       {tab === 'control' && (
         <>
       <Section title={t('expressions')}>

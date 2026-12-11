@@ -1,6 +1,6 @@
 import { Avatar, Button, DropdownMenu, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
-import { Check, ChevronDown, Images, MoreHorizontal, Pencil, Plus, Upload, Wand2 } from 'lucide-react';
+import { Check, ChevronDown, MoreHorizontal, Pencil } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -127,32 +127,15 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
             </Button>
           </DropdownMenu>
           <span style={{ flex: 1 }} />
-          {actions}
-        </Flexbox>
-        <Flexbox align={'center'} gap={6} horizontal>
-          <DropdownMenu
-            items={[
-              { icon: Wand2, key: 'generate', label: t('sw.byGenerate'), onClick: () => setDialog('generate') },
-              // the system file picker opens straight away: it has to happen inside the click
-              { icon: Upload, key: 'upload', label: t('sw.byUpload'), onClick: () => window.dispatchEvent(new CustomEvent('studio:upload')) },
-              { icon: Images, key: 'layered', label: t('importLayered'), onClick: () => window.dispatchEvent(new CustomEvent('studio:layered')) },
-            ]}
-            placement={'bottomLeft'}
-            // the menu is as wide as the button it opens from
-            popupProps={{ style: { minWidth: 'var(--anchor-width)' } }}
-          >
-            <Button block data-testid="new-project" icon={Plus} size={'small'} style={{ flex: 1 }}>{t('sw.new')} <ChevronDown size={12} /></Button>
-          </DropdownMenu>
           {cur && (
             <DropdownMenu
-              items={[
-                ...(cur ? [{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(cur) }] : []),
-              ]}
+              items={[{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(cur) }]}
               placement={'bottomRight'}
             >
               <Button aria-label={t('art.more')} icon={MoreHorizontal} size={'small'} variant={'text'} />
             </DropdownMenu>
           )}
+          {actions}
         </Flexbox>
       </PanelBlock>
       <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />

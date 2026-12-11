@@ -1,0 +1,37 @@
+import { Button, Flexbox, Text } from '@lobehub/ui';
+import { Images, Upload, Wand2 } from 'lucide-react';
+import type { ComponentType, ReactNode } from 'react';
+
+import { t } from '../../i18n.ts';
+import { PanelBlock } from '../PanelBlock.tsx';
+import { Gate } from './Gate.tsx';
+import type { Workbench } from './useWorkbench.ts';
+
+const fire = (name: string) => () => window.dispatchEvent(new CustomEvent(name));
+
+/** One way of starting a work: what it does, and the button that begins it. */
+function StartCard({ hint, icon: Icon, id, onClick, title }: { hint: ReactNode; icon: ComponentType<{ size?: number }>; id: string; onClick: () => void; title: string }) {
+  return (
+    <PanelBlock data-testid={`new-card-${id}`} gap={8} padding={12}>
+      <Text weight={600}>{title}</Text>
+      <Text fontSize={12} type={'secondary'}>{hint}</Text>
+      <Button block data-testid={`new-${id}`} icon={<Icon size={14} />} onClick={onClick} size={'small'}>{title}</Button>
+    </PanelBlock>
+  );
+}
+
+/** The “New” tab: every way of creating a work is a card. Importing a layered file needs no account, so it sits outside the sign-in gate. */
+export function NewWorkPane({ wb }: { wb: Workbench }) {
+  return (
+    <Flexbox data-testid="new-work-pane" gap={8}>
+      <Gate wb={wb}>
+        <Flexbox gap={8}>
+          <StartCard hint={t('sw.byGenerateHint')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.byGenerate')} />
+          <StartCard hint={t('sw.byGalleryHint')} icon={Images} id="gallery" onClick={fire('studio:gallery')} title={t('sw.byGallery')} />
+          <StartCard hint={t('sw.byUploadHint')} icon={Upload} id="upload" onClick={fire('studio:upload')} title={t('sw.byUpload')} />
+        </Flexbox>
+      </Gate>
+      <StartCard hint={t('sw.byLayeredHint')} icon={Images} id="layered" onClick={fire('studio:layered')} title={t('importLayered')} />
+    </Flexbox>
+  );
+}
