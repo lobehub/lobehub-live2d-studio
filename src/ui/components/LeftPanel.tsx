@@ -61,6 +61,8 @@ export function LeftPanel() {
     if (s.loadRev === loadRev.current) return;
     loadRev.current = s.loadRev;
     setSession(null);
+    // continuing a saved work goes to the split page, where its parts are
+    setTab((cur) => (cur === 'projects' ? 'split' : cur));
   }, [s.loadRev]);
   const openAi = (src: Blob | string, name = 'generated') =>
     studio.confirmReplace(async () => {
