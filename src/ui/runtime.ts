@@ -455,7 +455,7 @@ export class Studio {
       await this.readSplit(id, detail.manifest.split, undefined, true);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
       return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
-    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name, ...(ofProject ? { projectId: id } : {}) })).then(() => this.hintNoSplit()));
+    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: false, projectName: m.name, ...(ofProject ? { projectId: id } : {}) })).then(() => this.hintNoSplit()));
 
   removeDraft = async (id: string): Promise<void> => {
     this.clearDraftTimer();
@@ -486,7 +486,7 @@ export class Studio {
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, version), 4096), name: p.file })));
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;
-    }, false, true, (m) => this.set({ inspector: !this.pendingSplit, projectId: id, projectName: m.name })).then(() => this.hintNoSplit()));
+    }, false, true, (m) => this.set({ inspector: false, projectId: id, projectName: m.name })).then(() => this.hintNoSplit()));
 
   removeProject = async (id: string): Promise<void> => {
     this.clearDraftTimer();
