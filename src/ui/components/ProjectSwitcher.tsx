@@ -99,18 +99,18 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   }));
   const currentThumb = sampleNow?.thumb ?? all.find((o) => o.value === currentValue)?.thumb;
 
-  // signed out: the header is just the brand, there are no works to switch between
-  if (!usable) {
-    return (
-      <PanelBlock align={'center'} gap={8} horizontal padding={12}>
-        <LobeHub.Color size={22} />
-        <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
-        {actions}
-      </PanelBlock>
-    );
-  }
+  // the brand header (logo, theme, GitHub) is always there; switching works is its own block below it once signed in
+  const header = (
+    <PanelBlock align={'center'} gap={8} horizontal padding={12}>
+      <LobeHub.Color size={22} />
+      <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
+      {actions}
+    </PanelBlock>
+  );
+  if (!usable) return header;
   return (
     <>
+      {header}
       <PanelBlock gap={6} padding={8}>
         <Flexbox align={'center'} gap={8} horizontal>
           <DropdownMenu
@@ -120,13 +120,12 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
             placement={'bottomLeft'}
             popupProps={{ style: { maxWidth: 320, minWidth: 'var(--anchor-width)' } }}
           >
-            <Button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ flex: '0 1 auto', gap: 8, height: 'auto', maxWidth: '100%', minWidth: 0, padding: '4px 8px' }} variant={'text'}>
+            <Button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ flex: 1, gap: 8, height: 'auto', justifyContent: 'flex-start', minWidth: 0, padding: '4px 8px' }} variant={'text'}>
               {avatar(title, currentThumb)}
-              <Text ellipsis style={{ minWidth: 0 }} weight={600}>{title}</Text>
+              <Text ellipsis style={{ flex: 1, minWidth: 0, textAlign: 'left' }} weight={600}>{title}</Text>
               <ChevronDown size={14} style={{ flex: 'none', opacity: 0.6 }} />
             </Button>
           </DropdownMenu>
-          <span style={{ flex: 1 }} />
           {cur && (
             <DropdownMenu
               items={[{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(cur) }]}
@@ -135,7 +134,6 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
               <Button aria-label={t('art.more')} icon={MoreHorizontal} size={'small'} variant={'text'} />
             </DropdownMenu>
           )}
-          {actions}
         </Flexbox>
       </PanelBlock>
       <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />
