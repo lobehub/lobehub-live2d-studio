@@ -37,8 +37,6 @@ function Section({ children, title }: { children: React.ReactNode; title: string
   );
 }
 
-// Perf counter is a diagnostic: shown only with ?debug in the URL.
-const SHOW_FPS = typeof location !== 'undefined' && new URLSearchParams(location.search).has('debug');
 
 export function LeftPanel() {
   const studio = useStudio();
@@ -110,7 +108,6 @@ export function LeftPanel() {
         <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>
           {t('title')}
         </Text>
-        {SHOW_FPS && <Tag className={styles.mono} id="fps">{s.fps ? `${s.fps} FPS` : '-- FPS'}</Tag>}
         <ActionIcon aria-label={`${t('theme')}: ${t(`theme.${s.themeMode}`)}`} data-toggle="bg" icon={s.themeMode === 'dark' ? Moon : Sun} onClick={() => studio.setThemeMode(s.themeMode === 'dark' ? 'light' : 'dark')} size={'small'} title={`${t('theme')}: ${t(`theme.${s.themeMode}`)}`} />
         <a aria-label="GitHub" href={REPO_URL} rel="noreferrer" style={{ color: 'inherit', display: 'inline-flex', opacity: 0.7 }} target="_blank" title="GitHub">
           <svg fill="currentColor" height="18" viewBox="0 0 24 24" width="18">
@@ -228,7 +225,7 @@ export function LeftPanel() {
 
       {s.model && (
         <Text className={styles.mono} fontSize={12} id="meta" style={{ paddingInline: 4 }} type={'secondary'}>
-          {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')}
+          {s.model.name} · {s.model.canvas.width}×{s.model.canvas.height} · {s.triangles} {t('tris')} · {s.fps ? s.fps : '--'} FPS
         </Text>
       )}
       {s.unsaved && (
