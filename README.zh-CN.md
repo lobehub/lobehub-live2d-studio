@@ -264,7 +264,7 @@ lobehub-live2d-studio/
 
 - [LobeHub](https://lobehub.com) · [Lobe UI](https://ui.lobehub.com) · [Lobe Icons](https://icons.lobehub.com)
 - 最初的想法来自 [@de_nier_ai](https://x.com/de_nier_ai/status/2130450398960091426) 的一段演示
-- 渲染通道借鉴了 [langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio) 的技术思路，没有拷贝任何代码
+- 渲染通道与 Studio 界面布局（表情/动作芯片、参数/图层/物理标签、双击滑块重置）借鉴了 [langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio) 的思路（代码 AGPL-3.0，立绘 CC BY-NC-ND 4.0），没有拷贝代码或资产
 
 <div align="right">
 

@@ -263,7 +263,7 @@ The sample character is **not** covered by that license. It is a character gener
 
 - [LobeHub](https://lobehub.com) · [Lobe UI](https://ui.lobehub.com) · [Lobe Icons](https://icons.lobehub.com)
 - The idea comes from a demo by [@de_nier_ai](https://x.com/de_nier_ai/status/2130450398960091426)
-- The rendering passes follow techniques from [langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio). No code was copied
+- The rendering passes and the Studio layout (expression chips, Params / Layers / Physics tabs, double-click-to-reset sliders) follow ideas from [langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio) (AGPL-3.0 code, CC BY-NC-ND 4.0 art). No code or assets were copied
 
 <div align="right">
 

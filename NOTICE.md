@@ -7,7 +7,8 @@
 
 ## Ideas and acknowledgements
 The rendering passes (stencil-clipped eyes, the bangs' cast shadow, see-through lashes and brows over hair, coupled multi-segment hair physics) follow techniques described in
-the open-source project [Misakago/langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio) and its documentation. That project has no license file, so **no code or assets were copied**: everything here was written from scratch.
+the open-source project [Misakago/langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio) and its documentation. That project is dual-licensed: code under AGPL-3.0, character art under CC BY-NC-ND 4.0. We did not copy its code or assets; the rendering code here was written independently from the described techniques.
+The Studio layout also follows that project's information architecture: expression / motion chips, the Params / Layers / Physics inspector tabs, and double-click-to-reset sliders. Credit to LangCore for these UX ideas.
 The overall idea (layered parts from an image model, rigged in the browser) follows a demo by [@de_nier_ai](https://x.com/de_nier_ai/status/2130450398960091426).
 
 ## Sample assets (not covered by the MIT license)
