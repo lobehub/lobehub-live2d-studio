@@ -264,6 +264,7 @@ The sample character is **not** covered by that license. It is a character gener
 - [LobeHub](https://lobehub.com) · [Lobe UI](https://ui.lobehub.com) · [Lobe Icons](https://icons.lobehub.com)
 - The idea comes from a demo by [@de_nier_ai](https://x.com/de_nier_ai/status/2130450398960091426)
 - The rendering passes follow techniques from [langcore-live2d-studio](https://github.com/Misakago/langcore-live2d-studio). No code was copied
+- Exported `manifest.json` ZIPs (`lobehub-live2d-studio/parts@1`) can also be played directly in [LivLiv Player](https://github.com/livliv-dev/player) (`@livliv-dev/player/import`, Apache-2.0) — [live browser importer](https://livliv-dev.github.io/player/example/import.html)
 
 <div align="right">
 
