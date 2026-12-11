@@ -5,6 +5,10 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.new': '新建项目',
+  'sw.none': '还没有项目',
+  'sw.untitled': '未命名项目',
+  'sw.title': '项目',
   'home.projects': '项目',
   'home.title': '我的项目',
   'home.start': '开始创作',
@@ -355,6 +359,10 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.new': '新規プロジェクト',
+  'sw.none': 'プロジェクトはまだありません',
+  'sw.untitled': '名称未設定',
+  'sw.title': 'プロジェクト',
   'home.projects': 'プロジェクト',
   'home.title': 'マイプロジェクト',
   'home.start': '作成を始める',
@@ -680,6 +688,10 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.new': 'New project',
+  'sw.none': 'No projects yet',
+  'sw.untitled': 'Untitled project',
+  'sw.title': 'Project',
   'home.projects': 'Projects',
   'home.title': 'My projects',
   'home.start': 'Start creating',

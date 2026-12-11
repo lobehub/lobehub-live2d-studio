@@ -10,6 +10,7 @@ import { rawToCanvas } from '../imageio.ts';
 import { fetchGalleryBlob } from '../../lib/gallery.ts';
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
+import { ProjectSwitcher } from './ProjectSwitcher.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
 import { useAccount } from '../account.tsx';
@@ -117,6 +118,8 @@ export function LeftPanel() {
           </svg>
         </a>
       </PanelBlock>
+
+      <ProjectSwitcher wb={wb} />
 
       <PanelBlock className={styles.sticky} padding={4}>
         <Tabs
