@@ -77,6 +77,8 @@ export const fetchProjectFile = async (id: string, name: string, version?: numbe
 export interface SplitMeta { layers: { file: string; id: string }[]; source: { file: string }; tier: string }
 
 export interface SaveInput {
+  /** an autosave of a saved work: replaces the autosave before it instead of adding a version */
+  auto?: boolean;
   files: { blob: Blob; name: string }[];
   id?: string;
   /** a manifest whose parts name their pictures by file; the hashes are added here */
@@ -122,7 +124,7 @@ async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onPr
 export async function saveProject(input: SaveInput): Promise<ProjectRow> {
   const id = input.id ?? newProjectId();
   const { manifest, thumbHash } = await storePictures(input);
-  return apiSend<ProjectRow>('/api/projects', { id, manifest, name: input.name, note: input.note ?? '', thumb: thumbHash });
+  return apiSend<ProjectRow>('/api/projects', { id, manifest, name: input.name, note: input.note ?? '', thumb: thumbHash, ...(input.auto ? { auto: true } : {}) });
 }
 
 export interface DraftRow {

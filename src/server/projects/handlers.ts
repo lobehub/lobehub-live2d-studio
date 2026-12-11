@@ -1,6 +1,6 @@
 import { isSameOriginRequest, json } from '../lobehub/cookies.js';
 import { FILE_NAME, GALLERY_ID, HASH, MAX_FILE_BYTES, type ObjectStore, PROJECT_ID, sha256Hex, sniffImageType } from './files.js';
-import { type Actor, ConflictError, ForbiddenError, type GalleryRow, NotFoundError, type ProjectStore } from './store.js';
+import { type Actor, AUTO_NOTE, ConflictError, ForbiddenError, type GalleryRow, NotFoundError, type ProjectStore } from './store.js';
 
 export interface Deps {
   objects: ObjectStore;
@@ -95,7 +95,7 @@ export const handleProjects = async (request: Request, deps: Deps): Promise<Resp
     }
 
     if (request.method === 'POST') {
-      let body: { id?: unknown; manifest?: unknown; name?: unknown; note?: unknown; thumb?: unknown };
+      let body: { id?: unknown; manifest?: unknown; name?: unknown; note?: unknown; thumb?: unknown; auto?: unknown };
       try {
         body = (await request.json()) as typeof body;
       } catch {
@@ -107,13 +107,14 @@ export const handleProjects = async (request: Request, deps: Deps): Promise<Resp
       const id = typeof body.id === 'string' ? body.id : newId();
       if (!PROJECT_ID.test(id)) return json({ error: 'Invalid project id' }, 400);
       const thumb = typeof body.thumb === 'string' && HASH.test(body.thumb) ? body.thumb : null;
-      const note = typeof body.note === 'string' ? body.note.trim().slice(0, MAX_NOTE) : '';
+      const auto = body.auto === true;
+      const note = auto ? AUTO_NOTE : typeof body.note === 'string' ? body.note.trim().slice(0, MAX_NOTE) : '';
       const hashes = hashesOf(body.manifest, thumb);
       // a version must never point at pictures that are not stored (the page uploads them first)
       const present = await Promise.all(hashes.map((h) => deps.objects.has(me.userId, h)));
       const missing = hashes.filter((_, i) => !present[i]);
       if (missing.length) return json({ error: 'Some pictures are not stored yet', missing }, 400);
-      const { project, released } = await deps.store.save(me, { hashes, id, manifest: manifest.raw, name, note, parts: manifest.parts.length, thumb });
+      const { project, released } = await deps.store.save(me, { auto, hashes, id, manifest: manifest.raw, name, note, parts: manifest.parts.length, thumb });
       if (released.length) await release(deps, me, released);
       return json(project);
     }

@@ -41,7 +41,12 @@ export interface SaveInput {
   hashes: string[];
   parts: number;
   thumb: string | null;
+  /** an autosave of a saved work: it takes the place of the previous autosave instead of adding to the history */
+  auto?: boolean;
 }
+
+/** The note an autosaved version carries (also how the next autosave recognises it). */
+export const AUTO_NOTE = 'Autosave';
 
 /** How many versions a project keeps; pinned ones are never dropped. */
 export const MAX_VERSIONS = 20;
@@ -176,6 +181,11 @@ export const createProjectStore = (sql: Sql) => {
       const existing = (await sql`SELECT owner_id, workspace_id, current_version FROM live2d_projects WHERE id = ${input.id}`) as Record<string, unknown>[];
       if (existing[0] && (existing[0].owner_id !== actor.userId || (existing[0].workspace_id ?? null) !== actor.workspaceId)) throw new ForbiddenError();
       const version = existing[0] ? Number(existing[0].current_version) + 1 : 1;
+      // an autosave replaces the autosave before it, so the explicit versions stay and the history does not fill with autosaves
+      const prior = input.auto && existing[0]
+        ? ((await sql`SELECT note, pinned FROM live2d_project_versions WHERE project_id = ${input.id} AND version = ${Number(existing[0].current_version)}`) as Record<string, unknown>[])[0]
+        : undefined;
+      const replaces = prior && prior.note === AUTO_NOTE && prior.pinned === false ? Number(existing[0].current_version) : null;
       const manifest = JSON.stringify(input.manifest);
       const hashes = [...new Set(input.hashes)];
       const queries = [
@@ -188,7 +198,8 @@ export const createProjectStore = (sql: Sql) => {
         ...hashes.map((h) => sql`INSERT INTO live2d_blob_refs (owner_id, hash, project_id, version) VALUES (${actor.userId}, ${h}, ${input.id}, ${version}) ON CONFLICT DO NOTHING`),
       ];
       await sql.transaction(queries);
-      const released = await this.prune(actor, input.id);
+      const released = replaces !== null ? await this.removeVersion(actor, input.id, replaces, true) : [];
+      released.push(...(await this.prune(actor, input.id)));
       return { project: toRow((await requireOwn(actor, input.id)) as Record<string, unknown>), released };
     },
 

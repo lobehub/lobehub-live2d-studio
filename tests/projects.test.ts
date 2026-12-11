@@ -4,7 +4,7 @@ import superjson from 'superjson';
 import { resolveActorFromLobehub } from '../src/server/projects/actor.ts';
 import { getObjectStore, type ObjectStore, r2ObjectStore, sha256Hex, sniffImageType } from '../src/server/projects/files.ts';
 import { handleGallery, handleGalleryFile, handleProjectDrafts, handleProjectFile, handleProjects, handleProjectVersions } from '../src/server/projects/handlers.ts';
-import { type Actor, ConflictError, type DraftDetail, type DraftInput, ForbiddenError, type GalleryInput, type GalleryRow, MAX_DRAFTS, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
+import { type Actor, AUTO_NOTE, ConflictError, type DraftDetail, type DraftInput, ForbiddenError, type GalleryInput, type GalleryRow, MAX_DRAFTS, MAX_VERSIONS, NotFoundError, type ProjectDetail, type ProjectStore, type SaveInput, type VersionRow } from '../src/server/projects/store.ts';
 
 const A: Actor = { userId: 'user_a', workspaceId: null };
 const png = (n: number) => new Uint8Array([137, 80, 78, 71, n, n, n]).buffer;
@@ -81,6 +81,8 @@ const fakes = () => {
       let p = projects.get(i.id);
       if (p && !same(a, p)) throw new ForbiddenError();
       if (!p) { p = { current: 0, name: i.name, owner: a.userId, versions: [], ws: a.workspaceId }; projects.set(i.id, p); }
+      const last = p.versions.find((x) => x.version === p.current);
+      if (i.auto && last && last.note === AUTO_NOTE && !last.pinned) p.versions.splice(p.versions.indexOf(last), 1);
       p.current += 1; p.name = i.name;
       p.versions.push({ createdAt: 'c', manifest: i.manifest, note: i.note, parts: i.parts, pinned: false, thumb: i.thumb, version: p.current });
       rebuildRefs();
@@ -264,6 +266,16 @@ describe('drafts (automatic saves of unsaved work)', () => {
     expect((await draft(f, { id: ID(6), manifest: { ...manifestOf({ face: hf }), split: { tier: 3 } }, name: 'wip', thumb: hf })).status).toBe(200);
     const bad = await (await handleProjectDrafts(req(`/api/project-drafts?id=${ID(6)}`), deps(f))).json() as { manifest: { split?: unknown } };
     expect(bad.manifest.split).toBeUndefined();
+  });
+
+  it('an autosave of a saved work replaces the autosave before it and keeps the explicit versions', async () => {
+    const f = fakes();
+    const [h1, h2, h3] = [await upload(f, 1), await upload(f, 2), await upload(f, 3)];
+    await save(f, { id: ID(1), manifest: manifestOf({ face: h1 }), name: 'w', note: 'mine', thumb: h1 });
+    await save(f, { auto: true, id: ID(1), manifest: manifestOf({ face: h2 }), name: 'w', note: 'ignored', thumb: h2 });
+    await save(f, { auto: true, id: ID(1), manifest: manifestOf({ face: h3 }), name: 'w', thumb: h3 });
+    const vs = f.projects.get(ID(1))!.versions;
+    expect(vs.map((v) => [v.version, v.note])).toEqual([[1, 'mine'], [3, AUTO_NOTE]]);
   });
 
   it('keeps one draft per model, replaced by each autosave, and is not a version', async () => {

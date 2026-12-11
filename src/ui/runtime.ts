@@ -405,7 +405,8 @@ export class Studio {
   private scheduleDraft(): void {
     this.clearDraftTimer();
     if (!this.draftsOn || !this.snap.model || !this.snap.unsaved || this.snap.model.parts.length === 0) return;
-    this.draftTimer = setTimeout(() => void this.flushDraft(), 10_000);
+    // a saved work is stored as a version, which is heavier than a draft, so it waits a little longer
+    this.draftTimer = setTimeout(() => void this.flushDraft(), this.snap.projectId ? 30_000 : 10_000);
   }
 
   /** Stores the draft now (also when the tab is hidden, so closing it right after a change loses nothing). */
@@ -421,6 +422,15 @@ export class Studio {
       const partFiles = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
       const sp = this.splitFiles();
       const files = [...partFiles, ...sp.files];
+      // a work that is already saved is kept up to date in the work itself: the autosave replaces the autosave before it, never an explicit version
+      if (this.snap.projectId) {
+        const row = await saveProject({ auto: true, files, id, manifest: { ...projectManifest({ ...m, name }), ...(sp.meta ? { split: sp.meta } : {}) } as never, name, thumb: await projectThumbnail(m) });
+        // the work was deleted while this was saving: the autosave must not bring it back
+        if (!this.snap.model) { await deleteProject(id).catch(() => undefined); this.set({ projectsRev: this.snap.projectsRev + 1 }); return; }
+        // changed again while this ran: it stays unsaved and the next autosave follows
+        this.set({ projectId: row.id, projectName: row.name, projectsRev: this.snap.projectsRev + 1, ...(this.snap.model === m ? { draftAt: null, draftId: null, unsaved: false } : {}) });
+        return;
+      }
       await saveDraft({ files, id, manifest: { ...projectManifest({ ...m, name }), ...(sp.meta ? { split: sp.meta } : {}) } as never, name, thumb: await projectThumbnail(m) });
       // the work was deleted while this was saving: the draft just stored must not bring it back
       if (!this.snap.model) { await deleteDraft(id).catch(() => undefined); this.set({ projectsRev: this.snap.projectsRev + 1 }); return; }
@@ -512,6 +522,8 @@ export class Studio {
       const prevW = this.snap.model?.canvas.width;
       const next = layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest);
       this.setModel(next, first, true, !first);
+      // the first split of a picture is a new work: keep it from the start, so it is in the list and can be come back to
+      if (first && this.draftsOn && !this.snap.projectId) void this.saveProject(this.snap.projectName || next.name);
       if (!first && prevW && next.canvas.width !== prevW) {
         // screen = world * scale + translate: a world scaled by k keeps its place on screen when scale / k and the translate stay
         this.view = { ...this.view, scale: this.view.scale * (prevW / next.canvas.width) };
@@ -522,8 +534,6 @@ export class Studio {
   };
 
   /** Loads layers that are already pixels in memory (the Nano Banana 3 split). */
-      // the first split of a picture is a new work: keep it from the start, so it is in the list and can be come back to
-      if (first && this.draftsOn && !this.snap.projectId) void this.saveProject(this.snap.projectName || next.name);
   loadSplit = (split: { entries: { image: RawImage; name: string }[]; manifest: PartManifest }): Promise<void> =>
     this.ask(() => this.guard(split.manifest.name ?? 'split', () => layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest), true));
   loadFiles = async (files: File[]): Promise<void> => {
