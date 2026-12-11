@@ -5,8 +5,11 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
-  'sw.uploadPick': '点击选择一张立绘',
-  'sw.uploadHint2': '选好后自动拆件，拆完就是新作品的草稿',
+  'sw.picked': '已选',
+  'wb.errorHint': '检查描述后点左侧的“重新生成”再试一次。',
+  'stage.loading': '正在载入角色…',
+  'stage.error': '这个角色载入失败',
+  'stage.empty': '选一个角色看看她怎么动',
   'sw.createFromSample': '用这个示例创建作品',
   'sw.tagRec': '推荐',
   'sw.tagFree': '免费',
@@ -17,7 +20,6 @@ const zh: Dict = {
   'sw.bySample': '从示例创建',
   'sw.bySampleHint': '拿一个示例当起点',
   'sw.mine': '我的作品',
-  'sw.blank': '新作品：在左侧上传立绘、AI 生成或导入分层',
   'sw.fromSample': '从示例开始',
   'sw.sample': '示例',
   'sw.new': '新建作品',
@@ -368,8 +370,11 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
-  'sw.uploadPick': '立ち絵を選択',
-  'sw.uploadHint2': '選択後に自動でパーツ分けされ、新しい作品の下書きになります',
+  'sw.picked': '選択中',
+  'wb.errorHint': '説明を見直して、左の「再生成」をもう一度押してください。',
+  'stage.loading': 'キャラを読み込み中…',
+  'stage.error': 'キャラの読み込みに失敗しました',
+  'stage.empty': 'キャラを選ぶと動きが見られます',
   'sw.createFromSample': 'このサンプルで作品を作成',
   'sw.tagRec': 'おすすめ',
   'sw.tagFree': '無料',
@@ -380,7 +385,6 @@ const ja: Dict = {
   'sw.bySample': 'サンプルから作成',
   'sw.bySampleHint': 'サンプルを出発点にする',
   'sw.mine': 'マイ作品',
-  'sw.blank': '新しい作品：左のパネルで立ち絵のアップロード・AI 生成・レイヤー読み込み',
   'sw.fromSample': 'サンプルから始める',
   'sw.sample': 'サンプル',
   'sw.new': '新しい作品',
@@ -706,8 +710,11 @@ const ja: Dict = {
 };
 
 const en: Dict = {
-  'sw.uploadPick': 'Click to choose a picture',
-  'sw.uploadHint2': 'It is split automatically and becomes the draft of the new work',
+  'sw.picked': 'Selected',
+  'wb.errorHint': 'Check the description and try Regenerate on the left.',
+  'stage.loading': 'Loading the character…',
+  'stage.error': 'This character failed to load',
+  'stage.empty': 'Pick a character to see it move',
   'sw.createFromSample': 'Create a work from this sample',
   'sw.tagRec': 'Recommended',
   'sw.tagFree': 'Free',
@@ -718,7 +725,6 @@ const en: Dict = {
   'sw.bySample': 'From a sample',
   'sw.bySampleHint': 'Start from a sample character',
   'sw.mine': 'My works',
-  'sw.blank': 'New work: upload art, generate with AI, or import layers on the left',
   'sw.fromSample': 'Start from a sample',
   'sw.sample': 'Sample',
   'sw.new': 'New work',

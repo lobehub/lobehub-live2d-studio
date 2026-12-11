@@ -50,8 +50,6 @@ export interface Snapshot {
   draftAt: number | null;
   /** a save is running (`done / total` pictures stored) */
   saving: { done: number; total: number } | null;
-  /** a new work was started and nothing is on the stage for it yet: the old model is hidden until one is made or opened */
-  blank: boolean;
   /** bumps whenever the saved list changes, so lists reload */
   projectsRev: number;
   /** a load is waiting for the user to decide what happens to the unsaved model */
@@ -91,7 +89,7 @@ export class Studio {
     const mode = readThemeMode();
     this.snap = {
       lang: getLang(), theme: resolveTheme(mode), themeMode: mode, model: null, modelId: 0, toggles: { ...this.controller.toggles }, mesh: false, stageBg: 'grid',
-      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, loadRev: 0, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, blank: false, projectsRev: 0, confirmLoad: false,
+      expression: 'normal', playing: [], fps: 0, triangles: 0, loading: false, message: null, inspector: false, unsaved: false, loadRev: 0, projectId: null, projectName: '', draftId: null, draftAt: null, saving: null, projectsRev: 0, confirmLoad: false,
       hidden: this.hidden, opacity: this.opacity, solo: null, rev: 0,
     };
   }
@@ -261,7 +259,7 @@ export class Studio {
     }
     if (resetView) this.fitView();
     // any change makes the stored draft out of date until the next autosave
-    this.set({ model: m, modelId: ++this.modelId, blank: false, unsaved, draftAt: null, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, projectId: null, projectName: '', draftId: null, draftAt: null }) });
+    this.set({ model: m, modelId: ++this.modelId, unsaved, draftAt: null, ...(keepState ? {} : { expression: 'normal', hidden: this.hidden, opacity: this.opacity, solo: null, projectId: null, projectName: '', draftId: null, draftAt: null }) });
     this.scheduleDraft();
   }
 
@@ -456,14 +454,6 @@ export class Studio {
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;
     }, false, true, (m) => this.set({ inspector: !this.pendingSplit, projectId: id, projectName: m.name })).then(() => this.hintNoSplit()));
-
-  /** Starts a new work: what was being edited is kept as its draft, the stage is emptied, and the left panel opens on `tab`. */
-  startCreating = async (tab: 'generate' | 'split' = 'generate'): Promise<void> => {
-    await this.flushDraft();
-    this.clearDraftTimer();
-    this.set({ blank: true, draftAt: null, draftId: null, projectId: null, projectName: '', projectsRev: this.snap.projectsRev + 1, unsaved: false });
-    window.dispatchEvent(new CustomEvent('studio:tab', { detail: tab }));
-  };
 
   removeProject = async (id: string): Promise<void> => {
     await deleteProject(id);
