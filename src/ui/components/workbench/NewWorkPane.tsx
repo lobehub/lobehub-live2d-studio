@@ -34,8 +34,7 @@ export function NewWorkPane({ wb }: { wb: Workbench }) {
       <PanelBlock data-testid="new-card-gallery" gap={8} padding={12}>
         <Text weight={600}>{t('sp.pickArtwork')}</Text>
         <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
-        <Button block data-testid="new-gallery" icon={<Images size={14} />} onClick={fire('studio:gallery')} size={'small'}>{t('tab.works')}</Button>
-        <Button block data-testid="new-upload" icon={<Wand2 size={14} />} onClick={fire('studio:upload')} size={'small'}>{t('sp.uploadOwn')}</Button>
+        <Button block data-testid="new-gallery" icon={<Images size={14} />} onClick={fire('studio:gallery')} size={'small'}>{t('sp.openGallery')}</Button>
       </PanelBlock>
     </>
   );
