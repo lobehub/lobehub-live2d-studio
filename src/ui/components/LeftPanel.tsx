@@ -65,7 +65,20 @@ export function LeftPanel() {
     setSession(null);
     // continuing a saved work goes to the split page, where its parts are
     setTab((cur) => (cur === 'projects' ? 'split' : cur));
+    // a work saved with its split goes back to the layer list; its fine-tuned model on the stage is left as it is
+    const pending = studio.pendingSplit;
+    studio.pendingSplit = null;
+    if (pending) {
+      const next = new SplitSession(pending.source, 'restored', { onAssemble: (split, first) => studio.applySplit(split, first), onAuthError: wb.expire });
+      setSession(next);
+      void next.init({ assemble: false }).then(() => next.restore(pending.layers, { assemble: false }));
+    }
   }, [s.loadRev]);
+  // what the split panel holds is stored with the work, so it can come back to it
+  useEffect(() => {
+    studio.splitProvider = () => session?.exportState() ?? null;
+    return () => { studio.splitProvider = null; };
+  }, [session, studio]);
   const openAi = (src: Blob | string, name = 'generated') =>
     studio.confirmReplace(async () => {
       let blob: Blob;

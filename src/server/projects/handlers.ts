@@ -20,7 +20,23 @@ const MAX_NOTE = 200;
 interface ManifestPart { file: string; hash: string; id: string }
 
 /** The manifest is data the page sends back later, so only a plain description of parts, each naming its picture by hash, is accepted. */
-const readManifest = (value: unknown): { parts: ManifestPart[]; raw: Record<string, unknown> } | null => {
+const MAX_SPLIT_LAYERS = 32;
+
+/** The raw split (original picture and each drawn layer) kept beside the parts so a work can go back to the split panel; malformed data is dropped, not rejected. */
+const readSplit = (value: unknown): { files: { file: string; hash: string }[]; raw: Record<string, unknown> } | null => {
+  if (!value || typeof value !== 'object') return null;
+  const v = value as Record<string, unknown>;
+  const ok = (f: unknown): f is { file: string; hash: string } => !!f && typeof (f as { file?: unknown }).file === 'string' && FILE_NAME.test((f as { file: string }).file) && typeof (f as { hash?: unknown }).hash === 'string' && HASH.test((f as { hash: string }).hash);
+  if (typeof v.tier !== 'string' || !ok(v.source) || !Array.isArray(v.layers) || v.layers.length > MAX_SPLIT_LAYERS) return null;
+  const layers: { file: string; hash: string; id: string }[] = [];
+  for (const l of v.layers as Record<string, unknown>[]) {
+    if (!ok(l) || typeof (l as { id?: unknown }).id !== 'string') return null;
+    layers.push({ file: l.file, hash: l.hash, id: (l as unknown as { id: string }).id });
+  }
+  return { files: [v.source, ...layers], raw: { layers, source: { file: v.source.file, hash: v.source.hash }, tier: v.tier } };
+};
+
+const readManifest = (value: unknown): { extra: { file: string; hash: string }[]; parts: ManifestPart[]; raw: Record<string, unknown> } | null => {
   if (!value || typeof value !== 'object') return null;
   const m = value as Record<string, unknown>;
   if (!Array.isArray(m.parts) || m.parts.length === 0 || m.parts.length > MAX_PARTS) return null;
@@ -31,10 +47,12 @@ const readManifest = (value: unknown): { parts: ManifestPart[]; raw: Record<stri
     if (typeof p?.id !== 'string' || typeof p.file !== 'string' || !FILE_NAME.test(p.file) || typeof p.hash !== 'string' || !HASH.test(p.hash) || typeof p.x !== 'number' || typeof p.y !== 'number') return null;
     parts.push({ file: p.file, hash: p.hash, id: p.id });
   }
-  return { parts, raw: m };
+  const split = readSplit(m.split);
+  const { split: _drop, ...rest } = m;
+  return { extra: split?.files ?? [], parts, raw: split ? { ...rest, split: split.raw } : rest };
 };
 
-const hashesOf = (manifest: unknown, thumb: string | null): string[] => [...new Set([...(readManifest(manifest)?.parts.map((p) => p.hash) ?? []), ...(thumb ? [thumb] : [])])];
+const hashesOf = (manifest: unknown, thumb: string | null): string[] => [...new Set([...(readManifest(manifest)?.parts.map((p) => p.hash) ?? []), ...(readManifest(manifest)?.extra.map((f) => f.hash) ?? []), ...(thumb ? [thumb] : [])])];
 
 const unauthorized = (actor: Actor | null): Response | null => (actor ? null : json({ error: 'Not signed in to LobeHub, or not a member of this workspace' }, 401));
 
@@ -215,7 +233,7 @@ export const handleProjectFile = async (request: Request, deps: Deps): Promise<R
     // the project (or its draft) must exist in the space the page is working in; the picture is then named by its own manifest
     const project = url.searchParams.get('draft') === '1' ? await deps.store.draftGet(me, id) : await deps.store.get(me, id, version);
     if (!project) return json({ error: 'Not found' }, 404);
-    const hash = name === 'thumb.png' ? project.thumb : readManifest(project.manifest)?.parts.find((p) => p.file === name)?.hash;
+    const hash = name === 'thumb.png' ? project.thumb : (() => { const mf = readManifest(project.manifest); return mf?.parts.find((p) => p.file === name)?.hash ?? mf?.extra.find((f) => f.file === name)?.hash; })();
     if (!hash) return json({ error: 'Not found' }, 404);
     const file = await deps.objects.get(me.userId, hash);
     if (!file) return json({ error: 'Not found' }, 404);

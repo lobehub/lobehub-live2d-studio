@@ -70,6 +70,8 @@ export class SplitSession {
   private extras: DetectedPart[] = [];
   private readonly chosen = new Set<string>();
   private detected = false;
+  /** while a split is being opened again, nothing may replace the model on the stage: its fine-tuning is kept until a layer is redrawn */
+  private muted = false;
 
   constructor(private readonly source: Blob, name: string, private readonly hooks: Hooks) {
     this.snap = { assembling: false, detecting: false, error: '', extras: [], ids: [], layers: [], name, phase: 'preparing', sourceUrl: URL.createObjectURL(source), tierId: this.tier.id };
@@ -83,12 +85,12 @@ export class SplitSession {
   getSnapshot = (): SplitSnapshot => this.snap;
 
   /** Reads the picture and puts the local split on the stage, so there is something to see before anything is drawn. */
-  async init(): Promise<void> {
+  async init(opts: { assemble?: boolean } = {}): Promise<void> {
     try {
       this.ctx = await prepareSplit(this.source);
       this.snap = { ...this.snap, phase: 'ready' };
       this.refresh();
-      void this.assemble();
+      if (opts.assemble !== false) void this.assemble();
     } catch (e) {
       this.snap = { ...this.snap, error: (e as Error).message, phase: 'error' };
       this.refresh();
@@ -96,15 +98,24 @@ export class SplitSession {
   }
 
   /** Puts layers that were drawn earlier (read back from the history) in place, so nothing is drawn or paid for again. */
-  async restore(layers: Map<SplitLayerId, File>): Promise<void> {
+  async restore(layers: Map<SplitLayerId, File>, opts: { assemble?: boolean } = {}): Promise<void> {
     if (!this.ctx) return;
+    // the accessories of an ultra split are not looked for again: that would be another paid call over what was already drawn
+    this.detected = true;
+    this.muted = opts.assemble === false;
     this.setTier(tierForLayers([...layers.keys()]));
     for (const [id, file] of layers) {
       if (!this.ids().includes(id)) continue;
       this.done.set(id, { file, version: 1 });
       this.patch(id, { status: 'done', thumb: URL.createObjectURL(file), version: 1 });
     }
-    await this.assemble();
+    this.muted = false;
+    if (opts.assemble !== false) await this.assemble();
+  }
+
+  /** What is needed to open this split again later: the picture it started from and the layers drawn so far. */
+  exportState(): { layers: { file: File; id: SplitLayerId }[]; source: Blob; tierId: string } {
+    return { layers: [...this.done].map(([id, d]) => ({ file: d.file, id })), source: this.source, tierId: this.tier.id };
   }
 
   dispose(): void {
@@ -273,7 +284,7 @@ export class SplitSession {
 
   /** Assembles the layers drawn so far into the studio. Calls made while one is running are folded into one more pass. */
   private async assemble(): Promise<void> {
-    if (!this.ctx) return;
+    if (!this.ctx || this.muted) return;
     if (this.assembling) {
       this.dirty = true;
       return;

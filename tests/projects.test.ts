@@ -29,7 +29,8 @@ const fakes = () => {
     refs.clear();
     for (const p of projects.values()) for (const v of p.versions) { const set = refs.get(p.owner) ?? new Set<string>(); refs.set(p.owner, set); for (const part of (v.manifest as { parts: { hash: string }[] }).parts) set.add(part.hash); if (v.thumb) set.add(v.thumb); }
   };
-  const draftHashes = (d: { manifest: unknown; thumb: string | null }) => [...(d.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(d.thumb ? [d.thumb] : [])];
+  const splitHashes = (m: unknown): string[] => { const sp = (m as { split?: { layers: { hash: string }[]; source: { hash: string } } }).split; return sp ? [sp.source.hash, ...sp.layers.map((l) => l.hash)] : []; };
+  const draftHashes = (d: { manifest: unknown; thumb: string | null }) => [...(d.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...splitHashes(d.manifest), ...(d.thumb ? [d.thumb] : [])];
   const inGallery = (owner: string, h: string) => [...gallery.values()].some((g) => g.owner === owner && (g.hash === h || g.thumb === h));
   const unref = (owner: string, hashes: string[]) => hashes.filter((h) => !refs.get(owner)?.has(h) && !inGallery(owner, h) && ![...drafts.values()].some((d) => d.owner === owner && draftHashes(d).includes(h)));
   const used = (p: { versions: V[] }) => p.versions.flatMap((v) => [...(v.manifest as { parts: { hash: string }[] }).parts.map((x) => x.hash), ...(v.thumb ? [v.thumb] : [])]);
@@ -245,6 +246,25 @@ describe('drafts (automatic saves of unsaved work)', () => {
   const draft = (f: F, body: Record<string, unknown>, actor: Actor = A) => handleProjectDrafts(req('/api/project-drafts', json(body)), deps(f, actor));
   const listIds = async (f: F, actor: Actor = A) => ((await (await handleProjectDrafts(req('/api/project-drafts'), deps(f, actor))).json()) as { drafts: { id: string }[] }).drafts.map((d) => d.id);
   const ID = (n: number) => `prj_draft${String(n).padStart(6, '0')}`;
+
+  it('keeps the raw split beside the parts: its pictures are stored, served and released with the draft; a malformed one is dropped', async () => {
+    const f = fakes();
+    const hf = await upload(f, 1); const hs = await upload(f, 2); const hl = await upload(f, 3);
+    const split = { layers: [{ file: 'split-body.png', hash: hl, id: 'body' }], source: { file: 'split-source.png', hash: hs }, tier: 'standard' };
+    expect((await draft(f, { id: ID(5), manifest: { ...manifestOf({ face: hf }), split }, name: 'wip', thumb: hf })).status).toBe(200);
+    const got = await (await handleProjectDrafts(req(`/api/project-drafts?id=${ID(5)}`), deps(f))).json() as { manifest: { split?: { tier: string } } };
+    expect(got.manifest.split?.tier).toBe('standard');
+    const src = await handleProjectFile(req(`/api/project-file?id=${ID(5)}&name=split-source.png&draft=1`), deps(f));
+    expect(src.status).toBe(200);
+    // replacing the draft without the split releases its pictures
+    expect((await draft(f, { id: ID(5), manifest: manifestOf({ face: hf }), name: 'wip', thumb: hf })).status).toBe(200);
+    await new Promise((r) => setTimeout(r, 0));
+    expect(f.objects.has(`user_a/${hs}`)).toBe(false);
+    // a malformed split does not stop the parts from being saved
+    expect((await draft(f, { id: ID(6), manifest: { ...manifestOf({ face: hf }), split: { tier: 3 } }, name: 'wip', thumb: hf })).status).toBe(200);
+    const bad = await (await handleProjectDrafts(req(`/api/project-drafts?id=${ID(6)}`), deps(f))).json() as { manifest: { split?: unknown } };
+    expect(bad.manifest.split).toBeUndefined();
+  });
 
   it('keeps one draft per model, replaced by each autosave, and is not a version', async () => {
     const f = fakes();

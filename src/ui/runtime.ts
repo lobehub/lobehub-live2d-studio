@@ -10,7 +10,7 @@ import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
 import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeMode } from './themeMode.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
-import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, newProjectId, saveDraft, saveProject } from '../lib/projects.ts';
+import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, newProjectId, saveDraft, saveProject, type SplitMeta } from '../lib/projects.ts';
 import { fetchSamples } from '../lib/samples.ts';
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
 
@@ -318,11 +318,13 @@ export class Studio {
     if (!m) return false;
     this.set({ saving: { done: 0, total: m.parts.length + 1 } });
     try {
-      const files = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
+      const partFiles = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
+      const sp = this.splitFiles();
+      const files = [...partFiles, ...sp.files];
       const row = await saveProject({
         files,
         id: this.snap.projectId ?? this.snap.draftId ?? undefined,
-        manifest: projectManifest({ ...m, name }) as never,
+        manifest: { ...projectManifest({ ...m, name }), ...(sp.meta ? { split: sp.meta } : {}) } as never,
         name,
         note,
         onProgress: (done, total) => this.set({ saving: { done, total } }),
@@ -338,6 +340,41 @@ export class Studio {
       return false;
     }
   };
+
+  // ---- the raw split kept with a work ----------------------------------------------------------------------------------
+  /** set by the split panel: what is needed to open its split again (the picture it started from and the layers drawn) */
+  splitProvider: (() => { layers: { file: File; id: string }[]; source: Blob; tierId: string } | null) | null = null;
+  /** a split read back from a saved work, waiting for the split panel to take it */
+  pendingSplit: { layers: Map<string, File>; source: Blob; tierId: string } | null = null;
+
+  private splitFiles(): { files: { blob: Blob; name: string }[]; meta: SplitMeta | null } {
+    const st = this.splitProvider?.();
+    if (!st || st.layers.length === 0) return { files: [], meta: null };
+    const safe = (id: string) => id.replace(/[^A-Za-z0-9_-]/g, '_');
+    return {
+      files: [{ blob: st.source, name: 'split-source.png' }, ...st.layers.map((l) => ({ blob: l.file, name: `split-${safe(l.id)}.png` }))],
+      meta: { layers: st.layers.map((l) => ({ file: `split-${safe(l.id)}.png`, id: l.id })), source: { file: 'split-source.png' }, tier: st.tierId },
+    };
+  }
+
+  /** A work saved before its split was kept cannot go back to the split panel: say so once it is open. */
+  private hintNoSplit(): void {
+    if (this.snap.model && !this.pendingSplit) this.say(t('noSplitData'));
+  }
+
+  /** Reads the split kept with a saved work; an unreadable one is the same as none, so the work still opens. */
+  private async readSplit(id: string, split: SplitMeta | undefined, version: number | undefined, draft: boolean): Promise<void> {
+    this.pendingSplit = null;
+    if (!split) return;
+    try {
+      const source = await fetchProjectFile(id, split.source.file, version, draft);
+      const layers = new Map<string, File>();
+      await Promise.all(split.layers.map(async (l) => { layers.set(l.id, new File([await fetchProjectFile(id, l.file, version, draft)], `${l.id}.png`, { type: 'image/png' })); }));
+      this.pendingSplit = { layers, source, tierId: split.tier };
+    } catch (e) {
+      console.warn('[live2d-studio] the saved split could not be read', e);
+    }
+  }
 
   // ---- autosaved drafts ------------------------------------------------------------------------------------------------
   private draftTimer: ReturnType<typeof setTimeout> | null = null;
@@ -373,8 +410,10 @@ export class Studio {
     const id = this.snap.projectId ?? this.snap.draftId ?? newProjectId();
     const name = this.snap.projectName || m.name;
     try {
-      const files = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
-      await saveDraft({ files, id, manifest: projectManifest({ ...m, name }) as never, name, thumb: await projectThumbnail(m) });
+      const partFiles = await Promise.all(m.parts.map(async (p) => ({ blob: new Blob([await canvasToPngBytes(m.textures.get(p.id)!) as BlobPart], { type: 'image/png' }), name: `${p.id}.png` })));
+      const sp = this.splitFiles();
+      const files = [...partFiles, ...sp.files];
+      await saveDraft({ files, id, manifest: { ...projectManifest({ ...m, name }), ...(sp.meta ? { split: sp.meta } : {}) } as never, name, thumb: await projectThumbnail(m) });
       // saved explicitly while this ran: the draft was just deleted by that save, so it must not be marked as stored
       if (this.snap.unsaved) this.set({ draftAt: this.snap.model === m ? Date.now() : null, draftId: this.snap.projectId ?? id, projectsRev: this.snap.projectsRev + 1 });
     } catch (e) {
@@ -389,9 +428,10 @@ export class Studio {
   openDraft = (id: string): Promise<void> =>
     this.ask(() => this.guard('', async () => {
       const detail = await getDraft(id);
+      await this.readSplit(id, detail.manifest.split, undefined, true);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, undefined, true), 4096), name: p.file })));
       return layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
-    }, true, false, (m) => this.set({ draftAt: Date.now(), draftId: id, projectName: m.name })));
+    }, false, false, (m) => this.set({ draftAt: Date.now(), draftId: id, inspector: !this.pendingSplit, projectName: m.name })).then(() => this.hintNoSplit()));
 
   removeDraft = async (id: string): Promise<void> => {
     await deleteDraft(id);
@@ -402,10 +442,11 @@ export class Studio {
   openProject = (id: string, version?: number): Promise<void> =>
     this.ask(() => this.guard('', async () => {
       const detail = await getProject(id, version);
+      await this.readSplit(id, detail.manifest.split, version, false);
       const entries = await Promise.all(detail.manifest.parts.map(async (p) => ({ image: await blobToRaw(await fetchProjectFile(id, p.file, version), 4096), name: p.file })));
       const model = layeredModel(detail.name, entries, detail.manifest as unknown as PartManifest);
       return model;
-    }, true, true, (m) => this.set({ projectId: id, projectName: m.name })));
+    }, false, true, (m) => this.set({ inspector: !this.pendingSplit, projectId: id, projectName: m.name })).then(() => this.hintNoSplit()));
 
   removeProject = async (id: string): Promise<void> => {
     await deleteProject(id);

@@ -12,7 +12,7 @@ export interface ProjectRow {
 }
 
 export interface ProjectDetail extends ProjectRow {
-  manifest: { canvas: { height: number; width: number }; parts: { file: string; id: string }[] } & Record<string, unknown>;
+  manifest: { canvas: { height: number; width: number }; parts: { file: string; id: string }[]; split?: { layers: { file: string; id: string }[]; source: { file: string }; tier: string } } & Record<string, unknown>;
 }
 
 export interface VersionRow {
@@ -73,6 +73,9 @@ export const fetchProjectFile = async (id: string, name: string, version?: numbe
   return res.blob();
 };
 
+/** the raw split kept with a work: the picture it came from and each layer as drawn, named by file (hashes are added when stored) */
+export interface SplitMeta { layers: { file: string; id: string }[]; source: { file: string }; tier: string }
+
 export interface SaveInput {
   files: { blob: Blob; name: string }[];
   id?: string;
@@ -92,7 +95,12 @@ export interface SaveInput {
 async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onProgress' | 'thumb'>): Promise<{ manifest: Record<string, unknown>; thumbHash: string }> {
   const hashed = await Promise.all([...input.files, { blob: input.thumb, name: 'thumb.png' }].map(async (f) => ({ ...f, hash: await sha256Hex(await f.blob.arrayBuffer()) })));
   const byName = new Map(hashed.map((f) => [f.name, f.hash]));
-  const manifest = { ...input.manifest, parts: input.manifest.parts.map((p) => ({ ...p, hash: byName.get(p.file) })) };
+  const split = input.manifest.split as SplitMeta | undefined;
+  const manifest = {
+    ...input.manifest,
+    parts: input.manifest.parts.map((p) => ({ ...p, hash: byName.get(p.file) })),
+    ...(split ? { split: { layers: split.layers.map((l) => ({ ...l, hash: byName.get(l.file) })), source: { ...split.source, hash: byName.get(split.source.file) }, tier: split.tier } } : {}),
+  };
   const unique = [...new Set(hashed.map((f) => f.hash))];
   const { missing } = await apiSend<{ missing: string[] }>('/api/project-file', { hashes: unique });
   const todo = hashed.filter((f, i) => missing.includes(f.hash) && hashed.findIndex((g) => g.hash === f.hash) === i);
@@ -125,7 +133,7 @@ export interface DraftRow {
   updatedAt: string;
 }
 export interface DraftDetail extends DraftRow {
-  manifest: { canvas: { height: number; width: number }; parts: { file: string; id: string }[] } & Record<string, unknown>;
+  manifest: { canvas: { height: number; width: number }; parts: { file: string; id: string }[]; split?: SplitMeta } & Record<string, unknown>;
 }
 
 /** Keeps the unsaved state of a model on the account (one draft per model, replaced each time); it is not a version. */
