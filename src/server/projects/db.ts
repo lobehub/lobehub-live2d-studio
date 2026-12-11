@@ -1,5 +1,7 @@
 import { neon } from '@neondatabase/serverless';
 
+import { WORKSHOP_SCHEMA } from '../workshop/schema.js';
+
 /**
  * One shared SQL client per function instance. The connection string is `LIVE2D_DATABASE_URL` when set (a variable the team adds itself,
  * so it can point at any Postgres), otherwise `DATABASE_URL`, which the Neon integration writes and Vercel does not let anyone edit.
@@ -78,7 +80,7 @@ CREATE UNIQUE INDEX IF NOT EXISTS live2d_gallery_source_idx ON live2d_gallery (o
 
 /** Creates the tables (safe to repeat). One statement per call, as the HTTP driver takes. */
 export const migrate = async (sql: Sql = getSql()): Promise<void> => {
-  for (const statement of SCHEMA.split(';').map((x) => x.trim()).filter(Boolean)) await sql.query(statement);
+  for (const statement of `${SCHEMA}${WORKSHOP_SCHEMA}`.split(';').map((x) => x.trim()).filter(Boolean)) await sql.query(statement);
 };
 
 const MISSING_TABLE = '42P01';

@@ -139,7 +139,8 @@ export const createProjectStore = (sql: Sql) => {
     const used = (await sql`SELECT hash FROM live2d_blob_refs WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})
       UNION SELECT h AS hash FROM live2d_drafts, unnest(hashes) AS h WHERE owner_id = ${actor.userId} AND h = ANY(${hashes})
       UNION SELECT hash FROM live2d_gallery WHERE owner_id = ${actor.userId} AND hash = ANY(${hashes})
-      UNION SELECT thumb AS hash FROM live2d_gallery WHERE owner_id = ${actor.userId} AND thumb = ANY(${hashes})`) as { hash: string }[];
+      UNION SELECT thumb AS hash FROM live2d_gallery WHERE owner_id = ${actor.userId} AND thumb = ANY(${hashes})
+      UNION SELECT h AS hash FROM live2d_workshop_items, unnest(hashes) AS h WHERE owner_id = ${actor.userId} AND status <> 'withdrawn' AND h = ANY(${hashes})`) as { hash: string }[];
     const keep = new Set(used.map((r) => r.hash));
     return [...new Set(hashes)].filter((h) => !keep.has(h));
   };
