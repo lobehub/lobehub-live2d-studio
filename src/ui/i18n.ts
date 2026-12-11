@@ -5,6 +5,7 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.blank': '新作品：在左侧上传立绘、AI 生成或导入分层',
   'sw.fromSample': '从示例开始',
   'sw.sample': '示例',
   'sw.new': '新建作品',
@@ -355,6 +356,7 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.blank': '新しい作品：左のパネルで立ち絵のアップロード・AI 生成・レイヤー読み込み',
   'sw.fromSample': 'サンプルから始める',
   'sw.sample': 'サンプル',
   'sw.new': '新しい作品',
@@ -680,6 +682,7 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.blank': 'New work: upload art, generate with AI, or import layers on the left',
   'sw.fromSample': 'Start from a sample',
   'sw.sample': 'Sample',
   'sw.new': 'New work',

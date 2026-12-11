@@ -17,7 +17,7 @@ export function TopBar() {
   const account = useAccount();
   const [naming, setNaming] = useState(false);
   const [workshop, setWorkshop] = useState(false);
-  const canSave = !!s.model && !!account.user && !account.readOnly;
+  const canSave = !!s.model && !s.blank && !!account.user && !account.readOnly;
   const KEYS = ['follow', 'blink', 'breath', 'physics'] as const;
   const on = KEYS.filter((k) => s.toggles[k]).length;
   return (

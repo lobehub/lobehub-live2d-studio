@@ -30,7 +30,7 @@ const Thumb = ({ size, src }: { size: number; src: string | null }) => (
  */
 export function ProjectSwitcher({ wb }: { wb: Workbench }) {
   const studio = useStudio();
-  const { draftId, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
+  const { blank, draftId, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
   const [open, setOpen] = useState(false);
   const [items, setItems] = useState<ProjectRow[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
@@ -53,14 +53,14 @@ export function ProjectSwitcher({ wb }: { wb: Workbench }) {
     ...items.map((p) => ({ at: pending.get(p.id)?.updatedAt ?? p.updatedAt, draft: null as DraftRow | null, project: p as ProjectRow | null })),
     ...loose.map((d) => ({ at: d.updatedAt, draft: d as DraftRow | null, project: null as ProjectRow | null })),
   ].sort((x, y) => (x.at < y.at ? 1 : -1));
-  const currentId = projectId ?? draftId;
+  const currentId = blank ? null : (projectId ?? draftId);
   // a sample on the stage is only a preview until it is edited: it is neither a work nor a draft
-  const isSample = !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
-  const name = isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
+  const isSample = !blank && !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
+  const name = blank ? t('sw.untitled') : isSample ? `${t('sw.sample')} · ${model?.name}` : projectName || model?.name || t('sw.untitled');
 
   const content = (
     <Flexbox data-testid="project-list" gap={4} style={{ maxHeight: 420, overflowY: 'auto', width: 288 }}>
-      <Button block data-testid="new-project" icon={Plus} onClick={() => { setOpen(false); studio.startCreating('generate'); }} size={'small'}>{t('sw.new')}</Button>
+      <Button block data-testid="new-project" icon={Plus} onClick={() => { setOpen(false); void studio.startCreating('generate'); }} size={'small'}>{t('sw.new')}</Button>
       {samples.length > 0 && (
         <Flexbox gap={2}>
           <Text fontSize={11} style={{ padding: '4px 6px 0' }} type={'secondary'}>{t('sw.fromSample')}</Text>

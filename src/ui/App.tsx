@@ -86,7 +86,9 @@ function Shell({ studio }: { studio: Studio }) {
         onPointerMove={(e) => studio.onPointerMove(e.nativeEvent)}
         onPointerUp={(e) => studio.onPointerUp(e.nativeEvent)}
         ref={canvasRef}
+        style={s.blank ? { visibility: 'hidden' } : undefined}
       />
+      {s.blank && <div data-testid="blank-stage" style={{ alignItems: 'center', color: 'var(--lobe-color-text-tertiary, #888)', display: 'flex', fontSize: 16, inset: 0, justifyContent: 'center', pointerEvents: 'none', position: 'absolute' }}>{t('sw.blank')}</div>}
       <LeftPanel />
       <TopBar />
       <RightPanel />
