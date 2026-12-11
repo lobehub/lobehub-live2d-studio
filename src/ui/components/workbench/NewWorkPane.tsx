@@ -1,6 +1,7 @@
-import { Flexbox, Text } from '@lobehub/ui';
+import { Flexbox, Modal, Text } from '@lobehub/ui';
 import { Images, RefreshCw, Wand2 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
+import { useState } from 'react';
 
 import { t } from '../../i18n.ts';
 import { useSnapshot } from '../../store.tsx';
@@ -38,6 +39,7 @@ function StartCard({ disabled, hint, icon: Icon, id, onClick, title }: { disable
 /** The “New” tab: every way of creating a work is a card. Importing a layered file needs no account, so it sits outside the sign-in gate. */
 export function NewWorkPane({ wb }: { wb: Workbench }) {
   const hasModel = !!useSnapshot().model;
+  const [confirming, setConfirming] = useState(false);
   const cards = (
     <>
       <StartCard hint={t('sw.aiBody')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.aiTitle')} />
@@ -48,8 +50,19 @@ export function NewWorkPane({ wb }: { wb: Workbench }) {
     <Flexbox data-testid="new-work-pane" gap={8}>
       {/* a usable account gets the cards directly; otherwise the gate explains why they are not there */}
       {wb.user && wb.ready && !wb.readOnly ? cards : <Gate wb={wb}>{cards}</Gate>}
-      <StartCard disabled={!hasModel} hint={t('sw.byResplitHint')} icon={RefreshCw} id="resplit" onClick={fire('studio:resplit')} title={t('resplitCurrent')} />
+      <StartCard disabled={!hasModel} hint={t('sw.byResplitHint')} icon={RefreshCw} id="resplit" onClick={() => setConfirming(true)} title={t('resplitCurrent')} />
       <StartCard hint={t('sw.byLayeredHint')} icon={Images} id="layered" onClick={fire('studio:layered')} title={t('importLayered')} />
+      <Modal
+        cancelText={t('art.cancel')}
+        okText={t('resplit.ok')}
+        onCancel={() => setConfirming(false)}
+        onOk={() => { setConfirming(false); fire('studio:resplit')(); }}
+        open={confirming}
+        title={t('resplit.ask')}
+        width={360}
+      >
+        <Text fontSize={13} type={'secondary'}>{t('resplit.warn')}</Text>
+      </Modal>
     </Flexbox>
   );
 }
