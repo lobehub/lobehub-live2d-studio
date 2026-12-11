@@ -10,61 +10,61 @@
     },
     {
       "id": "moon-pianist",
-      "name": "Moon Pianist",
-      "nameZh": "月夜钢琴师",
+      "name": "Kimi",
+      "nameZh": "Kimi",
       "base": "moon-pianist/",
       "thumb": "moon-pianist/thumb.png",
       "hidden": true
     },
     {
       "id": "field-reporter",
-      "name": "Field Reporter",
-      "nameZh": "录音小记者",
+      "name": "MiniMax",
+      "nameZh": "MiniMax",
       "base": "field-reporter/",
       "thumb": "field-reporter/thumb.png",
       "hidden": true
     },
     {
       "id": "sleepy-fox",
-      "name": "Sleepy Fox",
-      "nameZh": "晚安狐狸",
+      "name": "GLM",
+      "nameZh": "GLM",
       "base": "sleepy-fox/",
       "thumb": "sleepy-fox/thumb.png",
       "hidden": true
     },
     {
       "id": "blue-fan",
-      "name": "Blue Fan",
-      "nameZh": "青花折扇",
+      "name": "Qwen",
+      "nameZh": "Qwen",
       "base": "blue-fan/",
       "thumb": "blue-fan/thumb.png",
       "hidden": true
     },
     {
       "id": "moon-pianist-ultra",
-      "name": "Moon Pianist",
-      "nameZh": "月夜钢琴师",
+      "name": "Kimi",
+      "nameZh": "Kimi",
       "base": "moon-pianist-ultra/",
       "thumb": "moon-pianist-ultra/thumb.png"
     },
     {
       "id": "field-reporter-ultra",
-      "name": "Field Reporter",
-      "nameZh": "录音小记者",
+      "name": "MiniMax",
+      "nameZh": "MiniMax",
       "base": "field-reporter-ultra/",
       "thumb": "field-reporter-ultra/thumb.png"
     },
     {
       "id": "sleepy-fox-ultra",
-      "name": "Sleepy Fox",
-      "nameZh": "晚安狐狸",
+      "name": "GLM",
+      "nameZh": "GLM",
       "base": "sleepy-fox-ultra/",
       "thumb": "sleepy-fox-ultra/thumb.png"
     },
     {
       "id": "blue-fan-ultra",
-      "name": "Blue Fan",
-      "nameZh": "青花折扇",
+      "name": "Qwen",
+      "nameZh": "Qwen",
       "base": "blue-fan-ultra/",
       "thumb": "blue-fan-ultra/thumb.png"
     }
