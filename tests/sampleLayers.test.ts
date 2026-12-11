@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
-import { buildRig, depthOf } from '../src/core/rig.ts';
+import { buildPhysics, buildRig, depthOf } from '../src/core/rig.ts';
 import { partAlpha, visibility } from '../src/core/variants.ts';
 import { CLOSEUPS, TIERS } from '../src/lib/splitPlan.ts';
 import { assembleLayered, type PartManifest } from '../src/core/zip.ts';
@@ -44,7 +44,15 @@ describe('fine-grained layer sets are driven from part names alone', () => {
   });
 
   it('gives hair, ahoge, skirt, ribbons, cat ears, arms and bust their own physics', () => {
-    expect(rig.physics.map((p) => p.id)).toEqual(expect.arrayContaining(['hair_front', 'hair_back', 'tail_l', 'tail_r', 'ahoge', 'skirt', 'ribbon', 'cat_ear', 'arm', 'bust']));
+    expect(rig.physics.map((p) => p.id)).toEqual(expect.arrayContaining(['hair_front', 'hair_back', 'hair_side_l', 'hair_side_r', 'ahoge', 'skirt', 'ribbon', 'cat_ear', 'arm', 'bust']));
+  });
+
+  it('side hair and tips are separate chains and a tip hangs off its side lock', () => {
+    const ids = ['hair_side_L', 'hair_side_R', 'hair_tip_L', 'hair_tip_R'];
+    const defs = buildPhysics(ids);
+    expect(defs.map((d) => d.id).sort()).toEqual(['hair_side_l', 'hair_side_r', 'hair_tip_l', 'hair_tip_r']);
+    expect(defs.find((d) => d.id === 'hair_tip_l')!.parent).toBe('hair_side_l');
+    expect(defs.find((d) => d.id === 'hair_tip_r')!.parent).toBe('hair_side_r');
   });
 
   it('head parts turn with the head, body parts do not', () => {
