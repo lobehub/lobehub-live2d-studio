@@ -90,7 +90,7 @@ function Gallery({ onAiSplit, refreshKey }: { onAiSplit: (blob: Blob, name: stri
       {uploadError && <Text fontSize={12} type={'danger'}>{uploadError}</Text>}
       {error && <Text type={'danger'}>{error}</Text>}
       {!shown.length && !error && <Text fontSize={12} type={'secondary'}>{filter === 'uploaded' ? t('art.noUploads') : t('wb.noCreations')}</Text>}
-      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: '1fr 1fr' }}>
+      <div style={{ display: 'grid', gap: 8, gridTemplateColumns: 'repeat(4, minmax(0, 1fr))' }}>
         {shown.map((c) => (
           <div data-creation={c.id} data-origin={c.origin} key={c.id} style={{ aspectRatio: '1 / 1', background: '#fff', borderRadius: 8, overflow: 'hidden', position: 'relative' }} title={`${c.name}\n${timeAgo(c.createdAt)}`}>
             <img alt="" loading="lazy" src={galleryFileUrl(c.id, 'thumb')} style={{ height: '100%', objectFit: 'cover', objectPosition: 'top', width: '100%' }} />
