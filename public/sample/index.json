@@ -5,7 +5,8 @@
       "name": "Claude",
       "nameZh": "Claude",
       "base": "claude/",
-      "thumb": "claude/thumb.png"
+      "thumb": "claude/thumb.png",
+      "hidden": true
     },
     {
       "id": "moon-pianist",
