@@ -1,4 +1,4 @@
-import { ActionIcon, Avatar, Block, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Avatar, Block, Flexbox, Modal, Skeleton, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { Check, Pencil } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -56,12 +56,14 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const usable = !!wb.user && wb.ready;
 
   useEffect(() => { void fetchSamples().then(setSamples, () => setSamples([])); }, []);
   const load = useCallback(() => {
-    listProjects().then(setItems, () => setItems([]));
-    listDrafts().then(setDrafts, () => setDrafts([]));
+    const p = listProjects().then(setItems, () => setItems([]));
+    const d = listDrafts().then(setDrafts, () => setDrafts([]));
+    void Promise.all([p, d]).then(() => setLoaded(true));
   }, []);
   useEffect(() => { if (usable) load(); }, [usable, load, projectsRev]);
 
@@ -128,7 +130,16 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
         <>
           <PanelBlock gap={4} padding={8}>
             <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'} weight={600}>{t('sw.mine')}</Text>
-            {mine.length > 0 ? mine.map((o) => row({ ...o, tag: undefined })) : <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'}>{t('sw.none')}</Text>}
+            {!loaded ? (
+              <Flexbox data-testid="works-skeleton" gap={4}>
+                {[0, 1, 2].map((i) => (
+                  <Flexbox align={'center'} gap={8} horizontal key={i} style={{ padding: 6 }}>
+                    <Skeleton.Avatar shape={'square'} size={28} />
+                    <Skeleton.Text rows={1} width={'70%'} />
+                  </Flexbox>
+                ))}
+              </Flexbox>
+            ) : mine.length > 0 ? mine.map((o) => row({ ...o, tag: undefined })) : <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'}>{t('sw.none')}</Text>}
           </PanelBlock>
           {builtin.length > 0 && (
             <PanelBlock gap={4} padding={8}>
