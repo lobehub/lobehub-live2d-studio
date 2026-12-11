@@ -1,4 +1,4 @@
-import { ActionIcon, Button, Flexbox, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Button, Flexbox, Input, Segmented, Slider, Switch, Tabs, Tag, Text } from '@lobehub/ui';
 import { PanelBlock } from './PanelBlock';
 import { Camera, ChevronDown, Trash2, Settings, Eye, FileArchive, FileJson, EyeOff, Layers, RotateCcw, ScanSearch, SlidersHorizontal, Wind } from 'lucide-react';
 import { memo, useEffect, useRef, useState } from 'react';
@@ -9,7 +9,7 @@ import { LAYER_GROUPS, layerGroup, prettyId, type LayerGroup } from '../../core/
 import { PARAMS } from '../../core/params.ts';
 import { DEFAULT_SETTINGS, type PhysicsSettings } from '../../core/physics.ts';
 import type { ParamDef, RigPart } from '../../core/types.ts';
-import { listProjects, type ProjectRow } from '../../lib/projects.ts';
+import { listProjects, type ProjectRow, renameProject } from '../../lib/projects.ts';
 import { VersionList } from './workbench/VersionsModal.tsx';
 import { getLang, paramLabel, partLabel, t } from '../i18n.ts';
 import { useLiveValues, useSnapshot, useStudio } from '../store.tsx';
@@ -204,6 +204,17 @@ function SettingsTab() {
     return () => { live = false; };
   }, [s.projectId, s.projectsRev]);
   const [confirming, setConfirming] = useState(false);
+  const [name, setName] = useState('');
+  const [renaming, setRenaming] = useState(false);
+  useEffect(() => { setName(project?.name ?? ''); }, [project?.id, project?.name]);
+  const trimmed = name.trim();
+  const saveName = async () => {
+    if (!project || !trimmed || trimmed === project.name || renaming) return;
+    setRenaming(true);
+    await renameProject(project.id, trimmed).catch((e: Error) => studio.say(e.message));
+    setRenaming(false);
+    studio.touchProjects();
+  };
   const currentId = s.projectId ?? s.draftId ?? undefined;
   const rows = [
     { icon: Camera, id: 'btn-export-png', label: t('snapshot'), run: () => void studio.takeSnapshot() },
@@ -212,6 +223,15 @@ function SettingsTab() {
   ];
   return (
     <Flexbox gap={8}>
+      {project && (
+        <PanelBlock data-testid="settings-name" gap={8} padding={12}>
+          <Text weight={600}>{t('proj.nameLabel')}</Text>
+          <Flexbox gap={6} horizontal>
+            <Input data-testid="settings-name-input" maxLength={80} onChange={(e) => setName(e.target.value)} onPressEnter={() => void saveName()} placeholder={t('proj.namePlaceholder')} value={name} />
+            <Button data-testid="settings-name-save" disabled={!trimmed || trimmed === project.name} loading={renaming} onClick={() => void saveName()} variant={'primary'}>{t('proj.ok')}</Button>
+          </Flexbox>
+        </PanelBlock>
+      )}
       <PanelBlock data-testid="settings-versions" gap={8} padding={12}>
         <Flexbox align={'center'} gap={8} horizontal justify={'space-between'}>
           <Text weight={600}>{t('ver.title')}</Text>
