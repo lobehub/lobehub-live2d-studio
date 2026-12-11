@@ -12,7 +12,7 @@ import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
 import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, newProjectId, saveDraft, saveProject, type SplitMeta } from '../lib/projects.ts';
 import { fetchSamples } from '../lib/samples.ts';
-import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitAi, splitLocal, type Model } from './model.ts';
+import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitLocal, type Model } from './model.ts';
 
 export type { Theme } from './themeMode.ts';
 export type StageBg = 'grid' | 'alpha' | 'green' | 'dark';
@@ -512,13 +512,6 @@ export class Studio {
   redetect = (): void => {
     const l = detectLayout(this.snap.model!.source);
     if (l) this.setModel(rebuildFromLayout(this.snap.model!, l), false);
-  };
-  runAi = async (key: string, modelName: string): Promise<string> => {
-    const k = key.trim();
-    const { model: next, notes } = await splitAi(this.snap.model!, k || undefined, modelName);
-    this.setModel(next, false);
-    if (!k) return t('aiNoKey');
-    return notes.length ? `${t('aiFallback')}: ${notes.join('; ')}` : t('aiDone');
   };
 
   // ---- controls ------------------------------------------------------------------------------

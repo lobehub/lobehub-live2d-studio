@@ -1,4 +1,4 @@
-import { Block, Button, Checkbox, Flexbox, Input, Modal, Tabs, Tag, Text } from '@lobehub/ui';
+import { Block, Button, Checkbox, Flexbox, Modal, Tabs, Text } from '@lobehub/ui';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { ownershipOverlay, PART_COLORS, PART_IDS } from '../../core/segmentation.ts';
@@ -54,10 +54,7 @@ export function SplitInspector() {
   const overlayRef = useRef<HTMLCanvasElement | null>(null);
   const dragRef = useRef<Drag | null>(null);
   const [showMask, setShowMask] = useState(true);
-  const [status, setStatus] = useState('');
   const [cat, setCat] = useState<'all' | Category>('all');
-  const [aiKey, setAiKey] = useState((import.meta as unknown as { env?: Record<string, string> }).env?.VITE_GEMINI_API_KEY ?? '');
-  const [aiModel, setAiModel] = useState('gemini-2.5-flash-image');
 
   const draw = useCallback((keepCache = false) => {
     const model = studio.getSnapshot().model;
@@ -208,28 +205,6 @@ export function SplitInspector() {
               );
             })}
           </div>
-          <Block gap={8} padding={12} variant={'outlined'}>
-            <Text fontSize={12} type={'secondary'} weight={600}>{t('aiTitle')}</Text>
-            <Flexbox gap={8}>
-              <Input id="ai-key" onChange={(e) => setAiKey(e.target.value)} placeholder="AIza… / VITE_GEMINI_API_KEY" type="password" value={aiKey} />
-              <Input id="ai-model" onChange={(e) => setAiModel(e.target.value)} value={aiModel} />
-              <Text fontSize={12} type={'secondary'}>{t('aiKey')}</Text>
-              <Button
-                id="ai-run"
-                onClick={async () => {
-                  setStatus(t('loading'));
-                  try {
-                    setStatus(await studio.runAi(aiKey, aiModel));
-                  } catch (e) {
-                    setStatus(`${t('failed')}: ${(e as Error).message}`);
-                  }
-                }}
-              >
-                {t('aiRun')}
-              </Button>
-              {status && <Tag>{status}</Tag>}
-            </Flexbox>
-          </Block>
         </Flexbox>
       </Flexbox>
     </Modal>
