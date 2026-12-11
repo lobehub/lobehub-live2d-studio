@@ -5,35 +5,40 @@
       "name": "Claude",
       "nameZh": "Claude",
       "base": "claude/",
-      "thumb": "claude/thumb.png"
+      "thumb": "claude/thumb.png",
+      "hidden": true
     },
     {
       "id": "moon-pianist",
       "name": "Moon Pianist",
       "nameZh": "月夜钢琴师",
       "base": "moon-pianist/",
-      "thumb": "moon-pianist/thumb.png"
+      "thumb": "moon-pianist/thumb.png",
+      "hidden": true
     },
     {
       "id": "field-reporter",
       "name": "Field Reporter",
       "nameZh": "录音小记者",
       "base": "field-reporter/",
-      "thumb": "field-reporter/thumb.png"
+      "thumb": "field-reporter/thumb.png",
+      "hidden": true
     },
     {
       "id": "sleepy-fox",
       "name": "Sleepy Fox",
       "nameZh": "晚安狐狸",
       "base": "sleepy-fox/",
-      "thumb": "sleepy-fox/thumb.png"
+      "thumb": "sleepy-fox/thumb.png",
+      "hidden": true
     },
     {
       "id": "blue-fan",
       "name": "Blue Fan",
       "nameZh": "青花折扇",
       "base": "blue-fan/",
-      "thumb": "blue-fan/thumb.png"
+      "thumb": "blue-fan/thumb.png",
+      "hidden": true
     }
   ]
 }
