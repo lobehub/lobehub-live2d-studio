@@ -13,7 +13,10 @@ export class Renderer implements MeshRenderer {
   private buffers = new Map<string, Float32Array>();
   triangleCount = 0;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  readonly canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
     const c = canvas.getContext('2d');
     if (!c) throw new Error('2D canvas not available');
     this.ctx = c;

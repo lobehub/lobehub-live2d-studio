@@ -65,7 +65,10 @@ export class GLRenderer implements MeshRenderer {
   private quadUv: WebGLBuffer;
   private quadVao: WebGLVertexArrayObject;
 
-  constructor(readonly canvas: HTMLCanvasElement) {
+  readonly canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
     const gl = canvas.getContext('webgl2', { alpha: true, premultipliedAlpha: true, antialias: true, stencil: true, preserveDrawingBuffer: true });
     if (!gl) throw new Error('WebGL2 not available');
     this.gl = gl;
