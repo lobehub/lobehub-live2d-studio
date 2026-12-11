@@ -1,4 +1,4 @@
-import { Button, Flexbox, Text } from '@lobehub/ui';
+import { Flexbox, Text } from '@lobehub/ui';
 import { Images, RefreshCw, Wand2 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 
@@ -10,13 +10,27 @@ import type { Workbench } from './useWorkbench.ts';
 
 const fire = (name: string) => () => window.dispatchEvent(new CustomEvent(name));
 
-/** One way of starting a work: what it does, and the button that begins it. */
+/** One way of starting a work: the whole card is the click target. */
 function StartCard({ disabled, hint, icon: Icon, id, onClick, title }: { disabled?: boolean; hint: ReactNode; icon: ComponentType<{ size?: number }>; id: string; onClick: () => void; title: string }) {
+  const go = () => { if (!disabled) onClick(); };
   return (
-    <PanelBlock data-testid={`new-card-${id}`} gap={8} padding={12}>
-      <Text weight={600}>{title}</Text>
+    <PanelBlock
+      aria-disabled={disabled || undefined}
+      clickable={!disabled}
+      data-testid={`new-card-${id}`}
+      gap={6}
+      onClick={go}
+      onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); go(); } }}
+      padding={12}
+      role={'button'}
+      style={disabled ? { cursor: 'not-allowed', opacity: 0.5 } : { cursor: 'pointer' }}
+      tabIndex={disabled ? -1 : 0}
+    >
+      <Flexbox align={'center'} gap={8} horizontal>
+        <Icon size={14} />
+        <Text weight={600}>{title}</Text>
+      </Flexbox>
       <Text fontSize={12} type={'secondary'}>{hint}</Text>
-      <Button block data-testid={`new-${id}`} disabled={disabled} icon={<Icon size={14} />} onClick={onClick} size={'small'}>{title}</Button>
     </PanelBlock>
   );
 }
@@ -26,16 +40,8 @@ export function NewWorkPane({ wb }: { wb: Workbench }) {
   const hasModel = !!useSnapshot().model;
   const cards = (
     <>
-      <PanelBlock data-testid="new-card-generate" gap={8} padding={12}>
-        <Text weight={600}>{t('sw.aiTitle')}</Text>
-        <Text fontSize={12} type={'secondary'}>{t('sw.aiBody')}</Text>
-        <Button block data-testid="new-generate" icon={<Wand2 size={14} />} onClick={fire('studio:newwork')} size={'small'}>{t('sw.byGenerate')}</Button>
-      </PanelBlock>
-      <PanelBlock data-testid="new-card-gallery" gap={8} padding={12}>
-        <Text weight={600}>{t('sp.pickArtwork')}</Text>
-        <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
-        <Button block data-testid="new-gallery" icon={<Images size={14} />} onClick={fire('studio:gallery')} size={'small'}>{t('sp.openGallery')}</Button>
-      </PanelBlock>
+      <StartCard hint={t('sw.aiBody')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.aiTitle')} />
+      <StartCard hint={t('sp.emptyBody')} icon={Images} id="gallery" onClick={fire('studio:gallery')} title={t('sp.pickArtwork')} />
     </>
   );
   return (
