@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
+import { rawToCanvas } from '../imageio.ts';
 import { fetchGalleryBlob } from '../../lib/gallery.ts';
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
@@ -199,6 +200,7 @@ export function LeftPanel() {
       {tab === 'split' && (
         <Flexbox gap={8}>
           <Button block data-testid="import-layered" icon={Images} onClick={() => document.getElementById('layered-input')?.click()} size={'small'}>{t('importLayered')}</Button>
+          <Button block data-testid="resplit-current" disabled={!s.model} onClick={() => { const m = s.model; if (m) rawToCanvas(m.source).toBlob((b) => { if (b) void openAi(b, m.name); }, 'image/png'); }} size={'small'}>{t('resplitCurrent')}</Button>
           <Button block data-testid="open-inspector" disabled={!s.model} icon={ScanFace} onClick={studio.openInspector} size={'small'}>{t('inspector')}</Button>
         </Flexbox>
       )}
