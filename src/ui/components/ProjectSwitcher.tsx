@@ -50,7 +50,7 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   return (
     <>
       <PanelBlock align={'center'} gap={8} horizontal padding={12}>
-        {thumb ? <Avatar avatar={thumb} data-testid="brand-avatar" shape={'square'} size={28} /> : <LobeHub.Color size={22} />}
+        {thumb ? <Avatar avatar={thumb} data-testid="brand-avatar" shape={'circle'} size={28} /> : <LobeHub.Color size={22} />}
         <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
         {actions}
       </PanelBlock>
@@ -60,12 +60,12 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
 }
 
 /**
- * The works tab: the selected work in full at the top, then every work on the account (and the built-in ones) as a list. Picking
+ * The works tab: every work on the account (and the built-in ones) as a list. Picking
  * a row opens it on the stage; every other tab edits that work.
  */
 export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workbench }) {
   const studio = useStudio();
-  const { draftId, lang, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
+  const { draftId, lang, model, projectId, projectsRev, unsaved } = useSnapshot();
   const [items, setItems] = useState<ProjectRow[]>([]);
   const [drafts, setDrafts] = useState<DraftRow[]>([]);
   const [samples, setSamples] = useState<SampleEntry[]>([]);
@@ -94,10 +94,6 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
   ].sort((x, y) => (x.at < y.at ? 1 : -1));
   const builtin = samples.map((x) => ({ label: lang === 'zh' && x.nameZh ? x.nameZh : x.name, tag: t('sw.sample'), thumb: x.thumb, value: `${BUILTIN}${x.id}` }));
   const currentValue = currentId && mine.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined;
-  const sampleNow = isSample ? samples.find((x) => x.id === model?.name) : undefined;
-  const title = sampleNow ? (lang === 'zh' && sampleNow.nameZh ? sampleNow.nameZh : sampleNow.name) : projectName || model?.name || t('sw.untitled');
-  const cur = items.find((p) => p.id === currentId) ?? null;
-  const currentThumb = sampleNow?.thumb ?? mine.find((o) => o.value === currentValue)?.thumb;
 
   const choose = (id: string) => {
     if (id.startsWith(BUILTIN)) { void studio.loadSample(id.slice(BUILTIN.length)); onPicked?.(); return; }
@@ -108,8 +104,8 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
   };
 
   const avatar = (name: string, thumb: string | undefined, size: number) => thumb
-    ? <Avatar avatar={thumb} shape={'square'} size={size} title={name} />
-    : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: size / 2, fontWeight: 600, height: size, justifyContent: 'center', width: size }}>{name.slice(0, 1).toUpperCase()}</span>;
+    ? <Avatar avatar={thumb} shape={'circle'} size={size} title={name} />
+    : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: '50%', display: 'inline-flex', flex: 'none', fontSize: size / 2, fontWeight: 600, height: size, justifyContent: 'center', width: size }}>{name.slice(0, 1).toUpperCase()}</span>;
 
   const row = (o: { label: string; tag?: string; thumb?: string; value: string }, own = false) => (
     <Block
@@ -145,15 +141,6 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
 
   return (
     <>
-      <PanelBlock data-testid="work-current" gap={10} padding={12}>
-        <Flexbox align={'center'} gap={12} horizontal>
-          {avatar(title, currentThumb, 64)}
-          <Text data-testid="work-select" style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }} weight={600}>{title}</Text>
-          {cur && (
-            <ActionIcon aria-label={t('proj.rename')} icon={Pencil} onClick={() => setRenaming(cur)} size={'small'} title={t('proj.rename')} />
-          )}
-        </Flexbox>
-      </PanelBlock>
       {usable ? (
         <>
           <PanelBlock gap={4} padding={8}>
