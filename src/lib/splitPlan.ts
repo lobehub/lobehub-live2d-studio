@@ -38,6 +38,7 @@ export const LAYERS = {
   back_hair:
     'the back hair only: all of the hair mass behind the head and body, including any twin tails or long strands falling behind, WITHOUT the front bangs; where the face and neck were, draw the hair mass as a solid shape. No face, no skin, no clothes.',
   body: 'the body and clothes below the head only, WITHOUT the arms and sleeves: collar, upper body, any bow or tie, belt, skirt or trousers, neck, legs, stockings and shoes. No head, no hair, no hat, no arms or sleeves; paint naturally and completely what the sleeves and hair covered.',
+  tail: 'only the animal tail (for example a fox or cat tail) hanging behind the body, complete from its root to its tip, with its fur and colours. Complete the root and the part the body, skirt or hair covered. No body, no hair, no clothes, no legs.',
   hair_side_l: HAIR_SIDE_PROMPT('LEFT'),
   hair_side_r: HAIR_SIDE_PROMPT('RIGHT'),
   hair_tip_l: HAIR_TIP_PROMPT('LEFT'),

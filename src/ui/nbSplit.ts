@@ -328,6 +328,7 @@ const BASE_META: Record<string, Meta> = {
   hair_tip_l: { group: 'hair', name: 'Left Hair Tips', nameZh: '左发梢', z: 5 },
   hair_tip_r: { group: 'hair', name: 'Right Hair Tips', nameZh: '右发梢', z: 5 },
   mouth: { group: 'face', name: 'Mouth', nameZh: '嘴', z: 9 },
+  tail: { group: 'body', name: 'Tail', nameZh: '尾巴', z: 2.5 },
 };
 const ROLE_ZH: Record<string, string> = { closed: '闭眼', highlight: '高光', iris: '虹膜', lashes: '睫毛', sclera: '眼白', smile: '笑眼', starry: '星星眼' };
 const MOUTH_ZH: Record<string, string> = { mouth_a: '嘴 啊', mouth_i: '嘴 咿', mouth_o: '嘴 哦', mouth_open: '嘴 张开', mouth_smile: '嘴 微笑' };
