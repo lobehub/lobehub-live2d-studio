@@ -136,6 +136,8 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
               { icon: Upload, key: 'upload', label: t('sw.byUpload'), onClick: () => window.dispatchEvent(new CustomEvent('studio:upload')) },
             ]}
             placement={'bottomLeft'}
+            // the menu is as wide as the button it opens from
+            popupProps={{ style: { minWidth: 'var(--anchor-width)' } }}
           >
             <Button block data-testid="new-project" icon={Plus} size={'small'} style={{ flex: 1 }}>{t('sw.new')} <ChevronDown size={12} /></Button>
           </DropdownMenu>
