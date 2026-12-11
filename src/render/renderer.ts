@@ -2,7 +2,7 @@ import { deformPart, makeCtx, transformPoint } from '../core/deform.ts';
 import type { Values } from '../core/params.ts';
 import { partAlpha, visibility } from '../core/variants.ts';
 import type { Rig } from '../core/types.ts';
-import { fitViewFor, makeTearSprite, tearQuads, type DrawOptions, type MeshRenderer, type View } from './types.ts';
+import { fitViewFor, type DrawOptions, type MeshRenderer, type View } from './types.ts';
 
 /** Canvas2D mesh renderer: every triangle of every deformed part is drawn with an affine texture map. */
 export class Renderer implements MeshRenderer {
@@ -12,7 +12,6 @@ export class Renderer implements MeshRenderer {
   private textures = new Map<string, HTMLCanvasElement>();
   private buffers = new Map<string, Float32Array>();
   triangleCount = 0;
-  private tearSprite: HTMLCanvasElement | null = null;
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const c = canvas.getContext('2d');
@@ -57,7 +56,7 @@ export class Renderer implements MeshRenderer {
       c.globalAlpha = alpha;
       if (!opt.hidden.has(part.id)) this.drawMesh(part.mesh.triangles, part.mesh.uvs, buf, tex, k, ox, oy);
       c.globalAlpha = 1;
-      if (part.id === 'face' || part.id === 'face_base') { this.drawBlush(fctx, rig, values, k, ox, oy); this.drawTears(fctx, rig, values, k, ox, oy); }
+      if (part.id === 'face' || part.id === 'face_base') this.drawBlush(fctx, rig, values, k, ox, oy);
     }
 
     if (opt.mesh) {
@@ -82,25 +81,6 @@ export class Renderer implements MeshRenderer {
         c.stroke();
       }
     }
-  }
-
-  private drawTears(fctx: ReturnType<typeof makeCtx>, rig: Rig, v: Values, k: number, ox: number, oy: number): void {
-    const face = rig.parts.find((p) => p.id === 'face' || p.id === 'face_base');
-    const quads = face ? tearQuads(rig, v) : [];
-    if (!face || !quads.length) return;
-    const sprite = (this.tearSprite ??= makeTearSprite());
-    const c = this.ctx;
-    for (const [x, y, w, h] of quads) {
-      const tl = transformPoint(fctx, face, x, y);
-      const tr = transformPoint(fctx, face, x + w, y);
-      const bl = transformPoint(fctx, face, x, y + h);
-      // the sprite's own pixel grid (32 x 128) is mapped onto the deformed quad
-      c.setTransform(((tr[0] - tl[0]) * k) / 32, ((tr[1] - tl[1]) * k) / 32, ((bl[0] - tl[0]) * k) / 128, ((bl[1] - tl[1]) * k) / 128, tl[0] * k + ox, tl[1] * k + oy);
-      c.globalAlpha = 0.9;
-      c.drawImage(sprite, 0, 0);
-      c.globalAlpha = 1;
-    }
-    c.setTransform(1, 0, 0, 1, 0, 0);
   }
 
   private drawBlush(fctx: ReturnType<typeof makeCtx>, rig: Rig, v: Values, k: number, ox: number, oy: number): void {

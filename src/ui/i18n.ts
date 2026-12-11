@@ -1107,7 +1107,6 @@ const LABELS: Record<string, { zh: string; ja: string; en: string }> = {
   ParamBrowY: { zh: '眉 表情', ja: '眉 表情', en: 'Brow' },
   ParamMouthOpenY: { zh: '口 开闭', ja: '口 開閉', en: 'Mouth open' },
   ParamCheek: { zh: '腮红', ja: '照れチーク', en: 'Blush' },
-  ParamTears: { zh: '泪水', ja: '涙', en: 'Tears' },
   ParamBodyAngleX: { zh: '体 X (重心)', ja: '体 X (重心)', en: 'Body X' },
   ParamBodyAngleZ: { zh: '体 Z (扭转)', ja: '体 Z (ひねり)', en: 'Body Z' },
   ParamBreath: { zh: '呼吸', ja: '呼吸', en: 'Breath' },
