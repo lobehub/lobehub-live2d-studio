@@ -126,7 +126,7 @@ describe('starry eyes never ghost over a smiling or closed eye', () => {
   it('the "happy" preset (smile 0.9 + starry 0.35) shows the smile eye with no star layer', () => {
     const happy = { ParamEyeLSmile: 0.9, ParamEyeRSmile: 0.9, ParamEyeStarry: 0.35 };
     expect(a('eye_l_starry', happy)).toBeLessThan(0.05);
-    expect(a('eye_l_smile', happy)).toBeCloseTo(0.9);
+    expect(a('eye_l_smile', happy)).toBe(1);
   });
   it('the open eye layers are fully hidden under the happy smile, so nothing ghosts beside the arc', () => {
     const happy = { ParamEyeLSmile: 0.9, ParamEyeRSmile: 0.9, ParamEyeStarry: 0.35 };
@@ -134,6 +134,11 @@ describe('starry eyes never ghost over a smiling or closed eye', () => {
     expect(a('eye_l_iris', happy)).toBe(0);
     expect(a('eye_l_lashes', happy)).toBe(0);
     expect(a('eye_l_crease', happy)).toBe(0);
+  });
+  it('a gentle smile (smug, 0.2) keeps the open eye whole and shows no smile arc on top', () => {
+    const smug = { ParamEyeLOpen: 0.78, ParamEyeLSmile: 0.2 };
+    expect(a('eye_l_smile', smug)).toBe(0);
+    expect(a('eye_l', smug)).toBe(1);
   });
   it('an open eye still gets the stars', () => {
     expect(a('eye_l_starry', { ParamEyeStarry: 0.35 })).toBeCloseTo(0.35);

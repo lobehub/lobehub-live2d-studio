@@ -97,7 +97,8 @@ export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
     const hasSmile = h(`eye_${p}_smile`);
     const hasClosed = h(`eye_${p}_closed`);
     // a smile layer shows by itself; without one a wide smile reads as closed eyes
-    const smile = hasSmile ? smileRaw : 0;
+    // narrow hand-over (0.3 → 0.55): a gentle smile (the "smug" preset, 0.2) keeps the open eye as is, with no half-faded smile arc re-pasted on top
+    const smile = hasSmile ? c01((smileRaw - 0.3) / 0.25) : 0;
     // the closed layer takes over only once the open eye has bent shut (narrow hand-over window) rather than cross-fading over a wide range
     const ze = Math.max(c01((0.14 - open) / 0.08), hasSmile ? 0 : c01((smileRaw - 0.55) / 0.3));
     return { closed: hasClosed ? c01(ze) : 0, smile };
@@ -148,9 +149,8 @@ export function partAlpha(id: string, v: Values, vis: Visibility = visibility(v)
     case 'eyeSmile': return vis.smile[r.side];
     // sparkles only show on an open eye: a smiling or closed eye must not get a ghost of them on top
     case 'eyeStarry': return vis.starry * Math.max(0, 1 - vis.closed[r.side] * 1.2) * (1 - vis.smile[r.side]);
-    case 'eyeCrease': return Math.max(0.28, 1 - vis.closed[r.side] * 0.7) * (1 - c01(vis.smile[r.side] * 1.6));
-    // the open eye is fully gone well before the smile reaches its preset strength (0.9), or its lashes/iris ghost beside the smile arc
-    case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side], c01(vis.smile[r.side] * 1.6)));
+    case 'eyeCrease': return Math.max(0.28, 1 - vis.closed[r.side] * 0.7) * (1 - vis.smile[r.side]);
+        case 'eyeBase': return Math.max(0, 1 - Math.max(vis.closed[r.side], vis.smile[r.side]));
     case 'mouthBase': return vis.mouthBase;
     case 'mouthOpen': return vis.mouthOpen;
     case 'mouthCavity': return vis.cavity;
