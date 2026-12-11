@@ -96,6 +96,11 @@ describe('wide-open "ah" and teeth "ee" mouths', () => {
     expect(a('mouth_a', { ParamMouthOpenY: 0.95 })).toBe(1);
     expect(a('mouth_open', { ParamMouthOpenY: 0.95 })).toBe(0);
   });
+  it('the "surprised" preset shows one mouth shape, never two cross-faded', () => {
+    const v = { ParamMouthOpenY: 0.75, ParamMouthFunnel: 0.15 };
+    const shown = ['mouth', 'mouth_open', 'mouth_a', 'mouth_i', 'mouth_o', 'mouth_smile'].filter((id) => a(id, v) > 0.05);
+    expect(shown).toEqual(['mouth_a']);
+  });
   it('a wide, half-open mouth shows the teeth "ee"; rounding the lips overrides it', () => {
     expect(a('mouth_i', { ParamMouthOpenY: 0.34, ParamMouthForm: 1 })).toBe(1);
     expect(a('mouth_open', { ParamMouthOpenY: 0.34, ParamMouthForm: 1 })).toBe(0);

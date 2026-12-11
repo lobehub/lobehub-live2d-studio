@@ -117,7 +117,8 @@ export function visibility(v: Values, has?: ReadonlySet<string>): Visibility {
   const hasI = !!lc && lc.has('mouth_i');
   const rawOpen = hasOpen ? da * (1 - (hasPout ? la * 0.96 : 0)) : 0;
   // the wide 'ah' takes over from the medium mouth as it opens; the teeth 'ee' shows for a wide, half-open mouth
-  const aAmt = hasA ? ss(c01((open - 0.55) * 3)) * (1 - la) : 0;
+  // a narrow hand-over window: two different mouth drawings cross-faded over a wide range read as a doubled mouth (the "surprised" preset)
+  const aAmt = hasA ? c01((open - 0.58) / 0.1) * (1 - la) : 0;
   const iAmt = hasI ? c01((form - 0.5) * 3) * c01((open - 0.1) * 8) * (1 - c01((open - 0.65) * 6)) * (1 - la) : 0;
   const openAmt = rawOpen * (1 - aAmt) * (1 - iAmt);
   const sm = !lc || lc.has('mouth_smile') ? ss(c01((form - 0.4) * 2)) * (1 - Math.max(openAmt, pout, aAmt, iAmt)) : 0;
