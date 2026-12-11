@@ -1,6 +1,6 @@
 import { NotSignedInError } from '../lib/lobehub.ts';
-import { TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
-import { type Assembled, assembleSplit, type DoneLayer, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
+import { type DetectedPart, TIERS, type Tier, tierForLayers } from '../lib/splitPlan.ts';
+import { type Assembled, assembleSplit, type DoneLayer, detectExtras, drawLayer, layerDefaultPrompt, type PlacedCache, prepareSplit, type SplitCtx, type SplitLayerId } from './nbSplit.ts';
 
 export type LayerStatus = 'idle' | 'queued' | 'running' | 'done' | 'error';
 
@@ -8,6 +8,8 @@ export interface SplitLayerState {
   edited: boolean;
   error: string;
   id: SplitLayerId;
+  /** name of a detected accessory, which has no built-in label */
+  label?: string;
   /** the layer is drawn but something about it needs a look (a front hair that covers the face) */
   warn: string;
   /** the part of the prompt a person can edit */
@@ -17,9 +19,15 @@ export interface SplitLayerState {
   version: number;
 }
 
+export interface ExtraPart { checked: boolean; id: string; name: string; nameZh: string }
+
 export interface SplitSnapshot {
   assembling: boolean;
+  /** a vision model is looking for accessories */
+  detecting: boolean;
   error: string;
+  /** accessories found in the picture (ultra tier): each can be drawn as its own layer */
+  extras: ExtraPart[];
   /** the ids of the chosen tier, in the order they are listed */
   ids: SplitLayerId[];
   layers: SplitLayerState[];
@@ -59,9 +67,12 @@ export class SplitSession {
   private readonly states = new Map<SplitLayerId, Omit<SplitLayerState, 'id'>>();
   private snap: SplitSnapshot;
   private tier: Tier = TIERS[1];
+  private extras: DetectedPart[] = [];
+  private readonly chosen = new Set<string>();
+  private detected = false;
 
   constructor(private readonly source: Blob, name: string, private readonly hooks: Hooks) {
-    this.snap = { assembling: false, error: '', ids: [], layers: [], name, phase: 'preparing', sourceUrl: URL.createObjectURL(source), tierId: this.tier.id };
+    this.snap = { assembling: false, detecting: false, error: '', extras: [], ids: [], layers: [], name, phase: 'preparing', sourceUrl: URL.createObjectURL(source), tierId: this.tier.id };
     this.refresh();
   }
 
@@ -108,23 +119,57 @@ export class SplitSession {
     const next = TIERS.find((t) => t.id === id);
     if (!next || !next.available || next.id === this.tier.id) return;
     this.tier = next;
-    // body and front hair read differently in the ultra tier: an unedited prompt follows the tier
-    for (const id of ['body', 'front_hair']) {
+    this.syncPrompts();
+    this.refresh();
+    if (next.id === 'ultra' && !this.detected) void this.detect();
+    void this.assemble();
+  }
+
+  /** body, front hair and detected accessories read differently in the ultra tier: an unedited prompt follows the tier and the choice */
+  private syncPrompts(): void {
+    for (const id of ['body', 'front_hair', ...this.extras.map((e) => e.id)]) {
       const st = this.states.get(id);
-      if (st && !st.edited) this.states.set(id, { ...st, prompt: layerDefaultPrompt(id, next.id) });
+      if (st && !st.edited) this.states.set(id, { ...st, prompt: layerDefaultPrompt(id, this.tier.id, this.chosenExtras()) });
     }
+  }
+
+  private chosenExtras(): DetectedPart[] {
+    return this.extras.filter((e) => this.chosen.has(e.id));
+  }
+
+  /** Looks for accessories once, when the ultra tier is first chosen. A failure just means there are none to offer. */
+  private async detect(): Promise<void> {
+    if (!this.ctx || this.detected || this.snap.detecting) return;
+    this.snap = { ...this.snap, detecting: true };
+    this.refresh();
+    const found = await detectExtras(this.ctx);
+    this.detected = true;
+    this.extras = found;
+    for (const e of found) this.chosen.add(e.id);
+    this.snap = { ...this.snap, detecting: false };
+    this.syncPrompts();
+    this.refresh();
+    void this.assemble();
+  }
+
+  /** Includes or leaves out a detected accessory (and so whether it is drawn and paid for). */
+  toggleExtra(id: string): void {
+    if (!this.extras.some((e) => e.id === id)) return;
+    if (this.chosen.has(id)) this.chosen.delete(id);
+    else this.chosen.add(id);
+    this.syncPrompts();
     this.refresh();
     void this.assemble();
   }
 
   setPrompt(id: SplitLayerId, text: string): void {
     const s = this.state(id);
-    this.states.set(id, { ...s, edited: text !== layerDefaultPrompt(id, this.tier.id), prompt: text });
+    this.states.set(id, { ...s, edited: text !== layerDefaultPrompt(id, this.tier.id, this.chosenExtras()), prompt: text });
     this.refresh();
   }
 
   resetPrompt(id: SplitLayerId): void {
-    this.setPrompt(id, layerDefaultPrompt(id, this.tier.id));
+    this.setPrompt(id, layerDefaultPrompt(id, this.tier.id, this.chosenExtras()));
   }
 
   /** the layers of the chosen tier that are not drawn yet (or failed) */
@@ -163,13 +208,13 @@ export class SplitSession {
   }
 
   private ids(): SplitLayerId[] {
-    return [...this.tier.layers, ...this.tier.closeups];
+    return [...this.tier.layers, ...(this.tier.id === 'ultra' ? this.chosenExtras().map((e) => e.id) : []), ...this.tier.closeups];
   }
 
   private state(id: SplitLayerId): Omit<SplitLayerState, 'id'> {
     let s = this.states.get(id);
     if (!s) {
-      s = { edited: false, error: '', prompt: layerDefaultPrompt(id, this.tier.id), status: 'idle', thumb: null, version: 0, warn: '' };
+      s = { edited: false, error: '', prompt: layerDefaultPrompt(id, this.tier.id, this.chosenExtras()), status: 'idle', thumb: null, version: 0, warn: '' };
       this.states.set(id, s);
     }
     return s;
@@ -260,7 +305,14 @@ export class SplitSession {
 
   private refresh(): void {
     const ids = this.ids();
-    this.snap = { ...this.snap, ids, layers: ids.map((id) => ({ id, ...this.state(id) })), tierId: this.tier.id };
+    const names = new Map(this.extras.map((e) => [e.id, e.nameZh || e.name]));
+    this.snap = {
+      ...this.snap,
+      extras: this.tier.id === 'ultra' ? this.extras.map((e) => ({ checked: this.chosen.has(e.id), id: e.id, name: e.name, nameZh: e.nameZh })) : [],
+      ids,
+      layers: ids.map((id) => ({ id, ...this.state(id), ...(names.has(id) ? { label: names.get(id) } : {}) })),
+      tierId: this.tier.id,
+    };
     for (const l of [...this.listeners]) l();
   }
 }

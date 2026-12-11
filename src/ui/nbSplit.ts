@@ -1,7 +1,9 @@
-import { createImageTopic, fetchGeneratedBlob, generateImage, uploadReference } from '../lib/lobehub.ts';
+import { createImageTopic, detectParts, fetchGeneratedBlob, generateImage, uploadReference } from '../lib/lobehub.ts';
 import type { PartManifest } from '../core/zip.ts';
 import {
   CLOSEUPS,
+  type DetectedPart,
+  isCustomLayer,
   type CloseupGeom,
   type CloseupId,
   type CloseupSpec,
@@ -114,7 +116,7 @@ export async function prepareSplit(source: Blob, layout?: Partial<Layout>): Prom
 }
 
 /** What a layer is, in words: the part of its prompt a person can edit. */
-export const layerDefaultPrompt = (id: SplitLayerId, tierId: Tier['id'] = 'standard'): string => tierPrompt(id, tierId) ?? (id in LAYERS ? LAYERS[id as keyof typeof LAYERS] : CLOSEUPS[id as CloseupId].prompt);
+export const layerDefaultPrompt = (id: SplitLayerId, tierId: Tier['id'] = 'standard', extras: DetectedPart[] = []): string => tierPrompt(id, tierId, extras) ?? (id in LAYERS ? LAYERS[id as keyof typeof LAYERS] : CLOSEUPS[id as CloseupId].prompt);
 
 const referenceUrl = (ctx: SplitCtx, which: 'full' | CropId): Promise<string> => {
   let p = ctx.uploads.get(which);
@@ -130,7 +132,7 @@ const referenceUrl = (ctx: SplitCtx, which: 'full' | CropId): Promise<string> =>
 
 /** Draws one layer with Nano Banana 3 (one billed generation) and returns it as a PNG file. */
 export async function drawLayer(ctx: SplitCtx, id: SplitLayerId, prompt: string, signal: AbortSignal, onStatus?: (s: string) => void): Promise<File> {
-  const full = id in LAYERS;
+  const full = id in LAYERS || isCustomLayer(id);
   const crop = full ? null : CLOSEUPS[id as CloseupId].crop;
   const reference = await referenceUrl(ctx, crop ?? 'full');
   ctx.topic ??= createImageTopic();
@@ -165,7 +167,7 @@ export async function assembleSplit(ctx: SplitCtx, name: string, ids: SplitLayer
   // the model canvas is the size the model returned for a full-picture layer (the reference canvas until there is one)
   let aiW = ctx.ref.width;
   let aiH = ctx.ref.height;
-  const firstFull = ids.find((id) => id in LAYERS && done.has(id));
+  const firstFull = ids.find((id) => (id in LAYERS || isCustomLayer(id)) && done.has(id));
   if (firstFull) {
     const bmp = await createImageBitmap(done.get(firstFull)!.file);
     aiW = bmp.width;
@@ -184,7 +186,7 @@ export async function assembleSplit(ctx: SplitCtx, name: string, ids: SplitLayer
     const bmp = await createImageBitmap(entry.file);
     const parts: PlacedLayer[] = [];
     let warn: string | undefined;
-    if (id in LAYERS) {
+    if (id in LAYERS || isCustomLayer(id)) {
       const t = trimLayer(bmp);
       if (t) {
         parts.push({ ...t, id });
@@ -345,9 +347,28 @@ const BASE_META: Record<string, Meta> = {
 const ROLE_ZH: Record<string, string> = { closed: '闭眼', highlight: '高光', iris: '虹膜', lashes: '睫毛', sclera: '眼白', smile: '笑眼', starry: '星星眼' };
 const MOUTH_ZH: Record<string, string> = { mouth_a: '嘴 啊', mouth_i: '嘴 咿', mouth_o: '嘴 哦', mouth_open: '嘴 张开', mouth_smile: '嘴 微笑' };
 
+/** names of detected accessories, set by the session so the layers panel and the manifest show them */
+const customNames = new Map<string, { name: string; nameZh: string }>();
+export const setCustomNames = (parts: DetectedPart[]): void => { for (const p of parts) customNames.set(p.id, { name: p.name, nameZh: p.nameZh }); };
+
+/** Looks at the picture once and lists the extra accessories it has (props, bags, capes, tails ...); never throws. */
+export async function detectExtras(ctx: SplitCtx): Promise<DetectedPart[]> {
+  try {
+    const found = await detectParts(await referenceUrl(ctx, 'full'));
+    setCustomNames(found);
+    return found;
+  } catch {
+    return [];
+  }
+}
+
 const metaOf = (id: string): Meta => {
   const known = BASE_META[id];
   if (known) return known;
+  if (isCustomLayer(id)) {
+    const n = customNames.get(id);
+    return { group: 'accessory', name: n?.name ?? id, nameZh: n?.nameZh ?? n?.name ?? id, z: id.includes('_head_') ? 11.4 : 5.1 };
+  }
   const eye = /^eye_([lr])_(\w+)$/.exec(id);
   if (eye) {
     const role = eye[2];

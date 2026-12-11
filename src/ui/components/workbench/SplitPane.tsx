@@ -13,8 +13,9 @@ import { ArtworkGrid } from './ArtworkPicker.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
-const GROUPS: { id: 'body' | 'eyes' | 'face'; match: (id: string) => boolean }[] = [
+const GROUPS: { id: 'body' | 'extra' | 'eyes' | 'face'; match: (id: string) => boolean }[] = [
   { id: 'body', match: (id) => ['back_hair', 'front_hair', 'body', 'arm_l', 'arm_r'].includes(id) },
+  { id: 'extra', match: (id) => id.startsWith('acc_') },
   { id: 'face', match: (id) => id === 'face' || id.startsWith('mouth') },
   { id: 'eyes', match: (id) => id.startsWith('eye') },
 ];
@@ -32,7 +33,7 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
           {layer.thumb && <img alt="" src={layer.thumb} style={{ height: '100%', objectFit: 'contain', width: '100%' }} />}
         </div>
         <Flexbox flex={1} style={{ minWidth: 0 }}>
-          <Text ellipsis fontSize={13} weight={500}>{t(`layer.${layer.id}`)}</Text>
+          <Text ellipsis fontSize={13} weight={500}>{layer.label ?? t(`layer.${layer.id}`)}</Text>
           <Flexbox align={'center'} gap={4} horizontal>
             {queued ? <Clock size={12} /> : running ? <Loader2 className="spin" size={12} /> : layer.status === 'done' ? <Check size={12} /> : layer.status === 'error' ? <AlertTriangle size={12} /> : null}
             <Text fontSize={12} type={layer.status === 'error' ? 'danger' : 'secondary'}>{t(`sp.status.${layer.status}`)}</Text>
@@ -121,12 +122,24 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
             <Segmented
               block
               data-testid="split-tier"
-              onChange={(v) => session.setTier(v as 'basic' | 'standard' | 'fine')}
+              onChange={(v) => session.setTier(v as 'basic' | 'standard' | 'fine' | 'ultra')}
               options={TIERS.map((x) => ({ disabled: !x.available, label: `${t(`split.tier.${x.id}`).replace(/（.*）/, '')} · ${tierImages(x)}`, value: x.id }))}
               size={'small'}
               value={snap.tierId}
             />
             <Text fontSize={12} type={'secondary'}>{t(`split.tier.${tier.id}.body`)}</Text>
+            {tier.id === 'ultra' && (snap.detecting || snap.extras.length > 0) && (
+              <Flexbox data-testid="split-extras" gap={4}>
+                <Text fontSize={12} weight={600}>{t('sp.extras')}</Text>
+                {snap.detecting && <Text fontSize={12} type={'secondary'}>{t('sp.detecting')}</Text>}
+                {snap.extras.map((e) => (
+                  <label key={e.id} style={{ alignItems: 'center', cursor: readOnly ? 'default' : 'pointer', display: 'flex', fontSize: 13, gap: 6 }}>
+                    <input checked={e.checked} disabled={readOnly} onChange={() => session.toggleExtra(e.id)} type="checkbox" />
+                    {e.nameZh || e.name}
+                  </label>
+                ))}
+              </Flexbox>
+            )}
           </Flexbox>
 
           <PanelBlock gap={6} padding={10}>

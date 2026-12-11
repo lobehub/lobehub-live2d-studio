@@ -133,7 +133,7 @@ export type CropId = 'eyes' | 'face';
  * eyes, mouth) is a small part that ends up a few hundred pixels wide, so 1K is plenty and costs and waits much less.
  */
 export const SMALL_LAYERS = new Set<string>(['hair_ornament', 'waist_ornament', 'chest_bow', 'headwear', 'ahoge', 'cat_ear_l', 'cat_ear_r']);
-export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS || SMALL_LAYERS.has(id) ? '1K' : '2K');
+export const layerResolution = (id: string): '1K' | '2K' => (id in CLOSEUPS || SMALL_LAYERS.has(id) || isCustomLayer(id) ? '1K' : '2K');
 
 /**
  * The hair is drawn as six independent blocks so each can swing on its own spring (see SWAY in core/rig.ts): a commercial rig
@@ -194,11 +194,11 @@ const EXCLUDES: Partial<Record<LayerId, string>> = {
 };
 const unique = (a: string[]) => [...new Set(a)];
 /** The body without whatever the chosen layers take over; paints plainly what they covered. */
-export const ultraBodyPrompt = (chosen: LayerId[]): string =>
-  `the upper body and clothes only, WITHOUT the arms and sleeves: collar, chest, blouse or jacket body, belt, and the neck. No head, no hair, no hat, no arms or sleeves, ${unique(chosen.filter((c) => c !== 'front_hair').map((c) => EXCLUDES[c] ?? '').filter(Boolean)).join(', ')}, and nothing below the hips. Paint naturally and completely what the sleeves and the removed parts covered.`;
+export const ultraBodyPrompt = (chosen: LayerId[], extras: DetectedPart[] = []): string =>
+  `the upper body and clothes only, WITHOUT the arms and sleeves: collar, chest, blouse or jacket body, belt, and the neck. No head, no hair, no hat, no arms or sleeves, ${unique([...chosen.filter((c) => c !== 'front_hair').map((c) => EXCLUDES[c] ?? ''), ...extras.map((e) => e.description)].filter(Boolean)).join(', ')}, and nothing below the hips. Paint naturally and completely what the sleeves and the removed parts covered.`;
 /** The front hair without the ornaments, headwear, ears and ahoge that have their own layers. */
-export const ultraFrontHairPrompt = (chosen: LayerId[]): string =>
-  `${HAIR_BLOCK_FRONT} Do NOT draw ${unique(chosen.map((c) => (['headwear', 'hair_ornament', 'ahoge', 'cat_ear_l', 'cat_ear_r'].includes(c) ? (EXCLUDES[c] ?? '') : '')).filter(Boolean)).join(', ')}; paint the hair plainly where they were.`;
+export const ultraFrontHairPrompt = (chosen: LayerId[], extras: DetectedPart[] = []): string =>
+  `${HAIR_BLOCK_FRONT} Do NOT draw ${unique([...chosen.map((c) => (['headwear', 'hair_ornament', 'ahoge', 'cat_ear_l', 'cat_ear_r'].includes(c) ? (EXCLUDES[c] ?? '') : '')), ...extras.filter((e) => e.onHead).map((e) => e.description)].filter(Boolean)).join(', ')}; paint the hair plainly where they were.`;
 
 export interface Tier {
   /** false while a tier is not built */
@@ -233,9 +233,76 @@ export const TIERS: Tier[] = [
   },
 ];
 
+/** A part found in the picture by the vision model, drawn as its own layer in the ultra tier. */
+export interface DetectedPart {
+  description: string;
+  id: string;
+  name: string;
+  nameZh: string;
+  /** hangs loose and swings (tassel, ribbon, cape, tail) rather than riding rigidly (bag, glasses, held item) */
+  soft: boolean;
+  onHead: boolean;
+}
+
+/** `acc_<soft|hard>_<head|body>_<slug>`: the id says how the part moves, so the rig needs no extra data. */
+export const isCustomLayer = (id: string): boolean => /^acc_(soft|hard)_(head|body)_[a-z0-9]{1,20}$/.test(id);
+
+const slugOf = (s: string): string => s.toLowerCase().replace(/[^a-z0-9]+/g, '').slice(0, 20) || 'part';
+
+/** Reads the vision model's answer into a clean, de-duplicated list (at most 6), dropping anything malformed. */
+export const parseDetected = (raw: unknown): DetectedPart[] => {
+  const list = (raw as { parts?: unknown })?.parts;
+  if (!Array.isArray(list)) return [];
+  const out: DetectedPart[] = [];
+  for (const r of list as Record<string, unknown>[]) {
+    if (!r || typeof r.name !== 'string' || typeof r.description !== 'string' || !r.name.trim() || !r.description.trim()) continue;
+    const soft = r.soft === true;
+    const onHead = r.onHead === true;
+    let id = `acc_${soft ? 'soft' : 'hard'}_${onHead ? 'head' : 'body'}_${slugOf(r.name)}`;
+    for (let n = 2; out.some((o) => o.id === id); n++) id = `${id.replace(/\d+$/, '')}${n}`.slice(0, 40);
+    if (!isCustomLayer(id)) continue;
+    out.push({ description: r.description.trim().slice(0, 240), id, name: r.name.trim().slice(0, 40), nameZh: typeof r.nameZh === 'string' && r.nameZh.trim() ? r.nameZh.trim().slice(0, 20) : r.name.trim().slice(0, 40), onHead, soft });
+    if (out.length >= 6) break;
+  }
+  return out;
+};
+
+export const accessoryPrompt = (description: string): string =>
+  `only ${description}. Draw the whole object, completing any part that hair, the body, arms or clothes cover. Nothing else: no hair, no body, no skin, no other accessories.`;
+
+/** What the vision model is asked: the extras an outfit can have beyond the fixed ultra parts. */
+export const DETECT_PROMPT =
+  'You inspect one anime character illustration for a Live2D rig. List up to 6 separate accessories or props that could move independently and are NOT any of: the hat/headband/headdress, hair clips and hanging hair charms or earrings, the neck bow, waist-hanging charms, the skirt, the legs, the hair itself. Typical answers: a bag or backpack, a held item, a cape or cloak, wings, a tail, animal ears, glasses, gloves, a scarf, a halo, a large bow. For each give: name (short English), nameZh (short Chinese), description (one English phrase that points at it precisely, with colour and position, e.g. "the cream shoulder bag with the clapperboard on the left hip"), soft (true if it hangs loose and would swing, like a cape, tail, scarf, ribbon; false if it is rigid), onHead (true if worn on the head). Return an empty list when there is none. Do not invent anything that is not clearly visible.';
+
+export const DETECT_SCHEMA = {
+  name: 'parts',
+  schema: {
+    additionalProperties: false,
+    properties: {
+      parts: {
+        items: {
+          additionalProperties: false,
+          properties: { description: { type: 'string' }, name: { type: 'string' }, nameZh: { type: 'string' }, onHead: { type: 'boolean' }, soft: { type: 'boolean' } },
+          required: ['name', 'nameZh', 'description', 'soft', 'onHead'],
+          type: 'object',
+        },
+        type: 'array',
+      },
+    },
+    required: ['parts'],
+    type: 'object',
+  },
+  strict: true,
+} as const;
+
 /** Layers whose prompt changes in the ultra tier: the body and front hair are redrawn without the parts that have their own layer. */
-export const tierPrompt = (id: string, tierId: Tier['id']): string | undefined =>
-  tierId !== 'ultra' ? undefined : id === 'body' ? ultraBodyPrompt(ULTRA_DEFAULT) : id === 'front_hair' ? ultraFrontHairPrompt(ULTRA_DEFAULT) : undefined;
+export const tierPrompt = (id: string, tierId: Tier['id'], extras: DetectedPart[] = []): string | undefined => {
+  if (tierId !== 'ultra') return undefined;
+  if (id === 'body') return ultraBodyPrompt(ULTRA_DEFAULT, extras);
+  if (id === 'front_hair') return ultraFrontHairPrompt(ULTRA_DEFAULT, extras);
+  const mine = extras.find((e) => e.id === id);
+  return mine ? accessoryPrompt(mine.description) : undefined;
+};
 
 /** The image generations a tier costs: one per layer drawn by the model. */
 export const tierImages = (tier: Tier): number => tier.layers.length + tier.closeups.length;

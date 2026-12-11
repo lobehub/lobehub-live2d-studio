@@ -20,6 +20,7 @@ export function depthOf(id: string): number {
   if (k.startsWith('mouth')) return 0.9;
   if (k === 'ahoge') return 1.0;
   if (k === 'headwear') return 1.25;
+  if (/^acc_\w+_head_/.test(k)) return 1.15;
   if (k === 'hair_ornament') return 1.15;
   if (k.startsWith('hair_side')) return 1.1;
   if (k.startsWith('hair_tip')) return 0.6;
@@ -27,7 +28,7 @@ export function depthOf(id: string): number {
   return 0;
 }
 
-const HEAD_RE = /^(headwear|back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|blush|nose|eye_|brow_|mouth)/i;
+const HEAD_RE = /^(acc_\w+_head_|headwear|back_hair|twintail_[lr]|hair_|front_hair|ahoge|cat_ear|ear_|face|blush|nose|eye_|brow_|mouth)/i;
 export const HEAD_PARTS: PartId[] = ['back_hair', 'twintail_l', 'twintail_r', 'face', 'eye_l', 'eye_r', 'mouth', 'front_hair'];
 
 export function isHeadPart(id: AnyPartId): boolean {
@@ -63,6 +64,7 @@ const SWAY: SwayRule[] = [
   { re: /^tail$/i, physics: 'body_tail', name: 'Tail', gain: 'ParamSkirtSway', stiffness: 28, damping: 2.4, inertia: 26, idle: 1.3, weightPower: 1.0, manual: '' },
   { re: /^hair_ornament$/i, physics: 'hair_ornament', name: 'Hair ornaments', gain: 'ParamTwintailSway', stiffness: 30, damping: 2.3, inertia: 26, idle: 1.3, weightPower: 1.0, manual: '' },
   { re: /^waist_ornament$/i, physics: 'waist_ornament', name: 'Waist ornaments', gain: 'ParamSkirtSway', stiffness: 40, damping: 2.8, inertia: 14, idle: 0.7, weightPower: 1.1, manual: '' },
+  { re: /^acc_soft_/i, physics: 'acc_soft', name: 'Loose accessories', gain: 'ParamSkirtSway', stiffness: 32, damping: 2.5, inertia: 22, idle: 1.1, weightPower: 1.1, manual: '' },
   { re: /^ahoge$/i, physics: 'ahoge', name: 'Ahoge', gain: 'ParamPhysicsGain', stiffness: 120, damping: 5, inertia: 22, idle: 0.9, weightPower: 1.0, manual: '' },
   { re: /^skirt/i, physics: 'skirt', name: 'Skirt', gain: 'ParamSkirtSway', stiffness: 60, damping: 4, inertia: 7, idle: 0.25, weightPower: 1.0, manual: '' },
   { re: /^(hip_pouch_ribbon_[lr]|ribbon_[lr]|ribbon_bow|strap_[lr])$/i, physics: 'ribbon', name: 'Ribbon / pouch', gain: 'ParamSkirtSway', stiffness: 55, damping: 3, inertia: 12, idle: 0.5, weightPower: 1.2, manual: '' },

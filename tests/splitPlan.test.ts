@@ -143,3 +143,22 @@ describe('ultra tier', () => {
     expect(TIERS.some((t) => (t.id as string) === 'hair')).toBe(false);
   });
 });
+
+describe('detected accessories', () => {
+  it('parses the vision answer into custom layers and keeps them out of the body prompt', async () => {
+    const { parseDetected, isCustomLayer, tierPrompt, layerResolution } = await import('../src/lib/splitPlan.ts');
+    const parts = parseDetected({ parts: [
+      { description: 'the cream shoulder bag on the left hip', name: 'Shoulder bag', nameZh: '挎包', onHead: false, soft: false },
+      { description: 'the long red scarf', name: 'Scarf', nameZh: '围巾', onHead: false, soft: true },
+      { description: 'a bad one', name: '', nameZh: '', onHead: false, soft: false },
+      { description: 'again', name: 'Shoulder bag', nameZh: '挎包', onHead: false, soft: false },
+    ] });
+    expect(parts.map((p) => p.id)).toEqual(['acc_hard_body_shoulderbag', 'acc_soft_body_scarf', 'acc_hard_body_shoulderbag2']);
+    expect(parts.every((p) => isCustomLayer(p.id))).toBe(true);
+    expect(parseDetected('nonsense')).toEqual([]);
+    expect(tierPrompt('body', 'ultra', parts)).toContain('the long red scarf');
+    expect(tierPrompt(parts[0].id, 'ultra', parts)).toContain('shoulder bag');
+    expect(tierPrompt(parts[0].id, 'fine', parts)).toBeUndefined();
+    expect(layerResolution(parts[0].id)).toBe('1K');
+  });
+});

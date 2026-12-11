@@ -1,5 +1,5 @@
 import type { ModelPricing } from './imageCost.ts';
-import { layerIdOfPrompt } from './splitPlan.ts';
+import { DETECT_PROMPT, DETECT_SCHEMA, type DetectedPart, layerIdOfPrompt, parseDetected } from './splitPlan.ts';
 import { getWorkspaceHeaders, type Workspace } from './workspace.ts';
 import superjson from 'superjson';
 
@@ -241,4 +241,31 @@ export async function listSplitRecords(): Promise<SplitRecord[]> {
     cursor = res.nextCursor;
   }
   return [...byTopic.values()].map(({ seen: _seen, ...r }) => r).sort((a, b) => b.createdAt - a.createdAt);
+}
+
+interface RuntimeModel { abilities?: { vision?: boolean }; id: string; providerId: string; type?: string }
+
+/** A chat model on LobeHub that can read pictures: the cheapest-looking one (flash / mini / haiku) the account has enabled. */
+export async function pickVisionModel(): Promise<{ model: string; provider: string } | null> {
+  const state = await trpc<{ enabledAiModels?: RuntimeModel[] }>('aiProvider.getAiProviderRuntimeState', {}, 'query');
+  const vision = (state.enabledAiModels ?? []).filter((m) => m.providerId === 'lobehub' && m.abilities?.vision && (!m.type || m.type === 'chat'));
+  const cheap = vision.find((m) => /flash|mini|haiku/i.test(m.id) && !/image|lite-preview/i.test(m.id)) ?? vision.find((m) => !/image/i.test(m.id));
+  return cheap ? { model: cheap.id, provider: cheap.providerId } : null;
+}
+
+/** Asks a LobeHub vision model which extra accessories this picture has. An empty list when none, or when no model can be used. */
+export async function detectParts(imageUrl: string): Promise<DetectedPart[]> {
+  const picked = await pickVisionModel();
+  if (!picked) return [];
+  const res = await trpc<{ data?: unknown }>(
+    'aiChat.outputJSON',
+    {
+      ...picked,
+      messages: [{ content: [{ text: DETECT_PROMPT, type: 'text' }, { image_url: { url: imageUrl }, type: 'image_url' }], role: 'user' }],
+      schema: DETECT_SCHEMA,
+      tracing: { scenario: 'live2d-studio.detect-parts' },
+    },
+    'mutation',
+  );
+  return parseDetected(res.data);
 }
