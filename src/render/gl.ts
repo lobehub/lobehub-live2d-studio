@@ -4,7 +4,7 @@ import { deformPart, makeCtx, transformPoint } from '../core/deform.ts';
 import type { Values } from '../core/params.ts';
 import type { Rig } from '../core/types.ts';
 import { planPasses, shadowOffset, type PassPlan } from './passes.ts';
-import { fitViewFor, makeBlushSprite, type DrawOptions, type MeshRenderer, type View } from './types.ts';
+import { fitViewFor, makeBlushSprite, makeTearSprite, tearQuads, type DrawOptions, type MeshRenderer, type View } from './types.ts';
 
 const VS = `#version 300 es
 in vec2 aPos; in vec2 aUv;
@@ -61,6 +61,7 @@ export class GLRenderer implements MeshRenderer {
   private plan: PassPlan | null = null;
   private gpu = new Map<string, PartGL>();
   private blushTex: WebGLTexture;
+  private tearTex: WebGLTexture;
   private quadBuf: WebGLBuffer;
   private quadUv: WebGLBuffer;
   private quadVao: WebGLVertexArrayObject;
@@ -72,6 +73,7 @@ export class GLRenderer implements MeshRenderer {
     this.prog = this.program(VS, FS);
     this.lineProg = this.program(VS, FS_LINE);
     this.blushTex = this.texture(makeBlushSprite());
+    this.tearTex = this.texture(makeTearSprite());
     this.quadBuf = gl.createBuffer()!;
     this.quadUv = gl.createBuffer()!;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.quadUv);
@@ -271,6 +273,7 @@ export class GLRenderer implements MeshRenderer {
         gl.uniform1f(uLed, 0);
         gl.uniform1f(uSpark, 0);
         this.blush(fctx, values, uAlpha);
+        this.tears(fctx, values, uAlpha);
       }
     }
     // see-through pass: upper lashes and brows once more over the hair so the expression reads through the bangs
@@ -309,6 +312,28 @@ export class GLRenderer implements MeshRenderer {
     for (const side of [-1, 1]) {
       const p = transformPoint(fctx, face, rig.layout.axisX + side * b.w * 0.27, b.y + b.h * 0.72);
       const q = new Float32Array([p[0] - r, p[1] - r, p[0] + r, p[1] - r, p[0] - r, p[1] + r, p[0] + r, p[1] + r]);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
+      gl.bufferData(gl.ARRAY_BUFFER, q, gl.DYNAMIC_DRAW);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+    gl.uniform1f(uAlpha, 1);
+  }
+
+  /** tear streaks under both eyes, riding the face deformation */
+  private tears(fctx: ReturnType<typeof makeCtx>, v: Values, uAlpha: WebGLUniformLocation | null): void {
+    const face = fctx.rig.parts.find((p) => p.id === 'face' || p.id === 'face_base');
+    const quads = tearQuads(fctx.rig, v);
+    if (!face || !quads.length) return;
+    const gl = this.gl;
+    gl.bindVertexArray(this.quadVao);
+    gl.bindTexture(gl.TEXTURE_2D, this.tearTex);
+    gl.uniform1f(uAlpha, 0.9);
+    for (const [x, y, w, h] of quads) {
+      const tl = transformPoint(fctx, face, x, y);
+      const tr = transformPoint(fctx, face, x + w, y);
+      const bl = transformPoint(fctx, face, x, y + h);
+      const br = transformPoint(fctx, face, x + w, y + h);
+      const q = new Float32Array([tl[0], tl[1], tr[0], tr[1], bl[0], bl[1], br[0], br[1]]);
       gl.bindBuffer(gl.ARRAY_BUFFER, this.quadBuf);
       gl.bufferData(gl.ARRAY_BUFFER, q, gl.DYNAMIC_DRAW);
       gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);

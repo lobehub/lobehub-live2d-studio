@@ -11,6 +11,7 @@ export const PARAMS: ParamDef[] = [
   { id: 'ParamEyeLSmile', name: 'Eye L smile', group: 'eyes', min: 0, max: 1, default: 0, step: 0.01 },
   { id: 'ParamEyeRSmile', name: 'Eye R smile', group: 'eyes', min: 0, max: 1, default: 0, step: 0.01 },
   { id: 'ParamEyeStarry', name: 'Starry eyes', group: 'eyes', min: 0, max: 1, default: 0, step: 0.01 },
+  { id: 'ParamTears', name: 'Tears', group: 'eyes', min: 0, max: 1, default: 0, step: 0.01 },
   { id: 'ParamBrowY', name: 'Brow', group: 'brows', min: -1, max: 1, default: 0, step: 0.01 },
   { id: 'ParamBrowAngle', name: 'Brow angle', group: 'brows', min: -1, max: 1, default: 0, step: 0.01 },
   { id: 'ParamMouthOpenY', name: 'Mouth open', group: 'mouth', min: 0, max: 1, default: 0, step: 0.01 },
