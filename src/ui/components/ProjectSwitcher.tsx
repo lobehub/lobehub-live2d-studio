@@ -1,4 +1,4 @@
-import { ActionIcon, Avatar, Block, DropdownMenu, Flexbox, Modal, Skeleton, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Avatar, Block, DropdownMenu, Flexbox, Modal, Skeleton, Tag, Text, Tooltip } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { Check, MoreHorizontal, Pencil, Trash2 } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
@@ -107,7 +107,7 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
     ? <Avatar avatar={thumb} shape={'circle'} size={size} title={name} />
     : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: '50%', display: 'inline-flex', flex: 'none', fontSize: size / 2, fontWeight: 600, height: size, justifyContent: 'center', width: size }}>{name.slice(0, 1).toUpperCase()}</span>;
 
-  const row = (o: { label: string; tag?: string; thumb?: string; value: string }, own = false) => (
+  const row = (o: { label: string; tag?: string; thumb?: string; value: string }, own = false, locked = false) => (
     <Block
       align={'center'}
       clickable
@@ -123,6 +123,13 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
       <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{o.label}</Text>
       {o.tag && <Tag size={'small'}>{o.tag}</Tag>}
       {o.value === currentValue && <Check size={14} />}
+      {locked && (
+        <Tooltip title={t('sw.builtinNoDelete')}>
+          <span data-testid="work-delete-locked" onClick={(e) => e.stopPropagation()} style={{ cursor: 'not-allowed', display: 'inline-flex', flex: 'none' }}>
+            <ActionIcon aria-label={t('wb.delete')} disabled icon={Trash2} size={'small'} style={{ pointerEvents: 'none' }} />
+          </span>
+        </Tooltip>
+      )}
       {own && (
         <span onClick={(e) => e.stopPropagation()} style={{ display: 'inline-flex', flex: 'none' }}>
           <DropdownMenu
@@ -159,7 +166,7 @@ export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workben
           {builtin.length > 0 && (
             <PanelBlock gap={4} padding={8}>
               <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'} weight={600}>{t('sw.builtin')}</Text>
-              {builtin.map((o) => row(o))}
+              {builtin.map((o) => row(o, false, true))}
             </PanelBlock>
           )}
         </>
