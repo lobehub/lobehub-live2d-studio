@@ -25,9 +25,23 @@ function GenerateModal({ onAiSplit, onClose, open, wb }: { onAiSplit: (url: stri
   );
 }
 
+/** The picture of the work on the stage (a built-in sample or one of the account's works), if it has one. */
+function useCurrentThumb(wb: Workbench): string | undefined {
+  const { draftId, model, projectId, projectsRev, unsaved } = useSnapshot();
+  const [samples, setSamples] = useState<SampleEntry[]>([]);
+  const [items, setItems] = useState<ProjectRow[]>([]);
+  const usable = !!wb.user && wb.ready;
+  useEffect(() => { void fetchSamples().then(setSamples, () => setSamples([])); }, []);
+  useEffect(() => { if (usable) void listProjects().then(setItems, () => setItems([])); }, [usable, projectsRev]);
+  const id = projectId ?? draftId ?? undefined;
+  if (id) return items.find((p) => p.id === id)?.thumb ? projectFileUrl(id, 'thumb.png') : undefined;
+  return !unsaved ? samples.find((x) => x.id === model?.name)?.thumb : undefined;
+}
+
 /** The brand header (logo, theme, GitHub) with the generate dialog, which other panels can open. */
 export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNode; onAiSplit: (url: string) => void; wb: Workbench }) {
   const [dialog, setDialog] = useState<'generate' | null>(null);
+  const thumb = useCurrentThumb(wb);
   useEffect(() => {
     const on = () => setDialog('generate');
     window.addEventListener('studio:newwork', on);
@@ -36,7 +50,7 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   return (
     <>
       <PanelBlock align={'center'} gap={8} horizontal padding={12}>
-        <LobeHub.Color size={22} />
+        {thumb ? <Avatar avatar={thumb} data-testid="brand-avatar" shape={'square'} size={28} /> : <LobeHub.Color size={22} />}
         <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
         {actions}
       </PanelBlock>
