@@ -5,6 +5,8 @@ export type Lang = 'zh' | 'ja' | 'en';
 type Dict = Record<string, string>;
 
 const zh: Dict = {
+  'sw.tagRec': '推荐',
+  'sw.tagFree': '免费',
   'sw.byGenerate': 'AI 生成',
   'sw.byGenerateHint': '描述角色，生成原型图再拆件',
   'sw.byUpload': '上传原图',
@@ -363,6 +365,8 @@ const zh: Dict = {
 };
 
 const ja: Dict = {
+  'sw.tagRec': 'おすすめ',
+  'sw.tagFree': '無料',
   'sw.byGenerate': 'AI 生成',
   'sw.byGenerateHint': 'キャラを説明して原型図を生成',
   'sw.byUpload': '原画をアップロード',
@@ -696,6 +700,8 @@ const ja: Dict = {
 };
 
 const en: Dict = {
+  'sw.tagRec': 'Recommended',
+  'sw.tagFree': 'Free',
   'sw.byGenerate': 'Generate with AI',
   'sw.byGenerateHint': 'Describe a character, then split it',
   'sw.byUpload': 'Upload art',

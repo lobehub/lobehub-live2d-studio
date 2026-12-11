@@ -1,4 +1,4 @@
-import { Button, DropdownMenu, Flexbox, Modal, Select, Text } from '@lobehub/ui';
+import { Button, DropdownMenu, Flexbox, Modal, Select, Tag, Text } from '@lobehub/ui';
 import { ChevronLeft, MoreHorizontal, Pencil, Plus, Sparkles, Trash2, Upload, Wand2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 
@@ -11,7 +11,46 @@ import { PanelBlock } from './PanelBlock.tsx';
 import { GeneratePane } from './workbench/GeneratePane.tsx';
 import type { Workbench } from './workbench/useWorkbench.ts';
 
-const optionStyle = { alignItems: 'flex-start', border: '1px solid var(--lobe-color-border, rgba(128,128,128,.3))', borderRadius: 10, cursor: 'pointer', padding: 12 } as const;
+/** One way to start a work: a tile with its icon, an optional badge, a title and a line saying what it does. */
+function OptionCard({ active, badge, desc, icon: Icon, onClick, testId, title }: { active?: boolean; badge?: { color: 'processing' | 'success'; text: string }; desc: string; icon: typeof Wand2; onClick: () => void; testId: string; title: string }) {
+  const [hover, setHover] = useState(false);
+  const lit = active || hover;
+  return (
+    <div
+      data-active={active || undefined}
+      data-testid={testId}
+      onClick={onClick}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      role="button"
+      style={{
+        background: active ? 'rgba(22,119,255,.14)' : 'var(--lobe-color-fill-quaternary, rgba(128,128,128,.06))',
+        border: `1px solid ${lit ? '#3b9eff' : 'var(--lobe-color-border-secondary, rgba(128,128,128,.25))'}`,
+        borderRadius: 14,
+        cursor: 'pointer',
+        display: 'flex',
+        flex: 1,
+        flexDirection: 'column',
+        gap: 14,
+        minWidth: 0,
+        padding: 14,
+        transition: 'border-color .15s, background .15s',
+      }}
+      tabIndex={0}
+    >
+      <Flexbox align={'center'} horizontal justify={'space-between'}>
+        <div style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.18))', borderRadius: 10, display: 'flex', height: 36, justifyContent: 'center', width: 36 }}>
+          <Icon size={18} />
+        </div>
+        {badge && <Tag color={badge.color} size={'small'}>{badge.text}</Tag>}
+      </Flexbox>
+      <Flexbox gap={4}>
+        <Text fontSize={15} weight={700}>{title}</Text>
+        <Text fontSize={12} type={'secondary'}>{desc}</Text>
+      </Flexbox>
+    </div>
+  );
+}
 
 /** The dialog behind “New work”: the three ways to start one. */
 function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: { onAiSplit: (url: string) => void; onClose: () => void; open: boolean; samples: SampleEntry[]; setView: (v: 'choose' | 'generate') => void; view: 'choose' | 'generate'; wb: Workbench }) {
@@ -29,22 +68,10 @@ function NewWorkModal({ onAiSplit, onClose, open, samples, view, setView, wb }: 
   return (
     <Modal footer={null} onCancel={onClose} open={open} title={t('sw.new')} width={560}>
       <Flexbox data-testid="new-work" gap={10}>
-        <Flexbox gap={8} horizontal>
-          <Flexbox data-testid="new-generate" flex={1} gap={4} onClick={() => setView('generate')} role="button" style={optionStyle} tabIndex={0}>
-            <Wand2 size={18} />
-            <Text weight={600}>{t('sw.byGenerate')}</Text>
-            <Text fontSize={12} type={'secondary'}>{t('sw.byGenerateHint')}</Text>
-          </Flexbox>
-          <Flexbox data-testid="new-upload" flex={1} gap={4} onClick={() => { onClose(); void studio.startCreating('split').then(() => window.dispatchEvent(new CustomEvent('studio:upload'))); }} role="button" style={optionStyle} tabIndex={0}>
-            <Upload size={18} />
-            <Text weight={600}>{t('sw.byUpload')}</Text>
-            <Text fontSize={12} type={'secondary'}>{t('sw.byUploadHint')}</Text>
-          </Flexbox>
-          <Flexbox data-testid="new-sample" flex={1} gap={4} onClick={() => setPicking(!picking)} role="button" style={optionStyle} tabIndex={0}>
-            <Sparkles size={18} />
-            <Text weight={600}>{t('sw.bySample')}</Text>
-            <Text fontSize={12} type={'secondary'}>{t('sw.bySampleHint')}</Text>
-          </Flexbox>
+        <Flexbox gap={10} horizontal>
+          <OptionCard badge={{ color: 'processing', text: t('sw.tagRec') }} desc={t('sw.byGenerateHint')} icon={Wand2} onClick={() => setView('generate')} testId="new-generate" title={t('sw.byGenerate')} />
+          <OptionCard desc={t('sw.byUploadHint')} icon={Upload} onClick={() => { onClose(); void studio.startCreating('split').then(() => window.dispatchEvent(new CustomEvent('studio:upload'))); }} testId="new-upload" title={t('sw.byUpload')} />
+          <OptionCard active={picking} badge={{ color: 'success', text: t('sw.tagFree') }} desc={t('sw.bySampleHint')} icon={Sparkles} onClick={() => setPicking(!picking)} testId="new-sample" title={t('sw.bySample')} />
         </Flexbox>
         {picking && samples.length > 0 && (
           <Flexbox gap={6} horizontal wrap={'wrap'}>
