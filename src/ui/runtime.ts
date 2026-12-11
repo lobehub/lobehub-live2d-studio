@@ -522,6 +522,8 @@ export class Studio {
   };
 
   /** Loads layers that are already pixels in memory (the Nano Banana 3 split). */
+      // the first split of a picture is a new work: keep it from the start, so it is in the list and can be come back to
+      if (first && this.draftsOn && !this.snap.projectId) void this.saveProject(this.snap.projectName || next.name);
   loadSplit = (split: { entries: { image: RawImage; name: string }[]; manifest: PartManifest }): Promise<void> =>
     this.ask(() => this.guard(split.manifest.name ?? 'split', () => layeredModel(split.manifest.name ?? 'split', split.entries, split.manifest), true));
   loadFiles = async (files: File[]): Promise<void> => {
