@@ -1,7 +1,7 @@
-import { Button, Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
+import { Flexbox, Select, Tabs, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
 import { PanelBlock } from './PanelBlock';
-import { FileArchive, FileJson, FolderOpen, ImagePlus, Images, Layers, Lightbulb, Package, ScanFace, SlidersHorizontal, Wand2 } from 'lucide-react';
+import { FolderOpen, Layers, Lightbulb, Package, SlidersHorizontal, Wand2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 
 import { ToggleButton } from './ToggleButton.tsx';
@@ -46,7 +46,6 @@ export function LeftPanel() {
   const s = useSnapshot();
   const fileRef = useRef<HTMLInputElement>(null);
   const layerRef = useRef<HTMLInputElement>(null);
-  const hasModel = !!s.model;
   const [tab, setTab] = useState('control');
   const account = useAccount();
   // autosave needs an account that may write in this space
@@ -172,28 +171,7 @@ export function LeftPanel() {
         </Text>
       </PanelBlock>
 
-      <Section title={t('source')}>
-        <Button block icon={Wand2} id="btn-ai-upload" onClick={() => aiRef.current?.click()} variant={'primary'}>
-          {t('split.pick')}
-        </Button>
-        <Button block icon={Wand2} id="btn-workbench" onClick={() => setTab('generate')}>
-          {t('wb.open')}
-        </Button>
-        <Button block icon={ImagePlus} id="btn-upload" onClick={() => fileRef.current?.click()}>
-          {t('upload')}
-        </Button>
-        <Button block icon={Images} id="btn-layered" onClick={() => layerRef.current?.click()}>
-          {t('importLayered')}
-        </Button>
-        <Button block disabled={!hasModel} icon={ScanFace} id="btn-inspector" onClick={studio.openInspector}>
-          {t('inspector')}
-        </Button>
-        <Button block disabled={!hasModel} icon={FileJson} id="btn-export-json" onClick={studio.exportJson}>
-          {t('exportJson')}
-        </Button>
-        <Button block disabled={!hasModel} icon={FileArchive} id="btn-export-zip" onClick={() => void studio.exportZip()}>
-          {t('exportZip')}
-        </Button>
+      <>
         <input
           accept="image/png,image/jpeg,image/webp"
           hidden
@@ -219,7 +197,7 @@ export function LeftPanel() {
           ref={layerRef}
           type="file"
         />
-      </Section>
+      </>
 
         </>
       )}

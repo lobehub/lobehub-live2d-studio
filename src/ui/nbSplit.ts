@@ -23,7 +23,7 @@ import {
 } from '../lib/splitPlan.ts';
 import { blobToRaw, rawToCanvas } from './imageio.ts';
 import { type Model, splitLocal } from './model.ts';
-import type { RawImage } from '../core/types.ts';
+import type { Layout, RawImage } from '../core/types.ts';
 
 const MAX_REFERENCE_BYTES = 3.8 * 1024 * 1024;
 
@@ -82,10 +82,22 @@ export interface SplitCtx {
 const CROP_RATIO: Record<CropId, Ratio> = { eyes: '16:9', face: '3:4' };
 
 /** Everything that can fail without costing anything: decode the picture, find the face, cut the close-ups. */
-export async function prepareSplit(source: Blob): Promise<SplitCtx> {
+export async function prepareSplit(source: Blob, layout?: Partial<Layout>): Promise<SplitCtx> {
   const ref = await prepareReference(source);
   const raw = await blobToRaw(ref.blob, 2048);
   const local = splitLocal('source', raw);
+  // a layout given in reference-canvas pixels replaces the one found in the picture (local detection is unreliable on pale hair)
+  if (layout) {
+    const k = raw.width / ref.width;
+    const box = (r: Rect): Rect => ({ h: r.h * k, w: r.w * k, x: r.x * k, y: r.y * k });
+    const l = local.layout;
+    if (layout.face) l.face = box(layout.face);
+    if (layout.eyeL) l.eyeL = box(layout.eyeL);
+    if (layout.eyeR) l.eyeR = box(layout.eyeR);
+    if (layout.mouth) l.mouth = box(layout.mouth);
+    l.axisX = layout.axisX !== undefined ? layout.axisX * k : l.face.x + l.face.w / 2;
+    l.neckY = layout.neckY !== undefined ? layout.neckY * k : l.face.y + l.face.h;
+  }
   const lay = local.layout;
   const rects = {
     eyes: expandRect(unionRect(lay.eyeL, lay.eyeR), 0.25, 1.2, raw.width, raw.height),

@@ -1,6 +1,6 @@
 import { Button, DropdownMenu, Flexbox } from '@lobehub/ui';
 import { ToggleButton } from './ToggleButton.tsx';
-import { Camera, Check, ChevronDown, Layers, Moon, Store, RotateCcw, Save, Sun } from 'lucide-react';
+import { Camera, Check, ChevronDown, FileArchive, FileJson, FolderInput, ImagePlus, Images, Layers, ScanFace, Wand2, Moon, Store, RotateCcw, Save, Sun } from 'lucide-react';
 import { useState } from 'react';
 
 import { useAccount } from '../account.tsx';
@@ -33,6 +33,22 @@ export function TopBar() {
       >
         <Button data-testid="behaviors" shape={'round'} size={'small'} variant={'outline'}>
           {t('behaviors')} {on}/{KEYS.length} <ChevronDown size={12} />
+        </Button>
+      </DropdownMenu>
+      <DropdownMenu
+        items={[
+          { icon: <Wand2 size={14} />, key: 'ai', label: t('split.pick'), onClick: () => document.getElementById('ai-input')?.click() },
+          { icon: <ImagePlus size={14} />, key: 'upload', label: t('upload'), onClick: () => document.getElementById('file-input')?.click() },
+          { icon: <Images size={14} />, key: 'layered', label: t('importLayered'), onClick: () => document.getElementById('layered-input')?.click() },
+          { type: 'divider' },
+          { disabled: !s.model, icon: <ScanFace size={14} />, key: 'inspector', label: t('inspector'), onClick: studio.openInspector },
+          { disabled: !s.model, icon: <FileJson size={14} />, key: 'json', label: t('exportJson'), onClick: studio.exportJson },
+          { disabled: !s.model, icon: <FileArchive size={14} />, key: 'zip', label: t('exportZip'), onClick: () => void studio.exportZip() },
+        ]}
+        placement={'bottomLeft'}
+      >
+        <Button data-testid="io-menu" icon={FolderInput} shape={'round'} size={'small'} title={t('source')} variant={'outline'}>
+          <ChevronDown size={12} />
         </Button>
       </DropdownMenu>
       <ToggleButton data-toggle="mesh" onClick={() => studio.setMesh(!s.mesh)} pressed={s.mesh} shape={'round'} size={'small'}>
