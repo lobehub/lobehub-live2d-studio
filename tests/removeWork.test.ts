@@ -13,7 +13,7 @@ describe('deleting the work on the stage', () => {
     const studio = new Studio();
     studio.setDraftsEnabled(true);
     studio.setModel(fake, false, true);
-    studio.set({ projectId: 'p1', projectName: 'x' });
+    (studio as unknown as { set: (p: object) => void }).set({ projectId: 'p1', projectName: 'x' });
     await studio.removeProject('p1');
     const s = studio.getSnapshot();
     expect(s.model).toBeNull();
