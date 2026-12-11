@@ -10,7 +10,7 @@ import { getLang, initLang, setLang, t, type Lang } from './i18n.ts';
 import { readThemeMode, rememberThemeMode, resolveTheme, type Theme, type ThemeMode } from './themeMode.ts';
 import { blobToRaw, downloadBytes } from './imageio.ts';
 import { canvasToPngBytes } from './imageio.ts';
-import { deleteDraft, deleteProject, fetchProjectFile, getDraft, getProject, newProjectId, saveDraft, saveProject, type SplitMeta } from '../lib/projects.ts';
+import { deleteDraft, deleteProject, fetchProjectFile, getDraft, listDrafts, listProjects, getProject, newProjectId, saveDraft, saveProject, type SplitMeta } from '../lib/projects.ts';
 import { fetchSamples } from '../lib/samples.ts';
 import { exportPartsZip, projectManifest, projectThumbnail, exportRigJson, importLayered, layeredModel, loadLayeredFromUrl, rebuildFromLayout, splitLocal, type Model } from './model.ts';
 
@@ -460,9 +460,26 @@ export class Studio {
   removeDraft = async (id: string): Promise<void> => {
     this.clearDraftTimer();
     await deleteDraft(id);
-    if (this.snap.draftId === id || this.snap.projectId === id) this.clearStage();
+    if (this.snap.draftId === id || this.snap.projectId === id) await this.afterRemoval(id);
     this.set({ projectsRev: this.snap.projectsRev + 1 });
   };
+
+  /** The work on the stage is gone: the stage shows the most recent of the others, and is empty only when none is left. */
+  private async afterRemoval(removed: string): Promise<void> {
+    this.clearStage();
+    try {
+      const [projects, drafts] = await Promise.all([listProjects(), listDrafts()]);
+      const ids = new Set(projects.map((p) => p.id));
+      const next = [...projects.map((p) => ({ at: p.updatedAt, draft: drafts.some((d) => d.id === p.id), id: p.id, project: true })), ...drafts.filter((d) => !ids.has(d.id)).map((d) => ({ at: d.updatedAt, draft: true, id: d.id, project: false }))]
+        .filter((x) => x.id !== removed)
+        .sort((a, b) => (a.at < b.at ? 1 : -1))[0];
+      if (!next) return;
+      if (next.draft) await this.openDraft(next.id, next.project);
+      else await this.openProject(next.id);
+    } catch (e) {
+      console.warn('[live2d-studio] could not open the next work', e);
+    }
+  }
 
   /** Empties the stage after the work on it was deleted; left there, its unsaved state would autosave it straight back into the list. */
   private blank = false;
@@ -493,7 +510,7 @@ export class Studio {
     await deleteProject(id);
     // an autosave that was already running when the work was deleted would store it again; the draft of this id goes too
     await deleteDraft(id).catch(() => undefined);
-    if (this.snap.projectId === id || this.snap.draftId === id) this.clearStage();
+    if (this.snap.projectId === id || this.snap.draftId === id) await this.afterRemoval(id);
     this.set({ projectsRev: this.snap.projectsRev + 1 });
   };
 
