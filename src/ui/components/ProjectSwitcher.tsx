@@ -1,6 +1,6 @@
-import { Avatar, Button, DropdownMenu, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
+import { ActionIcon, Avatar, Block, Flexbox, Modal, Tag, Text } from '@lobehub/ui';
 import { LobeHub } from '@lobehub/icons';
-import { Check, ChevronDown, MoreHorizontal, Pencil } from 'lucide-react';
+import { Check, Pencil } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { fetchSamples, type SampleEntry } from '../../lib/samples.ts';
@@ -25,26 +25,37 @@ function GenerateModal({ onAiSplit, onClose, open, wb }: { onAiSplit: (url: stri
   );
 }
 
-/**
- * The work being edited, at the top of the left panel: a select switches between the works on the account, and “New” opens the
- * dialog for starting one. Every panel after it edits this work: its autosaved draft is what is on the stage, and its saved
- * versions are in the Settings tab.
- */
+/** The brand header (logo, theme, GitHub) with the generate dialog, which other panels can open. */
 export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNode; onAiSplit: (url: string) => void; wb: Workbench }) {
-  const studio = useStudio();
-  const { draftId, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
-  const [items, setItems] = useState<ProjectRow[]>([]);
-  const [drafts, setDrafts] = useState<DraftRow[]>([]);
-  const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [dialog, setDialog] = useState<'generate' | null>(null);
-  // other panels (the ideas list) can open the generate dialog directly
   useEffect(() => {
     const on = () => setDialog('generate');
     window.addEventListener('studio:newwork', on);
     return () => window.removeEventListener('studio:newwork', on);
   }, []);
+  return (
+    <>
+      <PanelBlock align={'center'} gap={8} horizontal padding={12}>
+        <LobeHub.Color size={22} />
+        <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
+        {actions}
+      </PanelBlock>
+      <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />
+    </>
+  );
+}
+
+/**
+ * The works tab: the selected work in full at the top, then every work on the account (and the built-in ones) as a list. Picking
+ * a row opens it on the stage; every other tab edits that work.
+ */
+export function WorksPane({ onPicked, wb }: { onPicked?: () => void; wb: Workbench }) {
+  const studio = useStudio();
+  const { draftId, lang, model, projectId, projectName, projectsRev, unsaved } = useSnapshot();
+  const [items, setItems] = useState<ProjectRow[]>([]);
+  const [drafts, setDrafts] = useState<DraftRow[]>([]);
+  const [samples, setSamples] = useState<SampleEntry[]>([]);
   const [renaming, setRenaming] = useState<ProjectRow | null>(null);
-  const [open, setOpen] = useState(false);
   const usable = !!wb.user && wb.ready;
 
   useEffect(() => { void fetchSamples().then(setSamples, () => setSamples([])); }, []);
@@ -60,8 +71,6 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   const currentId = projectId ?? draftId ?? undefined;
   // a sample on the stage is only a preview until it is edited: it is neither a work nor a draft
   const isSample = !projectId && !draftId && !unsaved && samples.some((x) => x.id === model?.name);
-  // one flat list: the works first, then the built-in ones; a state is a small tag on the right of the name
-  const { lang } = useSnapshot();
   const mine = [
     ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, label: p.name, thumb: p.thumb ? projectFileUrl(p.id, 'thumb.png') : undefined, value: p.id })),
     ...loose.map((d) => ({ at: d.updatedAt, label: d.name, thumb: undefined as string | undefined, value: d.id })),
@@ -70,73 +79,65 @@ export function ProjectSwitcher({ actions, onAiSplit, wb }: { actions?: ReactNod
   const currentValue = currentId && mine.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined;
   const sampleNow = isSample ? samples.find((x) => x.id === model?.name) : undefined;
   const title = sampleNow ? (lang === 'zh' && sampleNow.nameZh ? sampleNow.nameZh : sampleNow.name) : projectName || model?.name || t('sw.untitled');
+  const cur = items.find((p) => p.id === currentId) ?? null;
+  const currentThumb = sampleNow?.thumb ?? mine.find((o) => o.value === currentValue)?.thumb;
 
   const choose = (id: string) => {
-    setOpen(false);
-    if (id.startsWith(BUILTIN)) { void studio.loadSample(id.slice(BUILTIN.length)); return; }
+    if (id.startsWith(BUILTIN)) { void studio.loadSample(id.slice(BUILTIN.length)); onPicked?.(); return; }
     if (id === currentId) return;
     const p = items.find((x) => x.id === id);
     void (p ? (pending.has(id) ? studio.openDraft(id, true) : studio.openProject(id)) : studio.openDraft(id));
+    onPicked?.();
   };
-  const cur = items.find((p) => p.id === currentId) ?? null;
 
-  const all = [...mine.map((o) => ({ ...o, tag: undefined as string | undefined })), ...builtin];
-  const avatar = (name: string, thumb?: string) => thumb
-    ? <Avatar avatar={thumb} shape={'square'} size={22} title={name} />
-    : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: 12, fontWeight: 600, height: 22, justifyContent: 'center', width: 22 }}>{name.slice(0, 1).toUpperCase()}</span>;
-  // the Lobe UI dropdown menu brings the hover, press, keyboard and selected states; a row is its logo, name, tag and check
-  const menuItems = all.map((o) => ({
-    icon: avatar(o.label, o.thumb),
-    key: o.value,
-    label: (
-      <Flexbox align={'center'} gap={8} horizontal justify={'space-between'} style={{ minWidth: 0 }}>
-        <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{o.label}</Text>
-        {o.tag && <Tag size={'small'}>{o.tag}</Tag>}
-        {o.value === currentValue && <Check size={14} />}
-      </Flexbox>
-    ),
-    onClick: () => choose(o.value),
-  }));
-  const currentThumb = sampleNow?.thumb ?? all.find((o) => o.value === currentValue)?.thumb;
+  const avatar = (name: string, thumb: string | undefined, size: number) => thumb
+    ? <Avatar avatar={thumb} shape={'square'} size={size} title={name} />
+    : <span aria-hidden style={{ alignItems: 'center', background: 'var(--lobe-color-fill-secondary, rgba(128,128,128,.16))', borderRadius: 4, display: 'inline-flex', flex: 'none', fontSize: size / 2, fontWeight: 600, height: size, justifyContent: 'center', width: size }}>{name.slice(0, 1).toUpperCase()}</span>;
 
-  // the brand header (logo, theme, GitHub) is always there; switching works is its own block below it once signed in
-  const header = (
-    <PanelBlock align={'center'} gap={8} horizontal padding={12}>
-      <LobeHub.Color size={22} />
-      <Text fontSize={15} style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap' }} weight={600}>{t('title')}</Text>
-      {actions}
-    </PanelBlock>
+  const row = (o: { label: string; tag?: string; thumb?: string; value: string }) => (
+    <Block
+      align={'center'}
+      clickable
+      data-testid="work-row"
+      gap={8}
+      horizontal
+      key={o.value}
+      onClick={() => choose(o.value)}
+      padding={6}
+      variant={o.value === currentValue ? 'filled' : 'borderless'}
+    >
+      {avatar(o.label, o.thumb, 28)}
+      <Text ellipsis style={{ flex: 1, minWidth: 0 }}>{o.label}</Text>
+      {o.tag && <Tag size={'small'}>{o.tag}</Tag>}
+      {o.value === currentValue && <Check size={14} />}
+    </Block>
   );
-  if (!usable) return header;
+
   return (
     <>
-      {header}
-      <PanelBlock gap={6} padding={8}>
-        <Flexbox align={'center'} gap={8} horizontal>
-          <DropdownMenu
-            items={menuItems.length > 0 ? menuItems : [{ disabled: true, key: 'none', label: t('sw.none') }]}
-            onOpenChange={setOpen}
-            open={open}
-            placement={'bottomLeft'}
-            popupProps={{ style: { maxWidth: 320, minWidth: 'var(--anchor-width)' } }}
-          >
-            <Button aria-label={`${t('sw.title')}: ${title}`} data-testid="work-select" style={{ flex: 1, gap: 8, height: 'auto', justifyContent: 'flex-start', minWidth: 0, padding: '4px 8px' }} variant={'text'}>
-              {avatar(title, currentThumb)}
-              <Text ellipsis style={{ flex: 1, minWidth: 0, textAlign: 'left' }} weight={600}>{title}</Text>
-              <ChevronDown size={14} style={{ flex: 'none', opacity: 0.6 }} />
-            </Button>
-          </DropdownMenu>
+      <PanelBlock data-testid="work-current" gap={10} padding={12}>
+        <Flexbox align={'center'} gap={12} horizontal>
+          {avatar(title, currentThumb, 64)}
+          <Text data-testid="work-select" style={{ flex: 1, minWidth: 0, wordBreak: 'break-word' }} weight={600}>{title}</Text>
           {cur && (
-            <DropdownMenu
-              items={[{ icon: Pencil, key: 'rename', label: t('proj.rename'), onClick: () => setRenaming(cur) }]}
-              placement={'bottomRight'}
-            >
-              <Button aria-label={t('art.more')} icon={MoreHorizontal} size={'small'} variant={'text'} />
-            </DropdownMenu>
+            <ActionIcon aria-label={t('proj.rename')} icon={Pencil} onClick={() => setRenaming(cur)} size={'small'} title={t('proj.rename')} />
           )}
         </Flexbox>
       </PanelBlock>
-      <GenerateModal onAiSplit={onAiSplit} onClose={() => setDialog(null)} open={dialog === 'generate'} wb={wb} />
+      {usable ? (
+        <>
+          <PanelBlock gap={4} padding={8}>
+            <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'} weight={600}>{t('sw.mine')}</Text>
+            {mine.length > 0 ? mine.map((o) => row({ ...o, tag: undefined })) : <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'}>{t('sw.none')}</Text>}
+          </PanelBlock>
+          {builtin.length > 0 && (
+            <PanelBlock gap={4} padding={8}>
+              <Text fontSize={12} style={{ paddingInline: 4 }} type={'secondary'} weight={600}>{t('sw.builtin')}</Text>
+              {builtin.map(row)}
+            </PanelBlock>
+          )}
+        </>
+      ) : null}
       <NameModal
         initial={renaming?.name ?? ''}
         onClose={() => setRenaming(null)}

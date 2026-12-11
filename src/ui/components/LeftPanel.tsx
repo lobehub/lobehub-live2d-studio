@@ -7,7 +7,7 @@ import { ToggleButton } from './ToggleButton.tsx';
 import { fetchGeneratedBlob } from '../../lib/lobehub.ts';
 import { rawToCanvas } from '../imageio.ts';
 import { CreationsPane } from './workbench/CreationsPane.tsx';
-import { ProjectSwitcher } from './ProjectSwitcher.tsx';
+import { ProjectSwitcher, WorksPane } from './ProjectSwitcher.tsx';
 import { AccountMenu } from './AccountMenu.tsx';
 import { NewWorkPane } from './workbench/NewWorkPane.tsx';
 import { SplitPane } from './workbench/SplitPane.tsx';
@@ -133,6 +133,7 @@ export function LeftPanel() {
         <Tabs
           activeKey={tab}
           items={[
+            { key: 'works', label: t('sw.title') },
             { key: 'new', label: t('tab.new') },
             { key: 'control', label: t('tab.control') },
             { key: 'split', label: t('tab.split') },
@@ -143,6 +144,7 @@ export function LeftPanel() {
         />
       </PanelBlock>
 
+      {tab === 'works' && <WorksPane wb={wb} />}
       {tab === 'new' && <NewWorkPane wb={wb} />}
       {tab === 'control' && (
         <>
