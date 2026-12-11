@@ -1,10 +1,9 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea } from '@lobehub/ui';
 import { AlertTriangle, Check, Clock, ImagePlus, Loader2, Pencil, RefreshCw, Sparkles, Square, Wand2, X } from 'lucide-react';
-import { useEffect, useState, useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
 import type { GalleryItem } from '../../../lib/gallery.ts';
-import { listSplitRecords, type SplitRecord } from '../../../lib/lobehub.ts';
 import { layerResolution, TIERS, tierImages } from '../../../lib/splitPlan.ts';
 import { t } from '../../i18n.ts';
 import type { SplitLayerState, SplitSession } from '../../splitSession.ts';
@@ -68,7 +67,7 @@ function Row({ layer, perImage, readOnly, session }: { layer: SplitLayerState; p
  * A split in progress, kept open: every layer with its state, a preview that follows the stage, and a way to draw any of them again
  * with an edited prompt. Whatever is drawn is on the stage at once, so the result can be judged while it is being made.
  */
-export function SplitPane({ onPick, onPickLocal, onPickArtwork, onRestore, onClose, session, wb }: { onClose: () => void; onPick: () => void; onPickLocal: () => void; onPickArtwork: (item: GalleryItem) => void; onRestore: (r: SplitRecord) => void; session: SplitSession | null; wb: Workbench }) {
+export function SplitPane({ onPick, onPickLocal, onPickArtwork, onClose, session, wb }: { onClose: () => void; onPick: () => void; onPickLocal: () => void; onPickArtwork: (item: GalleryItem) => void; session: SplitSession | null; wb: Workbench }) {
   return (
     <>
     <Gate wb={wb}>
@@ -78,7 +77,6 @@ export function SplitPane({ onPick, onPickLocal, onPickArtwork, onRestore, onClo
           <Text fontSize={12} type={'secondary'}>{t('sp.emptyBody')}</Text>
           <ArtworkGrid onPick={onPickArtwork} refreshKey={wb.refreshKey} />
           <Button block icon={Wand2} onClick={onPick} size={'small'}>{t('sp.uploadOwn')}</Button>
-          <RecentSplits onRestore={onRestore} refreshKey={wb.refreshKey} />
         </Flexbox>
       )}
     </Gate>
@@ -175,38 +173,3 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
   );
 }
 
-function ago(ts: number): string {
-  const m = Math.max(0, Math.floor((Date.now() - ts) / 60_000));
-  if (m < 1) return t('wb.justNow');
-  if (m < 60) return t('wb.minutesAgo').replace('{n}', String(m));
-  const h = Math.floor(m / 60);
-  return h < 24 ? t('wb.hoursAgo').replace('{n}', String(h)) : t('wb.daysAgo').replace('{n}', String(Math.floor(h / 24)));
-}
-
-/** Splits made before, found again in the account's generation history, so closing the page does not lose them. */
-function RecentSplits({ onRestore, refreshKey }: { onRestore: (r: SplitRecord) => void; refreshKey: number }) {
-  const [records, setRecords] = useState<SplitRecord[] | null>(null);
-  const [error, setError] = useState('');
-  useEffect(() => {
-    listSplitRecords().then((r) => setRecords(r.filter((x) => x.reference)), (e: Error) => { setError(e.message); setRecords([]); });
-  }, [refreshKey]);
-  if (records === null) return <Text fontSize={12} type={'secondary'}>{t('sp.recentLoading')}</Text>;
-  if (!records.length && !error) return null;
-  return (
-    <Flexbox data-testid="recent-splits" gap={6}>
-      <Text fontSize={12} type={'secondary'} weight={600}>{t('sp.recent')}</Text>
-      {error && <Text fontSize={12} type={'danger'}>{error}</Text>}
-      {records.map((r) => (
-        <PanelBlock gap={6} key={r.topicId} padding={8}>
-          <Flexbox align={'center'} gap={8} horizontal>
-            <Flexbox flex={1} style={{ minWidth: 0 }}>
-              <Text fontSize={13} weight={500}>{t('sp.recentLayers').replace('{n}', String(r.layers.length))}</Text>
-              <Text fontSize={12} type={'secondary'}>{ago(r.createdAt)}</Text>
-            </Flexbox>
-            <Button data-testid={`restore-${r.topicId}`} onClick={() => onRestore(r)} size={'small'} variant={'primary'}>{t('sp.restore')}</Button>
-          </Flexbox>
-        </PanelBlock>
-      ))}
-    </Flexbox>
-  );
-}
