@@ -25,7 +25,7 @@ function SampleModal({ onClose, open, samples }: { onClose: () => void; open: bo
   const q = query.trim().toLowerCase();
   const shown = q ? samples.filter((x) => `${x.name} ${x.nameZh ?? ''}`.toLowerCase().includes(q)) : samples;
   return (
-    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={1160}>
+    <Modal footer={null} onCancel={onClose} open={open} title={t('sw.bySample')} width={1240}>
       <Flexbox data-testid="new-work-samples" gap={16} horizontal style={{ alignItems: 'stretch' }}>
         <Flexbox gap={12} style={{ flex: 1, minWidth: 0 }}>
           <Input allowClear onChange={(e) => setQuery(e.target.value)} placeholder={t('sw.search')} prefix={<Search size={14} />} value={query} />
