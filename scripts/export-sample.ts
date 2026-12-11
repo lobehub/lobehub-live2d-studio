@@ -2,7 +2,7 @@
  * Headless export: runs the same split + rig pipeline as the web app on an image and writes
  * rig.json, parts/*.png, manifest.json and a ZIP to an output folder.
  *
- *   pnpm export-sample [input.png] [outDir]
+ *   pnpm export-sample <input.png> [outDir]
  */
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -11,7 +11,8 @@ import { buildRig } from '../src/core/rig.ts';
 import { autoSplit } from '../src/core/segmentation.ts';
 import { buildPartsZip, makeManifest, rigToJson } from '../src/core/zip.ts';
 
-const input = process.argv[2] ?? 'public/sample/sample-character.png';
+const input = process.argv[2];
+if (!input) throw new Error('usage: pnpm export-sample <input.png> [outDir]');
 const out = process.argv[3] ?? 'out';
 
 const png = PNG.sync.read(readFileSync(input));

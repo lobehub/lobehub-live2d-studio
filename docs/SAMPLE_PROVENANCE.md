@@ -6,5 +6,4 @@ Every character, illustration or screenshot that ships in `public/sample/` or `d
 | --- | --- |
 | `public/sample/claude/` | Original character "Claude", created by the maintainers with image generation, then split with this studio |
 | `public/sample/{moon-pianist,field-reporter,sleepy-fox,blue-fan}{,-ultra}/` | Original characters created by the maintainers with image generation, then split with `scripts/pack` |
-| `public/sample/sample-character.{png,svg}` | Vector illustration drawn for this project's tests |
 | `docs/assets/` | Screenshots of the studio showing the samples above |
