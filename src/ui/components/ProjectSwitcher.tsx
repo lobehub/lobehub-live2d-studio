@@ -68,8 +68,8 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   );
   const { lang } = useSnapshot();
   const mine = [
-    ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, label: row(p.name, pending.has(p.id) ? t('home.changed') : undefined), value: p.id })),
-    ...loose.map((d) => ({ at: d.updatedAt, label: row(d.name, t('home.draftOnly')), value: d.id })),
+    ...items.map((p) => ({ at: pending.has(p.id) ? (drafts.find((d) => d.id === p.id)?.updatedAt ?? p.updatedAt) : p.updatedAt, label: row(p.name), value: p.id })),
+    ...loose.map((d) => ({ at: d.updatedAt, label: row(d.name), value: d.id })),
   ].sort((x, y) => (x.at < y.at ? 1 : -1));
   const builtin = samples.map((x) => ({ label: row(lang === 'zh' && x.nameZh ? x.nameZh : x.name, t('sw.sample')), value: `${BUILTIN}${x.id}` }));
   const groups = [...mine, ...builtin];
@@ -88,9 +88,11 @@ export function ProjectSwitcher({ onAiSplit, wb }: { onAiSplit: (url: string) =>
   return (
     <>
       <PanelBlock gap={6} padding={8}>
+        {/* the selected item is told by its highlight; the check mark would push the tags off the right edge */}
+        <style>{'.l2d-work-dropdown .lobe-select__item-indicator{display:none}'}</style>
         <Text fontSize={11} type={'secondary'}>{t('sw.title')}</Text>
         <Flexbox align={'center'} gap={6} horizontal>
-          <Select data-testid="work-select" onChange={choose} options={groups} placeholder={placeholder} style={{ flex: 1, minWidth: 0 }} value={currentId && options.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined} />
+          <Select data-testid="work-select" listHeight={288} popupClassName="l2d-work-dropdown" onChange={choose} options={groups} placeholder={placeholder} style={{ flex: 1, minWidth: 0 }} value={currentId && options.some((o) => o.value === currentId) ? currentId : isSample ? `${BUILTIN}${model?.name}` : undefined} />
           {(cur || (currentId && loose.some((d) => d.id === currentId))) && (
             <DropdownMenu
               items={[
