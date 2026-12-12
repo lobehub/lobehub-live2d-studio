@@ -1,5 +1,5 @@
 import { Button, Flexbox, Segmented, Tag, Text, TextArea, Tooltip } from '@lobehub/ui';
-import { AlertTriangle, Check, Clock, Loader2, Pencil, Plus, RefreshCw, Sparkles, Square, X } from 'lucide-react';
+import { AlertTriangle, Check, ChevronDown, ChevronRight, Clock, Loader2, Pencil, Plus, RefreshCw, Sparkles, Square, X } from 'lucide-react';
 import { useState, useSyncExternalStore } from 'react';
 
 import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.ts';
@@ -81,6 +81,7 @@ export function SplitPane({ onPick, onClose, session, wb }: { onClose: () => voi
 
 function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSession; wb: Workbench }) {
   const snap = useSyncExternalStore(session.subscribe, session.getSnapshot);
+  const [extrasOpen, setExtrasOpen] = useState(false);
   const readOnly = !!wb.readOnly;
   const priceOf = (id: string) => imageCredits(wb.pricing, { inputImages: 1, resolution: layerResolution(id) });
   const pending = snap.layers.filter((l) => l.status === 'idle' || l.status === 'error').length;
@@ -126,15 +127,25 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
               </div>
             </Tooltip>
             {tier.id === 'ultra' && (snap.detecting || snap.extras.length > 0) && (
-              <Flexbox align={'center'} data-testid="split-extras" gap={8} horizontal wrap={'wrap'}>
-                <Text fontSize={12} type={'secondary'}>{t('sp.extras')}</Text>
-                {snap.detecting && <Text fontSize={12} type={'secondary'}>{t('sp.detecting')}</Text>}
-                {snap.extras.map((e) => (
-                  <label key={e.id} style={{ alignItems: 'center', cursor: readOnly ? 'default' : 'pointer', display: 'flex', fontSize: 13, gap: 4 }}>
-                    <input checked={e.checked} disabled={readOnly} onChange={() => session.toggleExtra(e.id)} type="checkbox" />
-                    {e.nameZh || e.name}
-                  </label>
-                ))}
+              <Flexbox data-testid="split-extras" gap={6}>
+                <Flexbox align={'center'} aria-expanded={extrasOpen} data-testid="split-extras-toggle" gap={4} horizontal onClick={() => setExtrasOpen(!extrasOpen)} role={'button'} style={{ cursor: 'pointer' }}>
+                  {extrasOpen ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                  <Text fontSize={12} type={'secondary'} weight={600}>{t('sp.extrasGroup')} · {snap.extras.filter((e) => e.checked).length}/{snap.extras.length}</Text>
+                  {snap.detecting && <Text fontSize={12} type={'secondary'}>{t('sp.detecting')}</Text>}
+                </Flexbox>
+                {extrasOpen && (
+                  <>
+                    <Text fontSize={12} type={'secondary'}>{t('sp.extras')}</Text>
+                    <Flexbox gap={8} horizontal wrap={'wrap'}>
+                      {snap.extras.map((e) => (
+                        <label key={e.id} style={{ alignItems: 'center', cursor: readOnly ? 'default' : 'pointer', display: 'flex', fontSize: 13, gap: 4 }}>
+                          <input checked={e.checked} disabled={readOnly} onChange={() => session.toggleExtra(e.id)} type="checkbox" />
+                          {e.nameZh || e.name}
+                        </label>
+                      ))}
+                    </Flexbox>
+                  </>
+                )}
               </Flexbox>
             )}
           </Flexbox>
