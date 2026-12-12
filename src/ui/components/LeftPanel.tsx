@@ -74,11 +74,11 @@ export function LeftPanel() {
     if (s.loadRev === loadRev.current) return;
     loadRev.current = s.loadRev;
     setSession(null);
-    // continuing a saved work goes to the split page, where its parts are
-    setTab((cur) => (cur === 'control' ? cur : 'split'));
     // a work saved with its split goes back to the layer list; its fine-tuned model on the stage is left as it is
     const pending = studio.pendingSplit;
     studio.pendingSplit = null;
+    // opening a character lands on the control page; only a work that carries a saved split reopens on the split page
+    setTab(pending ? 'split' : 'control');
     if (pending) {
       const next = new SplitSession(pending.source, 'restored', { onAssemble: (split, first) => studio.applySplit(split, first), onAuthError: wb.expire });
       setSession(next);
