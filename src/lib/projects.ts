@@ -1,3 +1,4 @@
+import { sniffImageType } from './imageType.ts';
 import { getActiveWorkspaceId, getWorkspaceHeaders } from './workspace.ts';
 
 export interface ProjectRow {
@@ -95,7 +96,13 @@ export interface SaveInput {
  * its bytes, so what an earlier version or draft already has is not uploaded again.
  */
 async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onProgress' | 'thumb'>): Promise<{ manifest: Record<string, unknown>; thumbHash: string }> {
-  const hashed = await Promise.all([...input.files, { blob: input.thumb, name: 'thumb.png' }].map(async (f) => ({ ...f, hash: await sha256Hex(await f.blob.arrayBuffer()) })));
+  const hashed = await Promise.all(
+    [...input.files, { blob: input.thumb, name: 'thumb.png' }].map(async (f) => {
+      const bytes = await f.blob.arrayBuffer();
+      // the server checks the label against the real bytes, so label each picture with the type it really is (a source photo can be a JPEG or WebP)
+      return { ...f, hash: await sha256Hex(bytes), type: sniffImageType(bytes) ?? 'image/png' };
+    }),
+  );
   const byName = new Map(hashed.map((f) => [f.name, f.hash]));
   const split = input.manifest.split as SplitMeta | undefined;
   const manifest = {
@@ -112,7 +119,7 @@ async function storePictures(input: Pick<SaveInput, 'files' | 'manifest' | 'onPr
   const work = async () => {
     while (next < todo.length) {
       const f = todo[next++];
-      await apiRequest(`/api/project-file?${new URLSearchParams({ hash: f.hash })}`, { body: f.blob, headers: { 'content-type': 'image/png' }, method: 'PUT' });
+      await apiRequest(`/api/project-file?${new URLSearchParams({ hash: f.hash })}`, { body: f.blob, headers: { 'content-type': f.type }, method: 'PUT' });
       input.onProgress?.(++done, todo.length);
     }
   };
