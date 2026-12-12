@@ -6,7 +6,6 @@ import { formatCredits, formatUsd, imageCredits } from '../../../lib/imageCost.t
 import { layerResolution, TIERS, tierImages } from '../../../lib/splitPlan.ts';
 import { t } from '../../i18n.ts';
 import type { SplitLayerState, SplitSession } from '../../splitSession.ts';
-import { PanelBlock } from '../PanelBlock.tsx';
 import { Gate } from './Gate.tsx';
 import type { Workbench } from './useWorkbench.ts';
 
@@ -109,27 +108,29 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
 
       {snap.phase === 'ready' && (
         <>
-          <Flexbox gap={4}>
-            <Text fontSize={12} type={'secondary'}>{t('sp.tier')}</Text>
-            <Segmented
-              block
-              data-testid="split-tier"
-              onChange={(v) => session.setTier(v as 'standard' | 'fine' | 'ultra')}
-              options={TIERS.map((x) => {
-                const locked = TIERS.indexOf(x) < TIERS.findIndex((y) => y.id === snap.floorTierId);
-                const label = `${t(`split.tier.${x.id}`).replace(/（.*）/, '')} · ${tierImages(x)}`;
-                return { disabled: !x.available || locked, label: locked ? <Tooltip title={t('sp.tierLocked')}><span>{label}</span></Tooltip> : label, value: x.id };
-              })}
-              size={'small'}
-              value={snap.tierId}
-            />
-            <Text fontSize={12} type={'secondary'}>{t(`split.tier.${tier.id}.body`)}</Text>
+          <Flexbox gap={6}>
+            <Tooltip title={`${t('sp.tier')}\n${t(`split.tier.${tier.id}.body`)}`}>
+              <div>
+                <Segmented
+                  block
+                  data-testid="split-tier"
+                  onChange={(v) => session.setTier(v as 'standard' | 'fine' | 'ultra')}
+                  options={TIERS.map((x) => {
+                    const locked = TIERS.indexOf(x) < TIERS.findIndex((y) => y.id === snap.floorTierId);
+                    const label = `${t(`split.tier.${x.id}`).replace(/（.*）/, '')} · ${tierImages(x)}`;
+                    return { disabled: !x.available || locked, label: locked ? <Tooltip title={t('sp.tierLocked')}><span>{label}</span></Tooltip> : label, value: x.id };
+                  })}
+                  size={'small'}
+                  value={snap.tierId}
+                />
+              </div>
+            </Tooltip>
             {tier.id === 'ultra' && (snap.detecting || snap.extras.length > 0) && (
-              <Flexbox data-testid="split-extras" gap={4}>
-                <Text fontSize={12} weight={600}>{t('sp.extras')}</Text>
+              <Flexbox align={'center'} data-testid="split-extras" gap={8} horizontal wrap={'wrap'}>
+                <Text fontSize={12} type={'secondary'}>{t('sp.extras')}</Text>
                 {snap.detecting && <Text fontSize={12} type={'secondary'}>{t('sp.detecting')}</Text>}
                 {snap.extras.map((e) => (
-                  <label key={e.id} style={{ alignItems: 'center', cursor: readOnly ? 'default' : 'pointer', display: 'flex', fontSize: 13, gap: 6 }}>
+                  <label key={e.id} style={{ alignItems: 'center', cursor: readOnly ? 'default' : 'pointer', display: 'flex', fontSize: 13, gap: 4 }}>
                     <input checked={e.checked} disabled={readOnly} onChange={() => session.toggleExtra(e.id)} type="checkbox" />
                     {e.nameZh || e.name}
                   </label>
@@ -138,21 +139,23 @@ function Body({ onClose, session, wb }: { onClose: () => void; session: SplitSes
             )}
           </Flexbox>
 
-          <PanelBlock gap={6} padding={10}>
-            <Text data-testid="split-cost" fontSize={12}>
+          <Flexbox gap={6}>
+            <Text data-testid="split-cost" fontSize={12} type={'secondary'}>
               {todo === 0
                 ? t('sp.allDone')
                 : cost === undefined
                   ? t('sp.pendingNoPrice').replace('{n}', String(todo))
                   : t('sp.pending').replace('{n}', String(todo)).replace('{usd}', formatUsd(cost)).replace('{credits}', formatCredits(cost))}
             </Text>
-            {running > 0 && (
-              <Button block data-testid="split-stop" icon={Square} onClick={() => session.stop()}>{t('sp.stop')}</Button>
-            )}
-            <Button block disabled={pending === 0 || readOnly} icon={Sparkles} id="split-run" loading={running > 0} onClick={() => session.run()} variant={'primary'}>
-              {running > 0 ? t('sp.running').replace('{done}', String(doneCount)).replace('{total}', String(snap.layers.length)) : t('sp.run').replace('{n}', String(pending))}
-            </Button>
-          </PanelBlock>
+            <Flexbox gap={6} horizontal>
+              {running > 0 && (
+                <Button data-testid="split-stop" icon={Square} onClick={() => session.stop()} size={'small'}>{t('sp.stop')}</Button>
+              )}
+              <Button block disabled={pending === 0 || readOnly} icon={Sparkles} id="split-run" loading={running > 0} onClick={() => session.run()} size={'small'} variant={'primary'}>
+                {running > 0 ? t('sp.running').replace('{done}', String(doneCount)).replace('{total}', String(snap.layers.length)) : t('sp.run').replace('{n}', String(pending))}
+              </Button>
+            </Flexbox>
+          </Flexbox>
 
           {GROUPS.map((g) => {
             const layers = snap.layers.filter((l) => g.match(l.id));

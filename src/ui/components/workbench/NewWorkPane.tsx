@@ -1,5 +1,5 @@
 import { Flexbox, Modal, Text } from '@lobehub/ui';
-import { Images, RefreshCw, Wand2 } from 'lucide-react';
+import { Images, RefreshCw, Upload, Wand2 } from 'lucide-react';
 import type { ComponentType, ReactNode } from 'react';
 import { useState } from 'react';
 
@@ -43,6 +43,7 @@ export function NewWorkPane({ wb }: { wb: Workbench }) {
   const cards = (
     <>
       <StartCard hint={t('sw.aiBody')} icon={Wand2} id="generate" onClick={fire('studio:newwork')} title={t('sw.aiTitle')} />
+      <StartCard hint={t('sw.byUploadHint')} icon={Upload} id="upload" onClick={fire('studio:upload')} title={t('sw.byUpload')} />
       <StartCard hint={t('sp.emptyBody')} icon={Images} id="gallery" onClick={fire('studio:gallery')} title={t('sp.pickArtwork')} />
     </>
   );
